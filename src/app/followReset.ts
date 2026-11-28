@@ -1,16 +1,15 @@
 import { useEffect, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { useSnapshot } from '@/data'
-
-/** The first screen of each view. A reset sends any screen inside a view back here. */
-const VIEW_ROOTS = ['/mother', '/nurse', '/circle'] as const
+import { VIEW_ROOTS, startPathFor, viewFor } from './beats'
 
 /** Answers in progress live in sessionStorage under this prefix (see src/mother/useSessionDraft.ts). */
 const SESSION_PREFIX = 'vela.'
 
-/** The view a path belongs to: `/mother/er` and `/mother/circle` are in `/mother`. */
+/** The first screen of the view a path belongs to: `/mother/er` and `/mother/circle` are in `/mother`. */
 export function viewRootFor(pathname: string): string | undefined {
-  return VIEW_ROOTS.find((root) => pathname === root || pathname.startsWith(`${root}/`))
+  const view = viewFor(pathname)
+  return view && VIEW_ROOTS[view]
 }
 
 function clearAnswersInProgress() {
@@ -23,24 +22,28 @@ function clearAnswersInProgress() {
 }
 
 /**
- * Reset puts every view back at the start of the story, whichever tab or frame pressed it:
- * the view's first screen, no answers in progress, and (through the returned key) fresh
- * screen state, so nothing selected, saved or marked "new" survives from the last run.
- * A reset writes a new seed, so a changed `seededAt` is the signal.
+ * Reset and demo scenes put every view at the start, whichever tab or frame pressed it:
+ * no answers in progress, fresh screen state (through the returned key, so nothing selected,
+ * saved or marked "new" survives from the last run), and the right first screen: the view's
+ * home after a reset, or the screen the loaded beat starts on (src/app/beats.ts).
+ * Both write new data, so a changed `seededAt` is the signal; a scene also stamps `scene.loadedAt`.
  */
 export function useFollowReset(): string {
-  const { seededAt } = useSnapshot()
+  const { seededAt, scene } = useSnapshot()
   const navigate = useNavigate()
   const { pathname, search } = useLocation()
-  const seen = useRef(seededAt)
+  const signal = `${seededAt}|${scene?.loadedAt ?? ''}`
+  const seen = useRef(signal)
 
   useEffect(() => {
-    if (seen.current === seededAt) return
-    seen.current = seededAt
+    if (seen.current === signal) return
+    seen.current = signal
     clearAnswersInProgress()
-    const root = viewRootFor(pathname)
-    if (root && root !== pathname) void navigate({ pathname: root, search }, { replace: true })
-  }, [seededAt, pathname, search, navigate])
+    const view = viewFor(pathname)
+    if (!view) return
+    const target = startPathFor(view, scene?.id)
+    if (target !== pathname) void navigate({ pathname: target, search }, { replace: true })
+  }, [signal, scene?.id, pathname, search, navigate])
 
   return seededAt
 }

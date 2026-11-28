@@ -15,10 +15,10 @@ export function useStore(): Store {
   return useDemoStoreContext()
 }
 
-/** Presenter controls (reset, next day). Only the presenter and demo pages use this. */
-export function useDemoControls(): Pick<DemoStore, 'reset' | 'advanceDay'> {
+/** Presenter controls (reset, next day, demo scenes). Only the presenter and demo pages use this. */
+export function useDemoControls(): Pick<DemoStore, 'reset' | 'advanceDay' | 'loadScene'> {
   const store = useDemoStoreContext()
-  return { reset: store.reset, advanceDay: store.advanceDay }
+  return { reset: store.reset, advanceDay: store.advanceDay, loadScene: store.loadScene }
 }
 
 /** The current snapshot; re-renders when this or any other tab changes the data. */

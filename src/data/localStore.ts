@@ -12,6 +12,7 @@ import { addDays } from '@/lib/dates'
 import { circleNudges, evaluateBleeding, evaluateHeadache } from '@/rules'
 import { now as clockNow, today as clockToday } from './clock'
 import { CIRCLE_MESSAGE_TEMPLATES } from './messageTemplates'
+import { playScene } from './scenes'
 import { DEMO_LEAD_MOTHER_ID, STORE_VERSION, createSeed, steadyAnswerFor } from './seed'
 import type { DemoStore, StoreSnapshot } from './store'
 
@@ -32,6 +33,13 @@ export interface LocalStoreOptions {
    * (src/circle/withCircleTexts.ts), so every text goes through one sending interface.
    */
   writesCircleTexts?: boolean
+  /**
+   * A private, in-memory store built the same way as this one, on a fresh seed. `loadScene`
+   * replays a scene on it, so the scene gets the same rules and texts as live use. Defaults to
+   * an in-memory local store with these options; the app passes its full store (with the
+   * circle area's sender), see src/app/appStore.ts.
+   */
+  freshStore?: () => DemoStore
 }
 
 type Mutator = (draft: Draft) => void
@@ -95,7 +103,8 @@ export function createLocalStore(options: LocalStoreOptions = {}): DemoStore {
   }
 
   channel?.addEventListener('message', refresh)
-  if (typeof window !== 'undefined') {
+  // An in-memory store (no storage) has nothing another tab could change.
+  if (storage && typeof window !== 'undefined') {
     window.addEventListener('storage', (e) => {
       if (e.key === STORAGE_KEY) refresh()
     })
@@ -339,6 +348,16 @@ export function createLocalStore(options: LocalStoreOptions = {}): DemoStore {
     async reset() {
       commit((d) => {
         Object.assign(d, structuredClone(createSeed(realNow())))
+        delete d.scene
+      })
+    },
+
+    async loadScene(id) {
+      const fresh =
+        options.freshStore?.() ?? createLocalStore({ storage: null, channel: null, realNow, newId, writesCircleTexts })
+      const played = await playScene(id, fresh)
+      commit((d) => {
+        Object.assign(d, structuredClone(played), { scene: { id, loadedAt: realNow().toISOString() } })
       })
     },
 

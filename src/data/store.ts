@@ -18,6 +18,7 @@ import type {
   NurseAction,
   Report,
 } from '@/domain'
+import type { SceneId, SceneMarker } from './scenes'
 
 /**
  * The store contract. Every screen reads and writes through this and nothing else.
@@ -46,6 +47,8 @@ export interface StoreSnapshot {
   nurseActions: readonly NurseAction[]
   circleTasks: readonly CircleTask[]
   messages: readonly CircleMessage[]
+  /** Presenter only: the demo scene this data was loaded from (src/data/scenes.ts). Absent after a reset. */
+  scene?: SceneMarker
 }
 
 export interface NewCheckIn {
@@ -132,6 +135,12 @@ export interface DemoControls {
    * allows). Background mothers keep checking in as before, so the story stays on her.
    */
   advanceDay(): Promise<void>
+  /**
+   * Load a named demo scene: the start of one beat of the live demo, replayed through the
+   * same store calls on a fresh seed and saved in one write, so every tab and frame lands on
+   * it together. Each view then opens the scene's first screen (src/app/beats.ts).
+   */
+  loadScene(id: SceneId): Promise<void>
 }
 
 export type DemoStore = Store & DemoControls
