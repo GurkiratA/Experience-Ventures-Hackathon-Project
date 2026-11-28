@@ -10,7 +10,7 @@ Source files in this repo: `Hackathon Day 1.pptx`, `Evaluation Criteria.xlsx`, `
 
 ## What we are building
 
-A postpartum check-in app plus a printed card. Product name not chosen yet.
+Vela: a postpartum check-in app plus a printed card.
 
 Three moves, one per person in the problem:
 
@@ -46,6 +46,6 @@ These are private Claude artifacts owned by Nonit; ask for access.
 
 ## Still open
 
-- Product and team name.
+- Team name.
 - Card print cost, and the share of check-ins that get flagged (pilot assumption).
 - Check any statistic against its source before it goes on a slide; some come from US or UK studies.

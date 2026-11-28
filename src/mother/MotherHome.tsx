@@ -77,11 +77,11 @@ export function MotherHome() {
             )}
           </Card>
 
-          <div className="grid grid-cols-2 gap-3">
-            <Button variant="secondary" icon={Droplet} disabled>
+          <div className="flex flex-col gap-3">
+            <Button variant="secondary" icon={Droplet} fullWidth disabled>
               {t.checkBleeding}
             </Button>
-            <Button variant="secondary" icon={Brain} disabled>
+            <Button variant="secondary" icon={Brain} fullWidth disabled>
               {t.headache}
             </Button>
           </div>

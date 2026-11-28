@@ -1,6 +1,6 @@
 import type { CheckIn, IsoDate, Mother, NurseAction, Report, StatusTone } from '@/domain'
 import { type NurseFlag, nurseFlags } from './checkInPattern'
-import { toneForCheckIn, toneForOutcome } from './outcome'
+import { toneForCheckIn, toneForOutcome, worstTone } from './outcome'
 
 /**
  * Nurse list order. Lower rank is seen first. A report stays open until the
@@ -67,11 +67,10 @@ export function buildNurseQueue(input: QueueInput): QueueEntry[] {
     if (reasons.length === 0) reasons.push('fine')
 
     const rank = Math.min(...reasons.map((r) => QUEUE_RANKS[r]))
-    const tone: StatusTone = openReport
-      ? toneForOutcome(openReport.result.outcome)
-      : today
-        ? toneForCheckIn(today.status)
-        : 'missed'
+    const tone = worstTone([
+      ...(openReport ? [toneForOutcome(openReport.result.outcome)] : []),
+      today ? toneForCheckIn(today.status) : 'missed',
+    ])
     const lastActivity = [
       ...history.map((c) => c.answeredAt).filter((x): x is string => !!x),
       ...input.reports.filter((r) => r.motherId === mother.id).map((r) => r.submittedAt),

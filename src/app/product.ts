@@ -1,2 +1,2 @@
-/** Placeholder until the team picks a name. Change it here and nowhere else. */
-export const PRODUCT_NAME = '[Product name]'
+/** The product name. Change it here and nowhere else (index.html and the manifest hold static copies). */
+export const PRODUCT_NAME = 'Vela'

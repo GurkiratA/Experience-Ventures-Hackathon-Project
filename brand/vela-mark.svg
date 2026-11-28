@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Vela">
+  <rect width="100" height="100" rx="28" fill="#3B2340"/>
+  <path d="M54 15C54 15 79 41 77 65L54 65Z" fill="#F4B88A"/>
+  <path d="M47 27C47 27 29 45 27 65L47 65Z" fill="#F1EDF2" opacity=".92"/>
+  <path d="M21 71H79C76 84 65 91 50 91C35 91 24 84 21 71Z" fill="#F4B88A"/>
+</svg>

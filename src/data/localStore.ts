@@ -11,7 +11,7 @@ import { addDays } from '@/lib/dates'
 import { circleNudges, evaluateBleeding, evaluateHeadache } from '@/rules'
 import { now as clockNow, today as clockToday } from './clock'
 import { CIRCLE_MESSAGE_TEMPLATES } from './messageTemplates'
-import { DEMO_LEAD_MOTHER_ID, STORE_VERSION, createSeed } from './seed'
+import { DEMO_LEAD_MOTHER_ID, STORE_VERSION, createSeed, steadyAnswerFor } from './seed'
 import type { DemoStore, StoreSnapshot } from './store'
 
 export const STORAGE_KEY = 'pcm.store.v1'
@@ -141,19 +141,10 @@ export function createLocalStore(options: LocalStoreOptions = {}): DemoStore {
     }
   }
 
-  /** Background mothers keep their last answer so the nurse list stays steady while the demo follows the lead. */
+  /** Background mothers give their steady seed answer so the nurse list stays steady while the demo follows the lead. */
   function backgroundCheckIn(draft: Draft, motherId: string, date: string, at: string) {
     if (draft.checkIns.some((c) => c.motherId === motherId && c.date === date)) return
-    const last = draft.checkIns
-      .filter((c) => c.motherId === motherId && c.status !== 'missed')
-      .sort((a, b) => b.date.localeCompare(a.date))[0]
-    putCheckIn(draft, {
-      id: newId(),
-      motherId,
-      date,
-      status: last?.status ?? 'fine',
-      answeredAt: at,
-    })
+    putCheckIn(draft, { id: newId(), motherId, date, status: steadyAnswerFor(motherId), answeredAt: at })
   }
 
   const store: DemoStore = {

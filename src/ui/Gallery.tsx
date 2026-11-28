@@ -199,8 +199,8 @@ export function Gallery() {
             <UrgentTakeover
               outcome="call-911"
               heading="Call 911 now"
-              ruleText="Heavy bleeding with fainting or a racing heart. (Demo wording.)"
-              sourceLabel="Ontario PCMCH warning signs, March 2026"
+              ruleText="Fainted, nearly fainted or heart racing, with heavy bleeding: call 911."
+              sourceLabel="Team rule built on the Ontario PCMCH warning signs, March 2026"
               actionLabel="Call 911"
               actionHref="tel:911"
               autoFocus={false}

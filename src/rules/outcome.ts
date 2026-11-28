@@ -55,3 +55,11 @@ export function toneForCheckIn(status: CheckInStatus): StatusTone {
       return 'missed'
   }
 }
+
+/** Status tones from calmest to most severe. */
+const TONE_SEVERITY: readonly StatusTone[] = ['okay', 'missed', 'not-sure', 'not-okay', 'urgent']
+
+/** The most severe of several tones (one dot per row on the nurse list). */
+export function worstTone(tones: readonly StatusTone[]): StatusTone {
+  return tones.reduce<StatusTone>((worst, t) => (TONE_SEVERITY.indexOf(t) > TONE_SEVERITY.indexOf(worst) ? t : worst), 'okay')
+}

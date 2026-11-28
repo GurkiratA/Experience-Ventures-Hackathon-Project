@@ -16,6 +16,7 @@ export {
   toneForOutcome,
   toResult,
   urgencyIndex,
+  worstTone,
   type RuleDefinition,
 } from './outcome'
 export { QUEUE_RANKS, buildNurseQueue, type QueueEntry, type QueueInput, type QueueReason } from './queue'

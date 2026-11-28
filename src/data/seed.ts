@@ -1,4 +1,4 @@
-import type { CheckIn, CheckInStatus, CircleMember, CircleMessage, Mother, Nurse, NurseAction, Report } from '@/domain'
+import type { CheckIn, CheckInAnswer, CheckInStatus, CircleMember, CircleMessage, Mother, Nurse, NurseAction, Report } from '@/domain'
 import { addDays, toIsoDate } from '@/lib/dates'
 import { evaluateHeadache } from '@/rules'
 import { CIRCLE_MESSAGE_TEMPLATES } from './messageTemplates'
@@ -28,17 +28,24 @@ interface SeedMother {
   dischargeDay: number
   /** Check-ins from discharge to today, oldest first. Omit today to leave it open. */
   history: CheckInStatus[]
+  /** Background mothers give this answer each day the presenter moves the clock, so the nurse list stays steady. */
+  steady?: CheckInAnswer
 }
 
 const SEED_MOTHERS: SeedMother[] = [
   // Day 9 after a C-section, checked in from discharge (day 3) to yesterday; today is open for the demo.
   { id: DEMO_IDS.maya, name: 'Maya R.', day: 9, birthType: 'c-section', dischargeDay: 3, history: ['fine', 'fine', 'not-sure', 'fine', 'fine', 'fine'] },
-  { id: 'mother-rosa', name: 'Rosa D.', day: 6, birthType: 'vaginal', dischargeDay: 2, history: ['fine', 'fine', 'not-sure', 'not-fine', 'not-fine'] },
-  { id: 'mother-lena', name: 'Lena M.', day: 16, birthType: 'c-section', dischargeDay: 4, history: ['fine', 'fine', 'fine', 'fine', 'fine', 'not-sure', 'fine', 'fine', 'fine', 'fine', 'missed', 'missed', 'missed'] },
-  { id: 'mother-aisha', name: 'Aisha K.', day: 4, birthType: 'vaginal', dischargeDay: 2, history: ['fine', 'fine', 'not-sure'] },
-  { id: 'mother-jo', name: 'Jo T.', day: 12, birthType: 'c-section', dischargeDay: 3, history: ['fine', 'not-sure', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine'] },
-  { id: 'mother-grace', name: 'Grace O.', day: 23, birthType: 'vaginal', dischargeDay: 2, history: ['fine', 'fine', 'fine', 'not-sure', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine'] },
+  { id: 'mother-rosa', name: 'Rosa D.', day: 6, birthType: 'vaginal', dischargeDay: 2, history: ['fine', 'fine', 'not-sure', 'not-fine', 'not-fine'], steady: 'not-fine' },
+  { id: 'mother-lena', name: 'Lena M.', day: 16, birthType: 'c-section', dischargeDay: 4, history: ['fine', 'fine', 'fine', 'fine', 'fine', 'not-sure', 'fine', 'fine', 'fine', 'fine', 'missed', 'missed', 'missed'], steady: 'fine' },
+  { id: 'mother-aisha', name: 'Aisha K.', day: 4, birthType: 'vaginal', dischargeDay: 2, history: ['fine', 'fine', 'not-sure'], steady: 'fine' },
+  { id: 'mother-jo', name: 'Jo T.', day: 12, birthType: 'c-section', dischargeDay: 3, history: ['fine', 'not-sure', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine'], steady: 'fine' },
+  { id: 'mother-grace', name: 'Grace O.', day: 23, birthType: 'vaginal', dischargeDay: 2, history: ['fine', 'fine', 'fine', 'not-sure', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine'], steady: 'fine' },
 ]
+
+/** The answer a background mother gives on each new demo day (fine if unset). */
+export function steadyAnswerFor(motherId: string): CheckInAnswer {
+  return SEED_MOTHERS.find((m) => m.id === motherId)?.steady ?? 'fine'
+}
 
 export function createSeed(realNow: Date = new Date()): StoreSnapshot {
   const today = toIsoDate(realNow)

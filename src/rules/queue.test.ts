@@ -77,3 +77,24 @@ describe('nurse queue order', () => {
     expect(q[0]?.reasons).toEqual(['noCheckInToday'])
   })
 })
+
+describe('nurse list dot', () => {
+  it('shows the more severe of her open report and today\'s check-in', () => {
+    const notSureReport: Report = {
+      id: 'r9',
+      motherId: 'a',
+      kind: 'headache',
+      submittedAt: `${today}T09:00:00.000Z`,
+      answers: { worseThanUsual: 'not-sure', visionChanged: 'no', painRelief: 'helped' },
+      result: evaluateHeadache({ worseThanUsual: 'not-sure', visionChanged: 'no', painRelief: 'helped' }),
+    }
+    const q = buildNurseQueue({
+      mothers: [mother('a', 'Ana')],
+      checkIns: [checkIn('a', today, 'not-fine')],
+      reports: [notSureReport],
+      nurseActions: [],
+      today,
+    })
+    expect(q[0]?.tone).toBe('not-okay')
+  })
+})

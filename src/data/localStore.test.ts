@@ -197,3 +197,27 @@ describe('local store: two tabs stay in step', () => {
     expect(toIsoDate(phone.now())).toBe(toIsoDate(presenter.now()))
   })
 })
+
+describe('local store: the nurse list stays on the story', () => {
+  it('after two missed days only Rosa, the steady background case, sits above Maya', async () => {
+    const { buildNurseQueue } = await import('@/rules')
+    const store = makeStore()
+    await store.advanceDay()
+    await store.advanceDay()
+    const s = store.getSnapshot()
+    const q = buildNurseQueue({ ...s, today: toIsoDate(store.now()) })
+    expect(q.slice(0, 2).map((e) => e.mother.name)).toEqual(['Rosa D.', 'Maya R.'])
+  })
+
+  it("Maya's bleeding report puts her first", async () => {
+    const { buildNurseQueue } = await import('@/rules')
+    const store = makeStore()
+    await store.submitBleedingReport({
+      motherId: DEMO_IDS.maya,
+      answers: { clot: 'none', pad: { fill: 'soaked', timeOnPad: 'under-1-hour' }, rightNow: 'neither' },
+    })
+    const q = buildNurseQueue({ ...store.getSnapshot(), today: toIsoDate(store.now()) })
+    expect(q[0]?.mother.name).toBe('Maya R.')
+    expect(q[0]?.tone).toBe('urgent')
+  })
+})

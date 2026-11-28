@@ -3,7 +3,7 @@ export { CHANNEL_NAME, STORAGE_KEY, createLocalStore, type LocalStoreOptions } f
 export { CIRCLE_MESSAGE_TEMPLATES, firstName } from './messageTemplates'
 export { StoreProvider } from './StoreProvider'
 export { useDemoControls, useNow, useSnapshot, useStore, useToday } from './hooks'
-export { DEMO_IDS, DEMO_LEAD_MOTHER_ID, STORE_VERSION, createSeed } from './seed'
+export { DEMO_IDS, DEMO_LEAD_MOTHER_ID, STORE_VERSION, createSeed, steadyAnswerFor } from './seed'
 export * from './selectors'
 export type {
   DemoControls,

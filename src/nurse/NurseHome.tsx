@@ -1,10 +1,9 @@
 import { ListOrdered } from 'lucide-react'
 import { usePageTitle } from '@/app/usePageTitle'
-import { addDays } from '@/lib/dates'
 import { DEMO_IDS, checkInOn, dayFor, nurseById, useSnapshot, useToday } from '@/data'
+import { addDays } from '@/lib/dates'
 import { buildNurseQueue, toneForCheckIn } from '@/rules'
-import { StatusChip, StatusDot } from '@/ui'
-import { appStrings } from '@/app/strings'
+import { Logo, StatusChip, StatusDot } from '@/ui'
 import { nurseStrings as t } from './strings'
 
 /**
@@ -22,7 +21,7 @@ export function NurseHome() {
   return (
     <div className="flex min-h-dvh bg-ground font-body text-ink">
       <nav className="flex w-56 shrink-0 flex-col gap-6 bg-sheet px-5 py-6 text-on-sheet" aria-label={t.pageTitle}>
-        <p className="font-heading text-lead">{appStrings.productName}</p>
+        <Logo variant="on-dark" height={32} />
         <p className="flex items-center gap-2 text-body font-semibold">
           <ListOrdered aria-hidden="true" size={18} />
           {t.rail.list}
@@ -38,14 +37,15 @@ export function NurseHome() {
           {queue.map((entry) => (
             <li
               key={entry.mother.id}
-              className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-tile border border-line bg-card px-4 py-3"
+              className="grid grid-cols-[8.5rem_8rem_4rem_minmax(0,1fr)_auto] items-center gap-x-4 rounded-tile border border-line bg-card px-4 py-3"
             >
               <StatusChip tone={entry.tone} />
-              <span className="min-w-32 font-heading text-lead">{entry.mother.name}</span>
+              <span className="truncate font-heading text-lead">{entry.mother.name}</span>
               <span className="text-small text-muted">{t.day(dayFor(entry.mother, today))}</span>
-              <span className="min-w-48 flex-1 text-small">{entry.reasons.map((r) => t.reasons[r]).join(' · ')}</span>
-              <span className="flex items-center gap-1" aria-label={t.history}>
+              <span className="text-small">{entry.reasons.map((r) => t.reasons[r]).join(' · ')}</span>
+              <span className="flex items-center gap-1" role="group" aria-label={t.history}>
                 {week.map((date) => {
+                  if (date < entry.mother.dischargeDate) return <span key={date} className="size-3" />
                   const c = checkInOn(snapshot, entry.mother.id, date)
                   return <StatusDot key={date} size="sm" tone={c ? toneForCheckIn(c.status) : 'missed'} />
                 })}

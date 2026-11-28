@@ -1,7 +1,7 @@
-import { ArrowRight, Heart, LayoutGrid, MonitorSmartphone, Projector, Smartphone, Stethoscope } from 'lucide-react'
+import { ArrowRight, Heart, LayoutGrid, Projector, Smartphone, Stethoscope } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { Link } from 'react-router'
-import { Card } from '@/ui'
+import { Card, Logo } from '@/ui'
 import { DemoControls } from './DemoControls'
 import { appStrings } from './strings'
 import { usePageTitle } from './usePageTitle'
@@ -22,10 +22,7 @@ export function PresenterHome() {
   return (
     <main className="mx-auto flex min-h-dvh max-w-4xl flex-col gap-8 px-4 py-10 font-body text-ink sm:px-6">
       <header className="flex flex-col gap-3">
-        <p className="flex items-center gap-2 text-body text-muted">
-          <MonitorSmartphone aria-hidden="true" size={18} />
-          {appStrings.productName}
-        </p>
+        <Logo height={40} />
         <h1 className="font-heading text-title">{h.title}</h1>
         <p className="max-w-prose text-body text-muted">{h.intro}</p>
       </header>

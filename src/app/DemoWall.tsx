@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { Logo, useTheme } from '@/ui'
 import { DemoControls } from './DemoControls'
 import { appStrings } from './strings'
 import { usePageTitle } from './usePageTitle'
@@ -27,16 +29,22 @@ function Frame({ src, title, phone }: { src: string; title: string; phone?: bool
  */
 export function DemoWall() {
   usePageTitle(appStrings.home.views.demo.title)
+  // Frames start in this page's theme; later toggles reach them through the storage event.
+  const { mode } = useTheme()
+  const [initialMode] = useState(mode)
+  const q = `?frame=1&theme=${initialMode}`
   return (
     <main className="flex min-h-dvh flex-col gap-4 px-4 py-4 font-body text-ink">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-heading text-heading">{appStrings.productName}</h1>
+        <h1>
+          <Logo height={36} />
+        </h1>
         <DemoControls showHome />
       </header>
       <div className="flex flex-wrap items-start gap-4">
-        <Frame src="/mother?frame=1" title={d.mother} phone />
-        <Frame src="/circle?frame=1" title={d.circle} phone />
-        <Frame src="/nurse?frame=1" title={d.nurse} />
+        <Frame src={`/mother${q}`} title={d.mother} phone />
+        <Frame src={`/circle${q}`} title={d.circle} phone />
+        <Frame src={`/nurse${q}`} title={d.nurse} />
       </div>
     </main>
   )
