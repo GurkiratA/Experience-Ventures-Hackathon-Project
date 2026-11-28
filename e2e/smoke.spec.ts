@@ -11,7 +11,7 @@ test('the presenter page lists every view', async ({ page }) => {
 test('the three feature areas load', async ({ page }) => {
   await page.goto('/mother')
   await expect(page.getByRole('heading', { name: 'Hi Maya' })).toBeVisible()
-  await expect(page.getByRole('button', { name: /Fine/ }).first()).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Start' })).toBeVisible()
 
   await page.goto('/nurse')
   await expect(page.getByRole('heading', { name: 'Who needs you first' })).toBeVisible()
@@ -35,10 +35,13 @@ test('the projector view shows all three side by side', async ({ page }) => {
 test('a check-in on the mother tab reaches the nurse tab live', async ({ context }) => {
   const mother = await context.newPage()
   const nurse = await context.newPage()
-  await mother.goto('/mother')
+  await mother.goto('/mother/checkin')
   await nurse.goto('/nurse')
   const mayaRow = nurse.getByRole('listitem').filter({ hasText: 'Maya R.' })
   await expect(mayaRow).toContainText('No check-in yet today')
-  await mother.getByRole('button', { name: /Not fine/ }).click()
-  await expect(mayaRow).toContainText('Not fine today')
+  for (const answer of ['Low or worried', 'Getting lighter', 'No', 'Looks fine', 'No', 'None of these']) {
+    await mother.getByRole('button', { name: answer, exact: true }).click()
+  }
+  await expect(mother.getByRole('heading', { name: 'Nurse Priya will look at this today' })).toBeVisible()
+  await expect(mayaRow).toContainText('Not sure today')
 })

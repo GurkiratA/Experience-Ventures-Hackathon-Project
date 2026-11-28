@@ -128,6 +128,8 @@ function CheckInQuestions() {
     }
     const spec = QUESTIONS[question] as (typeof QUESTIONS)[Q]
     const last = questions.indexOf(question) === total - 1
+    // The emergency signs sit two by two, with "None of these" across the bottom, so all five fit on one screen.
+    const pair = question === 'rightNow'
     return (
       <CheckStep
         flowTitle={t.checkIn.title}
@@ -137,6 +139,7 @@ function CheckInQuestions() {
         icon={spec.icon}
         onBack={() => back(question)}
         error={last ? error : undefined}
+        layout={pair ? 'pair' : 'stack'}
       >
         {spec.options.map((a) => (
           <AnswerTile
@@ -145,6 +148,8 @@ function CheckInQuestions() {
             icon={spec.iconFor(a)}
             selected={draft[question] === a}
             disabled={last && sending}
+            stacked={pair && a !== 'none'}
+            className={pair && a === 'none' ? 'col-span-2' : undefined}
             onClick={() => choose(question, a)}
           />
         ))}

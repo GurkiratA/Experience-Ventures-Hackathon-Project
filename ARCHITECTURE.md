@@ -28,7 +28,7 @@ One feature area per folder. A feature area changes only its own folder. A chang
 | `src/ui/` | Foundation | Theme tokens and the shared components from `DESIGN.md`. |
 | `src/lib/` | Foundation | Date and time formatting helpers. |
 | `src/app/` | Foundation | Routes, presenter page (`/`), projector page (`/demo`), product name. |
-| `src/mother/` | Mother feature area | `/mother`: check-in, bleeding and headache flows, urgent screen, ER summary, opening splash. |
+| `src/mother/` | Mother feature area | `/mother`: guided daily check-in, bleeding, headache and incision checks, result and urgent screens, ER summary, opening splash. |
 | `src/nurse/` | Nurse feature area | `/nurse`: urgency list, her report and history, actions. |
 | `src/circle/` | Circle feature area | `/circle`: texts and tasks for one circle member. `/mother/circle`: her circle and her choices for each person. The nudge rules and the one text sender. |
 | `brand/` | Shared with the card | Vela logo files. The card worker commits the same files; do not edit them. |
@@ -49,6 +49,8 @@ Imports go downwards only: `domain` ← `lib` ← `rules` ← `data` ← `ui` �
 - Pad: light, medium, soaked. Time on the pad: less than 1 hour, 1 to 2 hours, longer.
 - Right now: fainted or nearly fainted, heart racing, neither.
 - Headache: yes, no, not sure (twice), then helped, didn't help, haven't tried.
+- Incision: yes, no, not sure (three times).
+- Daily check-in: feeling (good, low or worried, very sad or anxious); bleeding (getting lighter, about the same, heavier or clots); new pain (none, headache, strong belly pain); incision (looks fine, something's off); fever (no, 38°C or higher, chills or very unwell, not sure); right now (chest pain, hard to breathe, thoughts of harm, I feel unsafe, none of these).
 - Outcome: okay, not sure, contact your care team now, call 911.
 - Status dot: okay (sage), not sure (apricot), not okay (plum), missed (hollow ring), urgent (red). `StatusDot` in `src/ui` is the only way to draw one.
 
@@ -57,8 +59,8 @@ Imports go downwards only: `domain` ← `lib` ← `rules` ← `data` ← `ui` �
 `src/data/store.ts` defines `Store`. Screens read and write through it and nothing else.
 
 - **Read**: `getSnapshot()` returns an immutable snapshot (mothers, nurses, circle, check-ins, reports, nurse actions, circle tasks, messages, demo clock). `subscribe(listener)` fires when the data changes in this tab or another. The hooks `useSnapshot()`, `useStore()`, `useNow()`, `useToday()` and `useDemoControls()` in `src/data/hooks.ts` wrap this for React.
-- **Write**: `submitCheckIn`, `recordMissedCheckIn`, `submitBleedingReport`, `submitHeadacheReport`, `recordCallTapped`, `addNurseAction`, `addCircleTask`, `setCircleTaskStatus`, `sendCircleMessage`, `updateCircleConsent`, `addCircleMember`, `removeCircleMember`. Every write is async and returns the saved row, so a networked store fits the same shape.
-- **Rules run inside the store.** A report is saved with the outcome the rules gave, so the nurse sees exactly what the mother was shown. A check-in or missed day also sends any circle texts her consent allows. In the app those texts go through the circle area's one sender (`TextSender` in `src/circle/sender.ts`): `src/main.tsx` creates the store with `writesCircleTexts: false` and wraps it with `withCircleTexts()`, which sends nudges, task texts and welcome texts after each write is saved.
+- **Write**: `submitCheckIn`, `recordMissedCheckIn`, `submitBleedingReport`, `submitHeadacheReport`, `submitIncisionReport`, `recordCallTapped`, `recordCheckInCallTapped`, `addNurseAction`, `addCircleTask`, `setCircleTaskStatus`, `sendCircleMessage`, `updateCircleConsent`, `addCircleMember`, `removeCircleMember`. Every write is async and returns the saved row, so a networked store fits the same shape.
+- **Rules run inside the store.** A report is saved with the outcome the rules gave, so the nurse sees exactly what the mother was shown. A guided check-in is saved with her answers and its result, and its status (fine, not sure, not fine) summarises that result. A check-in or missed day also sends any circle texts her consent allows. In the app those texts go through the circle area's one sender (`TextSender` in `src/circle/sender.ts`): `src/main.tsx` creates the store with `writesCircleTexts: false` and wraps it with `withCircleTexts()`, which sends nudges, task texts and welcome texts after each write is saved.
 - **Reads per person**: `src/data/selectors.ts` has the shared read helpers. The mother view reads `latestNurseActionForMother()`: the newest nurse action carrying a `noteToMother`, the only nurse words she sees (`note` is nurse-only). The circle view reads `tasksForMember()` and `messagesForMember()`, which hold only what was addressed to that one person, never her answers.
 - **Errors** name the row: `localStore: mother "x" not found`, `localStore: <mother> has not allowed tasks for circle member "y"`.
 
@@ -100,10 +102,17 @@ Both are on `/` and `/demo`.
 | Vision changed suddenly (blurred, spots, flashing lights) | Contact your care team now | PCMCH vision sign |
 | Headache not helped by Tylenol or Advil | Contact your care team now | PCMCH headache sign: "not improve with over-the-counter pain medicines" |
 | Any headache answer "not sure" | Not sure | Team routing: she cannot measure it, so a nurse looks |
+| Check-in: feels unsafe right now | Call 911 | PCMCH: "If your symptoms feel severe or you feel unsafe, call 911" |
+| Check-in: chest pain, hard to breathe or thoughts of harm, right now | Call 911 | Team draft: PCMCH lists these as contact-now signs; 911 routing follows AWHONN POST-BIRTH. Needs clinician sign-off |
+| Check-in: very sad or anxious; strong or worsening belly pain; fever of 38°C or higher; chills or feeling very unwell | Contact your care team now | PCMCH signs |
+| Check-in: low or worried; not sure about a fever; a single check it sent her to but she did not finish | Not sure | Team draft (`team-check-in-draft`) |
+| Incision red, swollen or warm; leaking or opening | Contact your care team now | Team draft: the sheet has no incision item; follows AWHONN POST-BIRTH and the Canada.ca guide. Needs clinician sign-off |
+| Incision pain getting worse | Contact your care team now | PCMCH belly-pain sign ("gets worse when the area is touched or pressed") |
+| Any incision answer "not sure" | Not sure | Team draft |
 | 2 missed check-ins in a row | Text people she marked "nudge if quiet"; nurse sees "quiet" | Team routing (demo story). Pilot assumption, not a clinical threshold: `NUDGE_SETTINGS` in `src/circle/nudges.ts` |
 | 3 low check-ins in a row (not sure or not fine; missed days skipped) | Gentle note only to people she lets see mood; nurse always sees the run | Team routing (demo story). Pilot assumption, not a clinical threshold: `NUDGE_SETTINGS` in `src/circle/nudges.ts` |
 
-The PCMCH sheet has no 911 line for headache alone. The contact-now screen quotes its general advice instead (`PCMCH_QUOTES.whatToDo`). Verbatim PCMCH wording is in `PCMCH_QUOTES`, for screens to quote.
+The PCMCH sheet has no 911 line for headache alone. Verbatim PCMCH wording is in `PCMCH_QUOTES`, beside the rules; the mother's screens do not quote it.
 
 `buildNurseQueue()` (`src/rules/queue.ts`) orders the nurse list. Most urgent first: call 911, contact now, low run, not fine today, report to look at, quiet, not sure today, no check-in yet, fine. A report stays at the top until the nurse records an action against it. The row's dot is the more severe of her open report and today's check-in.
 
@@ -123,6 +132,7 @@ Shared pieces: `Button`, `AnswerTile` (dot + icon + word), `Card`, `CareTeamShee
 |---|---|
 | `/` | Presenter picks a view; demo controls (day, next day, reset, theme). |
 | `/mother` | Mother's phone (Maya). `?mother=<id>` for another mother. |
+| `/mother/checkin` | Her daily check-in, one question per screen. An answer that needs measuring goes into `/mother/bleeding`, `/mother/headache` or `/mother/incision` and comes back. |
 | `/nurse` | Nurse screen (Priya). |
 | `/mother/circle` | Her circle: add or remove people and choose what each one hears. `?mother=<id>` for another mother. |
 | `/circle` | Partner's phone (Sam): a plain text thread and a page of tasks (`/circle/help`). `?member=<id>` for another circle member. Press P for presenter controls (hidden in `/demo` frames). |

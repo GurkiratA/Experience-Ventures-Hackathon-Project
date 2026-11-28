@@ -25,6 +25,8 @@ export interface CheckStepProps {
   /** Shown once her answers already meet a warning sign, before the last tap. */
   met?: boolean
   error?: string
+  /** Answer tiles in one column (default) or two. */
+  layout?: 'stack' | 'pair'
   children: ReactNode
 }
 
@@ -33,7 +35,7 @@ export interface CheckStepProps {
  * Back on the left, the 911 signs one tap away on the right, and a segmented bar
  * for where she is. Tapping an answer moves on by itself.
  */
-export function CheckStep({ flowTitle, step, total, question, hint, icon: Icon, picture, onBack, met, error, children }: CheckStepProps) {
+export function CheckStep({ flowTitle, step, total, question, hint, icon: Icon, picture, onBack, met, error, layout, children }: CheckStepProps) {
   const { to } = useMother()
   return (
     <MotherFrame>
@@ -84,7 +86,7 @@ export function CheckStep({ flowTitle, step, total, question, hint, icon: Icon, 
           </div>
         </div>
         <div className="mt-auto pt-8">
-          <AnswerTileGroup label={question} hideLabel>
+          <AnswerTileGroup label={question} hideLabel layout={layout}>
             {children}
           </AnswerTileGroup>
           {error && (

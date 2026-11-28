@@ -37,7 +37,7 @@ export function NurseNote({ action, nurse, to }: { action: NurseAction; nurse: N
       <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-full bg-apricot text-on-accent">
         <Icon size={20} />
       </span>
-      <span className="min-w-0 flex-1 truncate text-lead font-semibold">{words}</span>
+      <span className="min-w-0 flex-1 line-clamp-2 text-lead leading-snug font-semibold">{words}</span>
       <ChevronRight aria-hidden="true" size={22} className={cx('shrink-0', strong ? 'text-on-sheet-muted' : 'text-muted')} />
     </Link>
   )

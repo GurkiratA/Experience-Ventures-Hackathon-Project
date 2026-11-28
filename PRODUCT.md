@@ -26,9 +26,9 @@ The mother measures, she does not guess: a printed card with a real-size egg out
 
 ## Operating Context
 
-- Daily one-tap check-in (fine / not sure / not fine).
+- Daily guided check-in: one tap per question, five questions (six after a C-section) covering the PCMCH warning-sign areas; the rules work out what is normal and who needs to know.
 - Printed bleeding card used beside the phone, often in a bathroom.
-- Headache flow in three taps.
+- Headache and incision (C-section) checks, three taps each.
 - Nurse screen sorted by urgency; tonight's report; history per mother.
 - Circle nudged by text after missed check-ins or a run of low mood (only if she allows mood sharing).
 - "Recent birth" summary she can show ER triage.
