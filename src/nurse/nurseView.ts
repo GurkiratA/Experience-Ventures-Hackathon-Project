@@ -1,75 +1,42 @@
 /**
- * Pure read helpers for the nurse screen: list groups and row words, history since
- * birth, her circle, the action log, and live-change detection. No React, no clock:
- * every "now" is passed in from the demo clock.
+ * Pure read helpers for the nurse screen: the three list groups and each row's words,
+ * what happened to one mother, the next step for her, her week and history, and
+ * live-change detection. No React, no clock: every "now" is passed in from the demo clock.
  */
 import type {
   BleedingAnswers,
   CheckIn,
-  ClotSize,
   CircleMember,
   CircleMessage,
-  CircleTask,
-  IsoDate,
+  ClotSize,
   HeadacheAnswers,
+  IsoDate,
   IsoDateTime,
   Mother,
   NurseAction,
+  NurseActionKind,
+  NurseMessage,
   Report,
   RightNow,
   StatusTone,
 } from '@/domain'
+import { isNudge } from '@/data'
 import { addDays, daysBetween, toIsoDate } from '@/lib/dates'
 import { formatTimeOfDay } from '@/lib/format'
-import { BLEEDING_THRESHOLDS, CHECK_IN_ROUTING, QUEUE_RANKS, checkInPattern, type QueueEntry, type QueueReason } from '@/rules'
-import { strings } from '@/ui'
-import { type ListGroup, nurseStrings as t } from './strings'
+import {
+  BLEEDING_RULES,
+  BLEEDING_THRESHOLDS,
+  CHECK_IN_ROUTING,
+  HEADACHE_RULES,
+  checkInPattern,
+  type QueueEntry,
+  type QueueReason,
+} from '@/rules'
+import { nurseStrings as t } from './strings'
 
-// ---------------------------------------------------------------- list
+// ---------------------------------------------------------------- when
 
-const GROUP_OF: Record<QueueReason, ListGroup | 'fine'> = {
-  call911: 'line',
-  contactCareTeam: 'line',
-  lowRun: 'notFine',
-  notFineToday: 'notFine',
-  reportNotSure: 'look',
-  quiet: 'quiet',
-  notSureToday: 'notSure',
-  noCheckInToday: 'waiting',
-  fine: 'fine',
-}
-
-/** The group a row sits in: its most urgent reason. */
-export function groupOf(entry: QueueEntry): ListGroup | 'fine' {
-  return GROUP_OF[entry.reasons[0] ?? 'fine']
-}
-
-export interface SplitQueue {
-  /** Mothers who need her, in queue order, grouped (empty groups left out). */
-  groups: { group: ListGroup; entries: QueueEntry[] }[]
-  /** Mothers who are fine today: counted, not listed. */
-  fine: QueueEntry[]
-  listedCount: number
-}
-
-/** Split the urgency-sorted queue into listed groups and the fine count. Keeps queue order. */
-export function splitQueue(queue: readonly QueueEntry[]): SplitQueue {
-  const groups: SplitQueue['groups'] = []
-  const fine: QueueEntry[] = []
-  for (const entry of queue) {
-    const group = groupOf(entry)
-    if (group === 'fine' || entry.rank === QUEUE_RANKS.fine) {
-      fine.push(entry)
-      continue
-    }
-    const last = groups.at(-1)
-    if (last?.group === group) last.entries.push(entry)
-    else groups.push({ group, entries: [entry] })
-  }
-  return { groups, fine, listedCount: queue.length - fine.length }
-}
-
-/** "9:41 p.m." today, "Yesterday 9:40 p.m.", "3 days ago": the row's when column. */
+/** "9:41 p.m." today, "Yesterday 9:40 p.m.", "3 days ago": short, for rows. */
 export function shortWhen(iso: IsoDateTime, today: IsoDate): string {
   const ago = daysBetween(toIsoDate(new Date(iso)), today)
   const time = formatTimeOfDay(iso)
@@ -87,181 +54,292 @@ export function longWhen(iso: IsoDateTime, today: IsoDate): string {
   return t.when.daysAgo(ago)
 }
 
+// ---------------------------------------------------------------- her records
+
 /** Her check-ins, oldest first. */
 export function historyOf(checkIns: readonly CheckIn[], motherId: string): CheckIn[] {
   return checkIns.filter((c) => c.motherId === motherId).sort((a, b) => a.date.localeCompare(b.date))
 }
 
+const OUTCOME_ORDER = { 'call-911': 0, 'contact-care-team': 1, 'not-sure': 2, okay: 3 } as const
+
 /** Her open reports (no nurse action recorded against them, outcome not okay), most urgent then newest first. */
 export function openReportsOf(reports: readonly Report[], actions: readonly NurseAction[], motherId: string): Report[] {
   const answered = new Set(actions.flatMap((a) => (a.motherId === motherId && a.reportId ? [a.reportId] : [])))
-  const order = { 'call-911': 0, 'contact-care-team': 1, 'not-sure': 2, okay: 3 } as const
   return reports
     .filter((r) => r.motherId === motherId && r.result.outcome !== 'okay' && !answered.has(r.id))
-    .sort((a, b) => order[a.result.outcome] - order[b.result.outcome] || b.submittedAt.localeCompare(a.submittedAt))
+    .sort((a, b) => OUTCOME_ORDER[a.result.outcome] - OUTCOME_ORDER[b.result.outcome] || b.submittedAt.localeCompare(a.submittedAt))
 }
 
 /**
- * Reports to show in her panel: every open one first, then any answered since
- * yesterday, so a report the nurse just acted on stays in view. With neither, her
- * latest report, if she has one.
+ * Reports for "what happened": every open one first, then any answered since
+ * yesterday, so a report the nurse just acted on stays in view.
  */
 export function reportsToShow(reports: readonly Report[], open: readonly Report[], motherId: string, today: IsoDate): Report[] {
   const openIds = new Set(open.map((r) => r.id))
-  const hers = reports.filter((r) => r.motherId === motherId).sort((a, b) => b.submittedAt.localeCompare(a.submittedAt))
-  const recent = hers.filter((r) => !openIds.has(r.id) && daysBetween(toIsoDate(new Date(r.submittedAt)), today) <= 1)
-  const shown = [...open, ...recent]
-  return shown.length > 0 ? shown : hers.slice(0, 1)
+  const recent = reports
+    .filter((r) => r.motherId === motherId && !openIds.has(r.id) && daysBetween(toIsoDate(new Date(r.submittedAt)), today) <= 1)
+    .sort((a, b) => b.submittedAt.localeCompare(a.submittedAt))
+  return [...open, ...recent]
 }
 
-/** The word beside a row's status dot. Urgent says which screen she saw; today's open check-in is not "missed" unless she has gone quiet. */
-export function toneWord(entry: Pick<QueueEntry, 'tone' | 'openReport' | 'today' | 'flags'>): string {
-  if (entry.tone === 'urgent') return entry.openReport?.result.outcome === 'call-911' ? strings.outcome['call-911'] : strings.tone.urgent
-  if (entry.tone === 'missed' && !entry.today && !entry.flags.includes('quiet')) return t.row.toneNotYet
-  return strings.tone[entry.tone]
+/** The latest action answering a report, if any. */
+export function actionForReport(actions: readonly NurseAction[], reportId: string): NurseAction | undefined {
+  return actions.filter((a) => a.reportId === reportId).sort((a, b) => b.at.localeCompare(a.at))[0]
 }
 
-export interface RowSummary {
-  /** The word beside the dot. */
-  word: string
-  /** What was reported, in plain words. */
-  what: string
-  /** When the thing in `what` happened, short form. Absent when nothing has happened yet. */
-  when?: string
-  /** Other reasons she is on the list, plus extra open reports. */
-  also: string[]
+/** Her latest nurse action today. */
+export function latestActionToday(actions: readonly NurseAction[], motherId: string, today: IsoDate): NurseAction | undefined {
+  return actions
+    .filter((a) => a.motherId === motherId && toIsoDate(new Date(a.at)) === today)
+    .sort((a, b) => b.at.localeCompare(a.at))[0]
 }
 
-/** What a list row says: who is in the row, what was reported and when. */
-export function rowSummary(entry: QueueEntry, history: readonly CheckIn[], openReports: readonly Report[], today: IsoDate): RowSummary {
-  const primary = entry.reasons[0] ?? 'fine'
-  const report = entry.openReport
-  const lastAnswered = [...history].reverse().find((c) => c.answeredAt)
-  let what: string
-  let when: string | undefined
-  switch (primary) {
-    case 'call911':
-    case 'contactCareTeam':
-      what = t.row.reportShown(t.report.kind[report!.kind], strings.outcome[report!.result.outcome])
-      when = report!.submittedAt
-      break
-    case 'reportNotSure':
-      what = t.row.reportToLookAt(t.report.kind[report!.kind])
-      when = report!.submittedAt
-      break
-    case 'lowRun':
-      what = t.row.lowRun(checkInPattern(history).lowRun)
-      when = lastAnswered?.answeredAt
-      break
-    case 'notFineToday':
-      what = t.row.notFineToday
-      when = entry.today?.answeredAt
-      break
-    case 'notSureToday':
-      what = t.row.notSureToday
-      when = entry.today?.answeredAt
-      break
-    case 'quiet':
-      what = t.row.quiet(checkInPattern(history).missedRun)
-      when = undefined
-      break
-    case 'noCheckInToday':
-      what = t.row.noCheckInToday
-      when = undefined
-      break
-    case 'fine':
-      what = t.reasons.fine
-      when = entry.today?.answeredAt
-      break
-  }
-  const also: string[] = entry.reasons
-    .slice(1)
-    .filter((r) => r !== 'noCheckInToday' || primary !== 'quiet')
-    .map((r) => t.reasons[r])
-  if ((primary === 'noCheckInToday' || primary === 'quiet') && lastAnswered?.answeredAt) {
-    also.unshift(t.row.lastHeard(strings.checkIn[lastAnswered.status], longWhen(lastAnswered.answeredAt, today)))
-  }
-  if (openReports.length > 1) also.push(t.row.moreReports(openReports.length - 1))
-  return { word: toneWord(entry), what, when: when ? shortWhen(when, today) : undefined, also }
+/** Her newest message if her nurse has not written since. */
+export function unansweredOf(messages: readonly NurseMessage[], motherId: string): NurseMessage | undefined {
+  const last = messages.filter((m) => m.motherId === motherId).sort((a, b) => a.at.localeCompare(b.at)).at(-1)
+  return last?.from === 'mother' ? last : undefined
 }
 
-/** The last 7 days for the row's small strip: a tone per day, or null before she was home. */
-export function lastSevenDays(mother: Mother, history: readonly CheckIn[], today: IsoDate): { date: IsoDate; tone: StatusTone | null }[] {
-  return Array.from({ length: 7 }, (_, i) => {
-    const date = addDays(today, i - 6)
-    if (date < mother.dischargeDate) return { date, tone: null }
-    const c = history.find((h) => h.date === date)
-    if (!c) return { date, tone: date === today ? null : 'missed' }
-    return { date, tone: toneOfCheckIn(c) }
-  })
+/** The name a report goes by on the nurse screen. A kind added later still reads plainly. */
+export function reportKindLabel(kind: string): string {
+  const known: Record<string, string> = t.report.kind
+  return known[kind] ?? t.report.otherKind(kind)
 }
 
-function toneOfCheckIn(c: CheckIn): StatusTone {
-  switch (c.status) {
-    case 'fine':
-      return 'okay'
-    case 'not-sure':
-      return 'not-sure'
-    case 'not-fine':
-      return 'not-okay'
-    case 'missed':
-      return 'missed'
-  }
-}
+// ---------------------------------------------------------------- the list
 
-// ---------------------------------------------------------------- live changes
+/** The three list groups. Mothers who are fine are counted, not listed. */
+export type ListGroup = 'now' | 'today' | 'fine'
 
-/** What about a row matters for "something changed": her reasons, open reports and today's answer. */
-export function rowSignature(entry: QueueEntry, openReports: readonly Report[]): string {
-  return [entry.reasons.join(','), openReports.map((r) => r.id).join(','), entry.today?.status ?? '-', entry.today?.answeredAt ?? '-'].join('|')
-}
-
-export interface RowChange {
-  motherId: string
-  name: string
-  /** 1-based place in the list after the change; null when she moved to the fine count. */
-  position: number | null
-  what: string
-}
-
-export interface RowState {
-  signature: string
-  /** On the list (not in the fine count). */
-  listed: boolean
-}
-
-export interface RowSnapshot {
+export interface NurseRow {
   entry: QueueEntry
-  signature: string
-  what: string
+  group: ListGroup
+  /** The word beside the status dot ("Contact now", "Not fine", "Not yet"). */
+  word: string
+  /** Why she is on the list, six words or fewer ("Pad soaked within an hour"). */
+  reason: string
+  /** When the thing in `reason` happened, short form. */
+  when?: string
+  /** Her open reports, most urgent first. */
+  openReports: Report[]
+  /** Her newest message, waiting for her nurse. */
+  unanswered?: NurseMessage
+  /** Her nurse acted today after anything she sent: the row sits at the end of "Look today". */
+  done?: NurseAction
 }
 
-/** What the change detector remembers about each row. */
-export function rowStates(rows: readonly RowSnapshot[]): Map<string, RowState> {
-  return new Map(rows.map((r) => [r.entry.mother.id, { signature: r.signature, listed: r.entry.rank !== QUEUE_RANKS.fine }]))
+export interface NurseLists {
+  now: NurseRow[]
+  today: NurseRow[]
+  fine: NurseRow[]
+}
+
+export interface ListInput {
+  queue: readonly QueueEntry[]
+  checkIns: readonly CheckIn[]
+  reports: readonly Report[]
+  nurseActions: readonly NurseAction[]
+  nurseMessages: readonly NurseMessage[]
+  today: IsoDate
+}
+
+const URGENT_REASONS: readonly QueueReason[] = ['call911', 'contactCareTeam']
+const LOOK_REASONS: readonly QueueReason[] = ['lowRun', 'notFineToday', 'reportNotSure', 'quiet', 'notSureToday']
+
+/**
+ * Split the urgency-sorted queue into the three groups, keeping queue order:
+ * - Needs you now: a report that met a "contact now" or "call 911" line, not yet acted on.
+ * - Look today: low run, not fine or not sure today, a report to look at, gone quiet, or a
+ *   message waiting for her nurse. Mothers her nurse already acted on today follow, last.
+ * - Fine: everyone else, counted.
+ */
+export function buildLists(input: ListInput): NurseLists {
+  const lists: NurseLists = { now: [], today: [], fine: [] }
+  const done: NurseRow[] = []
+  for (const entry of input.queue) {
+    const row = rowFor(entry, input)
+    if (row.group === 'today' && row.done) done.push(row)
+    else lists[row.group].push(row)
+  }
+  lists.today.push(...done)
+  return lists
+}
+
+/** One row: its group, the word beside the dot and the one reason. */
+export function rowFor(entry: QueueEntry, input: Omit<ListInput, 'queue'>): NurseRow {
+  const id = entry.mother.id
+  const openReports = openReportsOf(input.reports, input.nurseActions, id)
+  const unanswered = unansweredOf(input.nurseMessages, id)
+  const action = latestActionToday(input.nurseActions, id, input.today)
+  const heardAt = [entry.today?.answeredAt, unanswered?.at].filter((x): x is string => !!x).sort().at(-1)
+  const done = action && openReports.length === 0 && (!heardAt || action.at > heardAt) ? action : undefined
+  const reasons = entry.reasons
+  const word = rowWord(entry)
+  const history = historyOf(input.checkIns, id)
+
+  if (reasons.some((r) => URGENT_REASONS.includes(r)) && entry.openReport) {
+    return { entry, group: 'now', word, reason: reportReason(entry.openReport), when: shortWhen(entry.openReport.submittedAt, input.today), openReports, unanswered }
+  }
+  if (done) {
+    return { entry, group: 'today', word, reason: t.row.done(t.done[done.kind], formatTimeOfDay(done.at)), openReports, unanswered, done }
+  }
+  const look = reasons.find((r) => LOOK_REASONS.includes(r))
+  if (look) {
+    const { reason, when } = lookReason(look, entry, history, openReports, input.today)
+    return { entry, group: 'today', word, reason, when, openReports, unanswered }
+  }
+  if (unanswered) {
+    return { entry, group: 'today', word, reason: t.row.asked, when: shortWhen(unanswered.at, input.today), openReports, unanswered }
+  }
+  if (!reasons.includes('noCheckInToday')) {
+    return { entry, group: 'fine', word, reason: t.row.fineToday, when: entry.today?.answeredAt ? shortWhen(entry.today.answeredAt, input.today) : undefined, openReports, unanswered }
+  }
+  // Not checked in yet today: say when she was last heard from, or that she is new.
+  const last = [...history].reverse().find((c) => c.answeredAt)
+  if (last?.answeredAt) {
+    return { entry, group: 'fine', word, reason: t.row.last(t.checkIn[last.status]), when: shortWhen(last.answeredAt, input.today), openReports, unanswered }
+  }
+  const isNew = entry.mother.setUpAt !== undefined && toIsoDate(new Date(entry.mother.setUpAt)) === input.today
+  return { entry, group: 'fine', word, reason: isNew ? t.row.setUpToday : t.row.noCheckInYet, openReports, unanswered }
+}
+
+function lookReason(reason: QueueReason, entry: QueueEntry, history: readonly CheckIn[], open: readonly Report[], today: IsoDate) {
+  switch (reason) {
+    case 'lowRun':
+      return { reason: t.row.lowRun(checkInPattern(history).lowRun) }
+    case 'quiet':
+      return { reason: t.row.quiet(checkInPattern(history).missedRun) }
+    case 'reportNotSure': {
+      const report = open.find((r) => r.result.outcome === 'not-sure') ?? entry.openReport
+      return report ? { reason: reportReason(report), when: shortWhen(report.submittedAt, today) } : { reason: t.row.todaysCheckIn }
+    }
+    default:
+      return { reason: t.row.todaysCheckIn, when: entry.today?.answeredAt ? shortWhen(entry.today.answeredAt, today) : undefined }
+  }
 }
 
 /**
- * Rows whose signature changed since the last snapshot. A mother who was not on the
- * screen before (first load) is not a change, and neither is a fine mother who stays fine.
+ * The word beside a row's dot. Check-in words where the dot comes from her check-in
+ * ("Not fine"), the outcome she was shown where it comes from a report. Today's open
+ * check-in is "Not yet", not "Missed", unless she has gone quiet.
  */
-export function changedRows(before: ReadonlyMap<string, RowState>, after: readonly RowSnapshot[]): RowChange[] {
-  const listed = after.filter((a) => a.entry.rank !== QUEUE_RANKS.fine)
-  return after.flatMap(({ entry, signature, what }) => {
-    const prev = before.get(entry.mother.id)
-    if (prev === undefined || prev.signature === signature) return []
-    const index = listed.findIndex((l) => l.entry.mother.id === entry.mother.id)
-    if (index < 0 && !prev.listed) return []
-    return [{ motherId: entry.mother.id, name: entry.mother.name, position: index < 0 ? null : index + 1, what }]
-  })
+export function rowWord(entry: Pick<QueueEntry, 'tone' | 'openReport' | 'flags'>): string {
+  if (entry.tone === 'urgent') return entry.openReport?.result.outcome === 'call-911' ? t.word.call911 : t.word.contactNow
+  if (entry.tone === 'missed' && !entry.flags.includes('quiet')) return t.word.notYet
+  return t.word[entry.tone]
 }
 
-/** One polite sentence per change for screen readers. */
-export function announcementFor(changes: readonly RowChange[]): string {
-  return changes.map((c) => (c.position === null ? t.announce.toFine(c.name) : t.announce.moved(c.name, c.what, c.position))).join(' ')
+/** Six words or fewer for a report: the published or team line her answers met. */
+const RULE_REASONS: Record<string, string> = {
+  [BLEEDING_RULES.faintOrRacingWithHeavyBleeding.ruleId]: 'Heavy bleeding, feeling faint',
+  [BLEEDING_RULES.padSoakedWithinAnHour.ruleId]: 'Pad soaked within an hour',
+  [BLEEDING_RULES.clotLargerThanEgg.ruleId]: 'Clot egg-sized or bigger',
+  [BLEEDING_RULES.faintOrRacing.ruleId]: 'Fainted or heart racing',
+  [BLEEDING_RULES.clotForNurseReview.ruleId]: 'Loonie-sized clot',
+  [BLEEDING_RULES.padForNurseReview.ruleId]: 'Pad filling fast',
+  [HEADACHE_RULES.worseThanUsual.ruleId]: 'Sudden or very bad headache',
+  [HEADACHE_RULES.visionChanged.ruleId]: 'Sudden change in vision',
+  [HEADACHE_RULES.painReliefDidNotHelp.ruleId]: 'Headache not eased by medicine',
+  [HEADACHE_RULES.notSure.ruleId]: 'Unsure about headache signs',
+  [INCISION_RULES.redSwollenOrWarm.ruleId]: 'Incision red, swollen or warm',
+  [INCISION_RULES.leakingOrOpening.ruleId]: 'Incision leaking or opening',
+  [INCISION_RULES.painWorse.ruleId]: 'Pain getting worse',
+  [INCISION_RULES.notSure.ruleId]: 'Unsure about incision signs',
 }
 
-// ---------------------------------------------------------------- flags
+/**
+ * The row reason for a report. The most urgent rule her answers met, in six words or
+ * fewer. A report of a kind or rule this screen does not know reads "<Kind> check: <outcome>".
+ */
+export function reportReason(report: Report): string {
+  const known = report.result.reasons.map((r) => RULE_REASONS[r.ruleId]).find(Boolean)
+  return known ?? t.row.reportFallback(reportKindLabel(report.kind), t.outcomeShort[report.result.outcome])
+}
+
+// ---------------------------------------------------------------- the next step
+
+/** What the nurse can do from her view, in the order the buttons read. */
+export type StepKind = 'call' | 'message' | 'nudge' | 'visit' | 'send-in'
+
+export const STEP_ACTION: Record<StepKind, NurseActionKind> = {
+  call: 'called',
+  message: 'messaged',
+  nudge: 'nudged-circle',
+  visit: 'booked-visit',
+  'send-in': 'sent-in',
+}
+
+export interface NextStep {
+  /** The one recommended step. Null when nothing is open. */
+  primary: StepKind | null
+  /** At most two more. */
+  secondary: StepKind[]
+}
+
+/**
+ * A fixed mapping from what happened to the one recommended step:
+ * contact now or call 911 → call her; gone quiet → nudge her circle; anything else on
+ * the list (not sure, not fine, a low run, a question) → message her. Nothing open → no step.
+ */
+export function nextStepFor(row: Pick<NurseRow, 'group' | 'entry' | 'openReports' | 'done'>): NextStep {
+  if (row.group === 'now') return { primary: 'call', secondary: ['send-in', 'visit'] }
+  if (row.group === 'fine' || row.done) return { primary: null, secondary: ['message', 'call'] }
+  if (row.entry.reasons.includes('quiet') && row.openReports.length === 0) return { primary: 'nudge', secondary: ['call', 'message'] }
+  return { primary: 'message', secondary: ['call', 'visit'] }
+}
+
+// ---------------------------------------------------------------- what happened
+
+export type HappenedItem =
+  | { kind: 'report'; key: string; report: Report; open: boolean }
+  | { kind: 'message'; key: string; message: NurseMessage }
+  | { kind: 'low-run'; key: string; checkIns: CheckIn[] }
+  | { kind: 'quiet'; key: string; days: number; lastAnswered?: CheckIn; /** Names of people texted during this quiet run. */ texted: string[] }
+  | { kind: 'check-in'; key: string; checkIn: CheckIn }
+  | { kind: 'nothing'; key: string; lastAnswered?: CheckIn }
+
+export interface HappenedInput {
+  row: Pick<NurseRow, 'entry' | 'openReports' | 'unanswered'>
+  checkIns: readonly CheckIn[]
+  reports: readonly Report[]
+  messages: readonly CircleMessage[]
+  circle: readonly CircleMember[]
+  today: IsoDate
+}
+
+/** At most this many things in "what happened", most urgent first. */
+export const HAPPENED_MAX = 3
+
+/**
+ * What she reported, in the order the nurse needs it: open reports, a question waiting,
+ * a low run, gone quiet, today's check-in; reports answered since yesterday fill the rest.
+ * With nothing at all, one "nothing new" item with her last check-in.
+ */
+export function whatHappened({ row, checkIns, reports, messages, circle, today }: HappenedInput): HappenedItem[] {
+  const { entry, openReports, unanswered } = row
+  const id = entry.mother.id
+  const history = historyOf(checkIns, id)
+  const lastAnswered = [...history].reverse().find((c) => c.answeredAt)
+  const items: HappenedItem[] = openReports.map((report) => ({ kind: 'report' as const, key: report.id, report, open: true }))
+  if (unanswered) items.push({ kind: 'message', key: unanswered.id, message: unanswered })
+  const lowRun = entry.flags.includes('low-run') ? lowRunCheckIns(history) : []
+  if (lowRun.length > 0) items.push({ kind: 'low-run', key: 'low-run', checkIns: lowRun })
+  if (entry.flags.includes('quiet')) {
+    const days = checkInPattern(history).missedRun
+    const since = addDays(today, -days)
+    const textedIds = new Set(messages.filter((m) => m.motherId === id && isNudge(m) && toIsoDate(new Date(m.at)) >= since).map((m) => m.memberId))
+    const texted = circle.filter((c) => textedIds.has(c.id)).map((c) => c.name)
+    items.push({ kind: 'quiet', key: 'quiet', days, lastAnswered, texted })
+  }
+  const todayLow = entry.today && (entry.today.status === 'not-fine' || entry.today.status === 'not-sure')
+  if (todayLow && entry.today && !lowRun.some((c) => c.id === entry.today!.id)) items.push({ kind: 'check-in', key: 'check-in', checkIn: entry.today })
+  for (const report of reportsToShow(reports, openReports, id, today)) {
+    if (!items.some((i) => i.key === report.id)) items.push({ kind: 'report', key: report.id, report, open: false })
+  }
+  if (items.length === 0) items.push({ kind: 'nothing', key: 'nothing', lastAnswered })
+  return items.slice(0, HAPPENED_MAX)
+}
 
 /** The check-ins in her current low run, oldest first (missed days skipped, as the rule does). */
 export function lowRunCheckIns(history: readonly CheckIn[]): CheckIn[] {
@@ -273,9 +351,121 @@ export function lowRunCheckIns(history: readonly CheckIn[]): CheckIn[] {
     .slice(-lowRun)
 }
 
-/** True when a run of low check-ins is long enough to flag. */
-export function lowRunMet(history: readonly CheckIn[]): boolean {
-  return checkInPattern(history).lowRun >= CHECK_IN_ROUTING.lowInARowToNote
+/** The routing lines behind a pattern flag ("Why this is flagged"). */
+export const PATTERN_RULES = {
+  lowRun: CHECK_IN_ROUTING.lowInARowToNote,
+  quiet: CHECK_IN_ROUTING.missedInARowToNudge,
+  sourceId: CHECK_IN_ROUTING.sourceId,
+} as const
+
+// ---------------------------------------------------------------- her week
+
+export function toneOfCheckIn(status: CheckIn['status']): StatusTone {
+  switch (status) {
+    case 'fine':
+      return 'okay'
+    case 'not-sure':
+      return 'not-sure'
+    case 'not-fine':
+      return 'not-okay'
+    case 'missed':
+      return 'missed'
+  }
+}
+
+/** The last 7 days for her week: a tone per day, or null before she was home and for today not yet answered. */
+export function lastSevenDays(mother: Mother, history: readonly CheckIn[], today: IsoDate): { date: IsoDate; day: number; tone: StatusTone | null }[] {
+  return Array.from({ length: 7 }, (_, i) => {
+    const date = addDays(today, i - 6)
+    const day = daysBetween(mother.birthDate, date)
+    if (date < mother.dischargeDate || day < 0) return { date, day, tone: null }
+    const c = history.find((h) => h.date === date)
+    if (!c) return { date, day, tone: date === today ? null : 'missed' }
+    return { date, day, tone: toneOfCheckIn(c.status) }
+  })
+}
+
+// ---------------------------------------------------------------- her circle
+
+export interface CircleRow {
+  member: CircleMember
+  /** Her nurse may text this person. */
+  canNudge: boolean
+  /** The newest nudge to this person, if any. */
+  latest?: CircleMessage
+}
+
+/** Who is in her circle, whether her nurse may text them, and their newest nudge. No health details. */
+export function circleRows(members: readonly CircleMember[], messages: readonly CircleMessage[], motherId: string): CircleRow[] {
+  return members
+    .filter((m) => m.motherId === motherId)
+    .map((member) => ({
+      member,
+      canNudge: member.consent.canBeAskedToHelp,
+      latest: messages
+        .filter((m) => m.memberId === member.id && isNudge(m))
+        .sort((a, b) => b.at.localeCompare(a.at))[0],
+    }))
+}
+
+// ---------------------------------------------------------------- live changes
+
+/** What about a row matters for "something changed": its group, reasons, open reports, today's answer and messages. */
+export function rowSignature(row: NurseRow): string {
+  const { entry } = row
+  return [
+    row.group,
+    entry.reasons.join(','),
+    row.openReports.map((r) => r.id).join(','),
+    entry.today?.status ?? '-',
+    entry.today?.answeredAt ?? '-',
+    row.unanswered?.id ?? '-',
+    row.done?.id ?? '-',
+  ].join('|')
+}
+
+export interface RowChange {
+  motherId: string
+  name: string
+  /** 1-based place among listed rows after the change; null when she moved to the fine count. */
+  position: number | null
+  what: string
+  /** She was not on the list before (just set up). */
+  added: boolean
+}
+
+export interface RowState {
+  signature: string
+  listed: boolean
+}
+
+/** What the change detector remembers about each row. */
+export function rowStates(rows: readonly NurseRow[]): Map<string, RowState> {
+  return new Map(rows.map((r) => [r.entry.mother.id, { signature: rowSignature(r), listed: r.group !== 'fine' }]))
+}
+
+/**
+ * Rows whose signature changed since the last look. A fine mother who stays fine is
+ * not a change; a mother who was not there before (just set up) is.
+ */
+export function changedRows(before: ReadonlyMap<string, RowState>, after: readonly NurseRow[]): RowChange[] {
+  const listed = after.filter((a) => a.group !== 'fine')
+  return after.flatMap((row) => {
+    const id = row.entry.mother.id
+    const prev = before.get(id)
+    const signature = rowSignature(row)
+    if (prev?.signature === signature) return []
+    const index = listed.findIndex((l) => l.entry.mother.id === id)
+    if (prev && index < 0 && !prev.listed) return []
+    return [{ motherId: id, name: row.entry.mother.name, position: index < 0 ? null : index + 1, what: row.reason, added: !prev }]
+  })
+}
+
+/** One polite sentence per change for screen readers. */
+export function announcementFor(changes: readonly RowChange[]): string {
+  return changes
+    .map((c) => (c.added ? t.announce.added(c.name) : c.position === null ? t.announce.toFine(c.name) : t.announce.moved(c.name, c.what, c.position)))
+    .join(' ')
 }
 
 // ---------------------------------------------------------------- history since birth
@@ -292,12 +482,7 @@ export interface HistoryCell {
 }
 
 /** Her days since birth (day 1 to today) in weeks of 7: week 1 is days 1 to 7, as on her week bar. */
-export function historySinceBirth(
-  mother: Mother,
-  today: IsoDate,
-  checkIns: readonly CheckIn[],
-  reports: readonly Report[],
-): HistoryCell[][] {
+export function historySinceBirth(mother: Mother, today: IsoDate, checkIns: readonly CheckIn[], reports: readonly Report[]): HistoryCell[][] {
   const lastDay = Math.max(1, daysBetween(mother.birthDate, today))
   const cells: HistoryCell[] = []
   for (let day = 1; day <= lastDay; day++) {
@@ -307,13 +492,7 @@ export function historySinceBirth(
       .filter((r) => r.motherId === mother.id && toIsoDate(new Date(r.submittedAt)) === date)
       .sort((a, b) => a.submittedAt.localeCompare(b.submittedAt))
     const isToday = date === today
-    const state: HistoryState = checkIn
-      ? 'check-in'
-      : date < mother.dischargeDate
-        ? 'hospital'
-        : isToday
-          ? 'open-today'
-          : 'no-record'
+    const state: HistoryState = checkIn ? 'check-in' : date < mother.dischargeDate ? 'hospital' : isToday ? 'open-today' : 'no-record'
     cells.push({ day, date, state, checkIn, reports: dayReports, isToday })
   }
   const weeks: HistoryCell[][] = []
@@ -321,65 +500,15 @@ export function historySinceBirth(
   return weeks
 }
 
-/** Screen-reader words for one day ("Day 5: Not sure. Headache report: Not sure."). */
+/** Screen-reader words for one day ("Day 5: Not sure. Headache check: Not sure."). */
 export function historyCellLabel(cell: HistoryCell): string {
   const parts: string[] = []
   if (cell.state === 'hospital') parts.push(t.history.hospital)
   if (cell.state === 'open-today') parts.push(t.history.openToday)
   if (cell.state === 'no-record') parts.push(t.history.noRecord)
-  if (cell.checkIn) parts.push(strings.checkIn[cell.checkIn.status])
-  for (const r of cell.reports) parts.push(t.history.report(t.report.kind[r.kind], strings.outcome[r.result.outcome]))
+  if (cell.checkIn) parts.push(t.checkIn[cell.checkIn.status])
+  for (const r of cell.reports) parts.push(t.history.report(reportKindLabel(r.kind), t.outcomeShort[r.result.outcome]))
   return t.history.cell(cell.day, parts.join('. '))
-}
-
-// ---------------------------------------------------------------- circle
-
-export type Nudge = CircleMessage & { reason: 'missed-check-ins' | 'low-mood-run' }
-
-export interface CircleRow {
-  member: CircleMember
-  /** Her choices for this person that are on, in a fixed order. */
-  allows: (keyof CircleMember['consent'])[]
-  /** Texts sent because she went quiet or had hard days, newest first. */
-  nudges: Nudge[]
-  tasks: CircleTask[]
-}
-
-const CONSENT_ORDER: (keyof CircleMember['consent'])[] = ['nudgeIfQuiet', 'seesCheckInStatus', 'shareMood', 'canBeAskedToHelp']
-
-/** Who is in her circle, what she allows each of them, and who has been nudged. No health details. */
-export function circleRows(
-  members: readonly CircleMember[],
-  messages: readonly CircleMessage[],
-  tasks: readonly CircleTask[],
-  motherId: string,
-): CircleRow[] {
-  return members
-    .filter((m) => m.motherId === motherId)
-    .map((member) => ({
-      member,
-      allows: CONSENT_ORDER.filter((k) => member.consent[k]),
-      nudges: messages
-        .filter((m): m is Nudge => m.memberId === member.id && (m.reason === 'missed-check-ins' || m.reason === 'low-mood-run'))
-        .sort((a, b) => b.at.localeCompare(a.at)),
-      tasks: tasks.filter((x) => x.memberId === member.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
-    }))
-}
-
-/** People the nurse may hand a task to: only those she allowed. */
-export function helpersOf(members: readonly CircleMember[], motherId: string): CircleMember[] {
-  return members.filter((m) => m.motherId === motherId && m.consent.canBeAskedToHelp)
-}
-
-/**
- * Words that would carry her health details to a helper. A safety net under the
- * rule that helpers get a task, never her health: the nurse sees which words to remove.
- */
-const HEALTH_WORDS =
-  /\b(bleed\w*|blood\w*|clots?|pads?|headaches?|migraines?|vision|mood\w*|depress\w*|anxi\w*|sad|tears|incision|wound\w*|stitch\w*|pain\w*|medic\w*|tylenol|advil|faint\w*|dizz\w*|heart|triage|hospital|emergency|911|reports?|check-?ins?|fever\w*|infection\w*|diagnos\w*|symptoms?|nurse)\b/gi
-
-export function healthWordsIn(text: string): string[] {
-  return [...new Set([...text.matchAll(HEALTH_WORDS)].map((m) => m[0].toLowerCase()))]
 }
 
 // ---------------------------------------------------------------- actions
@@ -401,54 +530,10 @@ export function visitSlots(now: Date): VisitSlot[] {
     return {
       id: `${addDays(today, offset)}T${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`,
       at,
-      label: offset === 1 ? t.actions.slotTomorrow(time) : t.actions.slotOnDay(weekday, time),
+      label: offset === 1 ? t.step.slotTomorrow(time) : t.step.slotOnDay(weekday, time),
     }
   }
   return [make(1, 10, 0), make(1, 14, 30), make(2, 9, 30)]
-}
-
-export interface ActionGroup {
-  /** The first action of the group (carries what she sees). */
-  action: NurseAction
-  /** Every report this group answers. */
-  reportIds: string[]
-}
-
-/**
- * The log, newest first. One nurse decision answering several open reports is saved
- * as one action per report; group them back so the log shows one line.
- */
-export function groupActions(actions: readonly NurseAction[], motherId: string): ActionGroup[] {
-  const mine = actions.filter((a) => a.motherId === motherId).sort((a, b) => a.at.localeCompare(b.at))
-  const groups: ActionGroup[] = []
-  for (const a of mine) {
-    const last = groups.at(-1)
-    const sameDecision =
-      last &&
-      last.action.kind === a.kind &&
-      last.action.nurseId === a.nurseId &&
-      (last.action.note ?? '') === (a.note ?? '') &&
-      !a.noteToMother &&
-      Math.abs(new Date(a.at).getTime() - new Date(last.action.at).getTime()) < 5_000
-    if (sameDecision) {
-      if (a.reportId) last.reportIds.push(a.reportId)
-    } else {
-      groups.push({ action: a, reportIds: a.reportId ? [a.reportId] : [] })
-    }
-  }
-  return groups.reverse()
-}
-
-/** The latest action answering a report, if any. */
-export function actionForReport(actions: readonly NurseAction[], reportId: string): NurseAction | undefined {
-  return actions.filter((a) => a.reportId === reportId).sort((a, b) => b.at.localeCompare(a.at))[0]
-}
-
-/** Her latest nurse action today, for the list row ("Called her 9:52 p.m."). */
-export function latestActionToday(actions: readonly NurseAction[], motherId: string, today: IsoDate): NurseAction | undefined {
-  return actions
-    .filter((a) => a.motherId === motherId && toIsoDate(new Date(a.at)) === today)
-    .sort((a, b) => b.at.localeCompare(a.at))[0]
 }
 
 // ---------------------------------------------------------------- answers against the line

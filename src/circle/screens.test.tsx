@@ -1,7 +1,7 @@
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
-import { DEMO_IDS, StoreProvider, circleMemberById, createLocalStore, messagesForMember, tasksForMember, type DemoStore } from '@/data'
+import { DEMO_IDS, StoreProvider, circleMemberById, createLocalStore, latestNudgeForMember, messagesForMember, type DemoStore } from '@/data'
 import { ThemeProvider } from '@/ui'
 import { CircleHome } from './CircleHome'
 import { MyCircle } from './MyCircle'
@@ -62,30 +62,35 @@ describe("the helper's phone (/circle)", () => {
     expect(screen.getByRole('log')).toBeInTheDocument()
   })
 
-  it("a nurse's task: open, say yes, mark done", async () => {
-    const { store, user } = renderAt('/circle')
-    await act(() =>
-      store.addCircleTask({ motherId: DEMO_IDS.maya, memberId: DEMO_IDS.sam, createdBy: DEMO_IDS.priya, text: 'Drop off dinner tonight.' }),
-    )
-    expect(screen.getByRole('log')).toHaveTextContent('Nurse Priya asks if you can help Maya: Drop off dinner tonight.')
-    await user.click(screen.getByRole('link', { name: 'Open task' }))
-    expect(screen.getByRole('link', { name: /Help\s*1 open/ })).toBeInTheDocument()
-    expect(screen.getByText('From Nurse Priya, asked today, 8 p.m.')).toBeInTheDocument()
-
-    await user.click(screen.getByRole('button', { name: "I'll do it" }))
-    expect(screen.getByText('You said yes')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Mark done' }))
-    expect(screen.getByText('Done. Thank you.')).toBeInTheDocument()
-    expect(tasksForMember(store.getSnapshot(), DEMO_IDS.sam)[0]?.status).toBe('done')
-    expect(screen.queryByText(/1 open/)).not.toBeInTheDocument()
+  it('shows nothing asked of Sam until a nudge comes', () => {
+    renderAt('/circle/help')
+    expect(screen.getByText('Nothing asked of you right now.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: "I've checked on her" })).not.toBeInTheDocument()
   })
 
-  it('"I can\'t this time" hands the task back to her nurse', async () => {
+  it("a nurse's nudge: Sam sees it, taps \"I've checked on her\" and it is recorded", async () => {
     const { store, user } = renderAt('/circle/help')
-    await act(() => store.addCircleTask({ motherId: DEMO_IDS.maya, memberId: DEMO_IDS.sam, createdBy: DEMO_IDS.priya, text: 'Groceries.' }))
-    await user.click(screen.getByRole('button', { name: "I can't this time" }))
-    expect(screen.getByText('Back with her nurse')).toBeInTheDocument()
-    expect(tasksForMember(store.getSnapshot(), DEMO_IDS.sam)[0]?.status).toBe('returned')
+    await act(() => store.nudgeCircle({ motherId: DEMO_IDS.maya, nurseId: DEMO_IDS.priya, wording: 'check-in' }))
+    const card = screen.getByRole('article', { name: 'Latest text' })
+    expect(card).toHaveTextContent('Hi Sam, Nurse Priya here. Maya could use a check-in today.')
+    expect(card).toHaveTextContent('Sent today, 8 p.m.')
+    expect(screen.queryByText('Nothing asked of you right now.')).not.toBeInTheDocument()
+
+    await user.click(within(card).getByRole('button', { name: "I've checked on her" }))
+    expect(screen.getByText('You checked on her')).toBeInTheDocument()
+    expect(within(card).queryByRole('button')).not.toBeInTheDocument()
+    expect(latestNudgeForMember(store.getSnapshot(), DEMO_IDS.sam)?.acknowledgedAt).toEqual(expect.any(String))
+    expect(document.body.textContent).not.toMatch(HEALTH_WORDS)
+  })
+
+  it('the Help tab says "New" for a nudge Sam has not acknowledged, and not after', async () => {
+    const { store, user } = renderAt('/circle')
+    expect(screen.getByRole('link', { name: 'Help' })).toBeInTheDocument()
+    await act(() => store.nudgeCircle({ motherId: DEMO_IDS.maya, nurseId: DEMO_IDS.priya, wording: 'check-in' }))
+    await user.click(screen.getByRole('link', { name: /Help\s*New/ }))
+    await user.click(screen.getByRole('button', { name: "I've checked on her" }))
+    expect(screen.getByRole('link', { name: 'Help' })).toBeInTheDocument()
+    expect(screen.queryByText('New')).not.toBeInTheDocument()
   })
 
   it('presenter controls open with P, move the day and stay hidden inside a demo frame', async () => {
@@ -113,8 +118,8 @@ describe('her circle (/mother/circle)', () => {
   it('lists her people with what each one hears, and the most private choice for a new person', async () => {
     const { store, user } = renderAt('/mother/circle')
     expect(screen.getByRole('heading', { name: 'My circle' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Sam\s*Partner\s*Texts\s*Tasks\s*Check-in\s*Hard days/ })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Nadia\s*Parent\s*Tasks/ })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Sam\s*Partner\s*Texts\s*Nurse\s*Check-in\s*Hard days/ })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Nadia\s*Parent\s*Nurse/ })).toBeInTheDocument()
 
     await user.click(screen.getByRole('link', { name: /Add someone/ }))
     await user.click(screen.getByRole('button', { name: /Friend/ }))

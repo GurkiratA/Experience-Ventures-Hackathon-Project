@@ -1,5 +1,5 @@
 import { addDays } from '@/lib/dates'
-import { DEMO_IDS, createLocalStore, messagesForMember, tasksForMember } from '@/data'
+import { DEMO_IDS, createLocalStore, messagesForMember } from '@/data'
 import { createStoreSender, type TextSender } from './sender'
 import { withCircleTexts } from './withCircleTexts'
 
@@ -49,20 +49,15 @@ describe('every circle text goes through the one sender', () => {
     expect(send.mock.calls.map(([t]) => t.reason)).toEqual(['missed-check-ins'])
   })
 
-  it("a nurse's task: the task is saved and the text carries it", async () => {
+  it("a nurse's nudge: one text per person she allowed, none to anyone else", async () => {
     const { store, send } = setup()
-    const task = await store.addCircleTask({
-      motherId: DEMO_IDS.maya,
-      memberId: DEMO_IDS.sam,
-      createdBy: DEMO_IDS.priya,
-      text: 'Pick up the prescription today.',
-    })
-    expect(tasksForMember(store.getSnapshot(), DEMO_IDS.sam).map((t) => t.id)).toEqual([task.id])
-    expect(send).toHaveBeenCalledTimes(1)
-    const text = send.mock.calls[0]![0]
-    expect(text).toMatchObject({ reason: 'task', taskId: task.id, memberId: DEMO_IDS.sam })
-    expect(text.text).toBe('Hi Sam, Nurse Priya asks if you can help Maya: Pick up the prescription today.')
-    expect(seededTexts(store, DEMO_IDS.sam)).toHaveLength(1)
+    await store.updateCircleConsent({ memberId: DEMO_IDS.sam, consent: { canBeAskedToHelp: true } })
+    await store.updateCircleConsent({ memberId: DEMO_IDS.nadia, consent: { canBeAskedToHelp: false } })
+    await store.nudgeCircle({ motherId: DEMO_IDS.maya, nurseId: DEMO_IDS.priya, wording: 'check-in' })
+    expect(send.mock.calls.map(([t]) => [t.memberId, t.reason])).toEqual([[DEMO_IDS.sam, 'nurse-nudge']])
+    expect(send.mock.calls[0]![0].text).toBe('Hi Sam, Nurse Priya here. Maya could use a check-in today.')
+    expect(seededTexts(store, DEMO_IDS.sam).map((m) => m.reason)).toEqual(['nurse-nudge'])
+    expect(seededTexts(store, DEMO_IDS.nadia)).toEqual([])
   })
 
   it('adding someone sends one welcome text, and they start with nothing shared', async () => {

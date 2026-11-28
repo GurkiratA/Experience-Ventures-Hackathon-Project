@@ -11,7 +11,8 @@ const kindIcons: Record<NurseActionKind, LucideIcon> = {
   'booked-visit': CalendarCheck,
   'sent-in': Hospital,
   reviewed: Phone,
-  'asked-circle': Phone,
+  messaged: Phone,
+  'nudged-circle': Phone,
 }
 
 /**
