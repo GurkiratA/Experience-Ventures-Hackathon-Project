@@ -8,6 +8,8 @@ The printed card that goes in the discharge bag. It is 148 x 105 mm (A6, postcar
   - "Contact your care team now": a maxi pad soaked within an hour, or a clot larger than an egg.
   - "Call 911": fainted, nearly fainted, or heart racing, with heavy bleeding.
 - A blank line for the care team's phone number on both sides, and a marked QR-code placeholder on the back.
+- **Scan marks** in all four corners of both sides: a 6 mm ink square with a 4 mm white square and a 2 mm ink square inside, centred 4.5 mm in from each corner edge. They give a photo of a clot or pad lying beside the card its scale and tilt, so the app can measure it. Their size and place must match `SCAN_MARK` in `src/scan/cardGeometry.ts` (`src/scan/cardGeometry.test.ts` checks).
+- A card printed before 2026-11-28 has no scan marks: reprint it for photo measuring. Matching a clot or pad by hand still works with an old card.
 
 | File | What it is |
 |---|---|
@@ -21,7 +23,7 @@ The printed card that goes in the discharge bag. It is 148 x 105 mm (A6, postcar
 2. Paper: US Letter. Card stock is best if your printer takes it.
 3. Scale: **100% / Actual size**. Turn off "Fit to page", "Shrink oversized pages" and anything similar. A scaled print makes the shapes the wrong size.
 4. Two-sided: **flip on long edge**. Each sheet makes two cards, front and back.
-5. Cut on the crop marks (the short lines in the margins). The design keeps at least 4.3 mm of white inside every cut, so a cut that is off by a millimetre is fine.
+5. Cut on the crop marks (the short lines in the margins). The scan marks sit 1.5 mm inside every cut and everything else at least 4.3 mm inside, so a cut that is off by a millimetre is fine.
 
 Black and white is fine. Everything that carries meaning is a line, a pattern, a picture or a word; colour (plum, red rings, a green check) is only a second signal. The smallest text is 9 pt.
 
@@ -85,6 +87,7 @@ Measured on 2026-11-28:
 
 - **On the page** (Chrome, CSS millimetres at 100%), inside edge of each line: pea 9.00, grape 20.00 x 24.00, loonie 26.50, egg 57.00 x 43.99 mm. Page 215.9 x 279.4 mm.
 - **In the PDF** (612 x 792 pt, exactly US Letter; areas rasterised at 1200 dpi): pea 9.00, grape 20.00 x 24.00, loonie 26.50, egg 56.98 x 43.98 mm. Card ruler 0 to 50 = 50.01 mm. Margin bar 99.99 mm.
-- Nothing is clipped at the crop marks: printed ink stays 4.3 mm or more inside the trim on every side of both faces.
+- **Scan marks, in the PDF** (2026-11-28, 1200 dpi, every corner of all four cards on the two pages): 5.99 to 6.01 mm outside, 4.00 mm white, 1.99 to 2.01 mm centre; centres 139.00 mm apart across and 96.00 mm down. At least 1.06 mm of white between each mark and the nearest other ink.
+- Nothing is clipped at the crop marks: the scan marks sit 1.5 mm inside the trim, and all other printed ink 4.3 mm or more inside it, on every side of both faces.
 - Checked in colour and in greyscale, and with a simulated halftone (cheap black-and-white printer).
 - **Not checked: a real paper print.** Print one and run the three scale checks above before use.

@@ -204,23 +204,41 @@
       <path class="ln w35" d="M-.5 2.45h1"/>
     </g>
 
-    <!-- Rule lanes: identical on both faces. Origin = card top-left. -->
+    <!--
+      Scan marks: one in each corner, identical on both faces, so a phone photo of a clot
+      or pad beside the card gets the card's true scale and tilt. A 6 mm ink square, a
+      4 mm white square inside it and a 2 mm ink square at its centre, centred 4.5 mm in
+      from each corner edge (1.5 to 7.5 mm). Must match SCAN_MARK in src/scan/cardGeometry.ts.
+    -->
+    <g id="scan-mark">
+      <rect x="-3" y="-3" width="6" height="6" fill="var(--ink)"/>
+      <rect x="-2" y="-2" width="4" height="4" fill="#fff"/>
+      <rect x="-1" y="-1" width="2" height="2" fill="var(--ink)"/>
+    </g>
+    <g id="scan-marks">
+      <use href="#scan-mark" x="4.5" y="4.5"/>
+      <use href="#scan-mark" x="143.5" y="4.5"/>
+      <use href="#scan-mark" x="143.5" y="100.5"/>
+      <use href="#scan-mark" x="4.5" y="100.5"/>
+    </g>
+
+    <!-- Rule lanes: identical on both faces. Origin = card top-left. Narrowed at their outer ends for the scan marks. -->
     <g id="rule-lanes">
       <!-- Contact your care team now -->
-      <rect x="5" y="77.4" width="76.5" height="22.2" rx="2.5" fill="#fff" stroke="var(--urgent)" stroke-width=".6"/>
-      <use href="#b-contact" x="9.9" y="81.65"/>
-      <text class="h lane-h" x="15" y="83.05">Contact your care team now</text>
-      <use href="#i-pad-soaked" class="ink" x="11.3" y="87.45"/>
-      <use href="#i-clock-mini" class="ink" x="17.5" y="87.45"/>
-      <text class="body" x="22" y="88.65">A maxi pad soaked within an hour,</text>
-      <use href="#egg-mini" class="ln w35 ink" transform="translate(14.4 91.85) scale(.7)"/>
-      <text class="body" x="22" y="93.05">or a clot larger than an egg.</text>
-      <use href="#i-handset" class="ink" x="14.4" y="96.3"/>
-      <text class="small" x="22" y="97.45">Care team phone</text>
-      <path class="ln w25 ink" d="M47.6 97.75H78.7"/>
+      <rect x="9" y="77.4" width="72.5" height="22.2" rx="2.5" fill="#fff" stroke="var(--urgent)" stroke-width=".6"/>
+      <use href="#b-contact" x="13.9" y="81.65"/>
+      <text class="h lane-h" x="19" y="83.05">Contact your care team now</text>
+      <use href="#i-pad-soaked" class="ink" x="15.3" y="87.45"/>
+      <use href="#i-clock-mini" class="ink" x="21.5" y="87.45"/>
+      <text class="body" x="26" y="88.65">A maxi pad soaked within an hour,</text>
+      <use href="#egg-mini" class="ln w35 ink" transform="translate(18.4 91.85) scale(.7)"/>
+      <text class="body" x="26" y="93.05">or a clot larger than an egg.</text>
+      <use href="#i-handset" class="ink" x="18.4" y="96.3"/>
+      <text class="small" x="26" y="97.45">Care team phone</text>
+      <path class="ln w25 ink" d="M51.6 97.75H78.7"/>
 
       <!-- Call 911 -->
-      <rect x="83.5" y="77.4" width="59.5" height="22.2" rx="2.5" fill="var(--ink)"/>
+      <rect x="83.5" y="77.4" width="55.5" height="22.2" rx="2.5" fill="var(--ink)"/>
       <use href="#b-911" x="88.4" y="81.65"/>
       <g class="rev">
         <text class="h lane-h" x="94.4" y="83.05">Call 911</text>
@@ -286,14 +304,15 @@
       <text class="body" x="94.4" y="74.45">contact your care team now.</text>
 
       <use href="#rule-lanes"/>
+      <use href="#scan-marks"/>
     </symbol>
 
     <!-- ===================== BACK: bleeding on a pad ======================= -->
     <symbol id="face-back" viewBox="0 0 148 105">
       <title>Back: pad and time</title>
-      <use href="#i-pad-title" class="ink" transform="translate(10 8.9) scale(.85)"/>
-      <text class="h title" x="17" y="11.2">Bleeding on a pad</text>
-      <use href="#vela-logo" transform="translate(119.3 4.6) scale(.08)"/>
+      <use href="#i-pad-title" class="ink" transform="translate(11 8.9) scale(.85)"/>
+      <text class="h title" x="18" y="11.2">Bleeding on a pad</text>
+      <use href="#vela-logo" transform="translate(115.3 4.6) scale(.08)"/>
 
       <!-- Three pads, 15 x 40 mm, centres at y = 36.5 -->
       <g class="ink">
@@ -360,6 +379,7 @@
       <text class="small mid" x="135" y="70.6" style="fill:var(--muted)">here</text>
 
       <use href="#rule-lanes"/>
+      <use href="#scan-marks"/>
     </symbol>
 
     <!-- Crop marks for two cards at (33.95, 26.7) and (33.95, 147.7); 2 mm gap, 5 mm long -->

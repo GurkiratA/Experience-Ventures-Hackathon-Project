@@ -26,7 +26,7 @@ const sample = (id: ScanSample['id'], kind: ScanSample['kind'], truth: ScanSampl
   label,
 })
 
-// Truths are placeholders until the generator writes the real values.
+// Truths are written by scripts/scan-samples/render.mjs from the exact drawn shapes.
 export const SCAN_SAMPLES: readonly ScanSample[] = [
   sample('pad-light', 'pad', { stainedShare: 0.1 }, 'Sample photo: pad, lightly stained, beside the card'),
   sample('clot-loonie', 'clot', { longestMm: 31 }, 'Sample photo: clot beside the card'),
