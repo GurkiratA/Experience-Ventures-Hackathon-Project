@@ -24,7 +24,7 @@ Also: a "recent birth" summary she can show ER triage.
 
 - Software measures and routes. A nurse makes every clinical decision. No AI talks to the mother or triages her.
 - Thresholds come from Ontario's PCMCH postpartum warning-sign sheet (March 2026): a maxi pad soaked within an hour, or a clot larger than an egg, means contact the care team now. Fainting or a racing heart with heavy bleeding means call 911, shown immediately.
-- In version one she matches the clot to the printed outline herself. The app does not measure photos.
+- The app measures a photo of the clot or pad taken beside the card, on the phone with no upload, and falls back to matching by hand against the printed card. Measuring from a photo would likely need a medical-device licence in Canada before real use: Health Canada's software guidance excludes only software "not intended to acquire, process or analyze a medical image", and the team's earlier research reads this as likely Class II (an inference, not a ruling), so the prototype says so honestly.
 - She chooses her circle and what it sees. Helpers get a short nudge, not her health details. Mood is shared with her circle only if she allows it, and is never described as a diagnosis.
 - Say "measure the published rule", never "detect hemorrhage".
 - Fictional data only. The patient in the demo is "Maya", day 9 after a C-section.

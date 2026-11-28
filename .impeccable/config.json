@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "tiny-text",
+        "value": "*",
+        "files": [
+          "card/bleeding-card.html"
+        ],
+        "createdAt": "2026-11-28T22:51:51.292Z",
+        "reason": "agent triage: print card SVG uses millimetre user units; class small = 3.175 mm = 9 pt on paper, the card's documented floor (card/README.md)"
+      }
+    ]
+  }
+}

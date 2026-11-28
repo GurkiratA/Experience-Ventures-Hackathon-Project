@@ -9,7 +9,7 @@ test('a report on her phone puts her in "Needs you now"; Call her, then Done mov
   await expect(now).toContainText('No one right now')
 
   const mother = await context.newPage()
-  await mother.goto('/mother/bleeding')
+  await mother.goto('/mother/bleeding/hand')
   await mother.getByRole('button', { name: 'My pad' }).click()
   await mother.getByRole('button', { name: 'Soaked' }).click()
   await mother.getByRole('button', { name: 'Less than 1 hour' }).click()

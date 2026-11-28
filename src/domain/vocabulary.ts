@@ -10,7 +10,7 @@ export const CHECK_IN_ANSWERS = ['fine', 'not-sure', 'not-fine'] as const
 export type CheckInAnswer = (typeof CHECK_IN_ANSWERS)[number]
 export type CheckInStatus = CheckInAnswer | 'missed'
 
-/** Largest clot, matched by the mother against the real-size outlines on the printed card. */
+/** Largest clot, against the real-size outlines on the printed card: measured from a photo beside the card or matched by hand. */
 export const CLOT_SIZES = ['none', 'pea', 'grape', 'loonie', 'egg-or-bigger'] as const
 export type ClotSize = (typeof CLOT_SIZES)[number]
 

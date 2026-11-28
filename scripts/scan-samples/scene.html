@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Scan sample scene</title>
+<!--
+  Scene page for render.mjs: one table plane in millimetres (card at 0,0 to 148,105 and
+  a clot or a pad beside it), tilted with CSS 3D like a phone held over a table. The
+  card face is the printed one: render.mjs injects the card's own <defs> and styles.
+  Nothing here loads from the network.
+-->
+<link rel="stylesheet" href="../../card/fonts/fonts.css">
+<style id="card-style"></style>
+<style>
+  html, body { margin: 0; width: 1600px; height: 1200px; overflow: hidden; background: #6f7686; }
+  #view { position: absolute; inset: 0; perspective: 1700px; perspective-origin: 50% 46%; overflow: hidden; }
+  #plane { position: absolute; display: block; }
+  #light, #grain { position: absolute; inset: 0; width: 1600px; height: 1200px; pointer-events: none; }
+  #light { mix-blend-mode: multiply; }
+  #grain { mix-blend-mode: soft-light; opacity: .35; }
+</style>
+</head>
+<body>
+<div id="defs"></div>
+<div id="view"><svg id="plane" xmlns="http://www.w3.org/2000/svg"></svg></div>
+<div id="light"></div>
+<svg id="grain" xmlns="http://www.w3.org/2000/svg">
+  <filter id="grain-f" x="0" y="0" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="1" seed="3"/>
+    <feColorMatrix type="saturate" values="0"/>
+  </filter>
+  <rect width="1600" height="1200" filter="url(#grain-f)"/>
+</svg>
+<script>
+  /* Shapes arrive as closed polygons in plane millimetres, so the drawn outline and the
+     ground truth are the same points. */
+  const NS = 'http://www.w3.org/2000/svg'
+  const pathOf = (pts) => 'M' + pts.map((p) => `${p.x.toFixed(3)} ${p.y.toFixed(3)}`).join('L') + 'Z'
+
+  /** Longest distance between two outline points, in mm. */
+  window.diameterMm = (pts) => {
+    let best = 0
+    for (let i = 0; i < pts.length; i++)
+      for (let j = i + 1; j < pts.length; j++) best = Math.max(best, Math.hypot(pts[i].x - pts[j].x, pts[i].y - pts[j].y))
+    return best
+  }
+
+  /**
+   * Stained share of a pad, by rasterising both on a canvas at `res` px per mm: the stain
+   * is clipped to the pad's absorbent core and feathered exactly as drawn; its feathered
+   * edge (alpha between .25 and .75) counts half.
+   */
+  window.stainShare = (pad, absorb, stain, featherMm, res = 8) => {
+    const xs = pad.map((p) => p.x), ys = pad.map((p) => p.y)
+    const x0 = Math.min(...xs) - 5, y0 = Math.min(...ys) - 5
+    const w = Math.ceil((Math.max(...xs) - x0 + 5) * res), h = Math.ceil((Math.max(...ys) - y0 + 5) * res)
+    const draw = (pts, ctx) => {
+      const p = new Path2D()
+      pts.forEach((q, i) => (i ? p.lineTo : p.moveTo).call(p, (q.x - x0) * res, (q.y - y0) * res))
+      p.closePath()
+      return p
+    }
+    const c1 = document.createElement('canvas'); c1.width = w; c1.height = h
+    const a = c1.getContext('2d', { willReadFrequently: true })
+    a.fillStyle = '#000'; a.fill(draw(pad, a))
+    const padPx = a.getImageData(0, 0, w, h).data
+    const c2 = document.createElement('canvas'); c2.width = w; c2.height = h
+    const b = c2.getContext('2d', { willReadFrequently: true })
+    b.save(); b.clip(draw(absorb, b))
+    b.filter = `blur(${featherMm * res}px)`
+    b.fillStyle = '#000'; b.fill(draw(stain, b))
+    b.restore()
+    const stainPx = b.getImageData(0, 0, w, h).data
+    let padA = 0, stainA = 0
+    for (let i = 3; i < padPx.length; i += 4) {
+      const pa = padPx[i] / 255
+      if (pa <= 0) continue
+      padA += pa
+      const sa = stainPx[i] / 255 / pa
+      stainA += pa * (sa >= 0.75 ? 1 : sa >= 0.25 ? 0.5 : 0)
+    }
+    return stainA / padA
+  }
+
+  window.injectCard = (style, defs) => {
+    document.getElementById('card-style').textContent = style
+    document.getElementById('defs').innerHTML = defs
+  }
+
+  /**
+   * p: { face, surface: {base, weave}, object: {kind, outline|pad, stain, ...},
+   *      tiltX, tiltZ, k (CSS px per mm on the plane), shift: {x,y}, extent: {x0,y0,x1,y1} }
+   */
+  window.buildScene = (p) => {
+    const svg = document.getElementById('plane')
+    const { x0, y0, x1, y1 } = p.extent
+    const W = x1 - x0, H = y1 - y0
+    svg.setAttribute('viewBox', `${x0} ${y0} ${W} ${H}`)
+    svg.setAttribute('width', W * p.k)
+    svg.setAttribute('height', H * p.k)
+    // Pivot: the middle of what must be in frame.
+    const piv = p.pivot
+    const ox = (piv.x - x0) * p.k, oy = (piv.y - y0) * p.k
+    svg.style.left = `${800 - ox + p.shift.x}px`
+    svg.style.top = `${600 - oy + p.shift.y}px`
+    svg.style.transformOrigin = `${ox}px ${oy}px`
+    svg.style.transform = `rotateX(${p.tiltX}deg) rotateZ(${p.tiltZ}deg)`
+
+    const s = p.surface
+    const o = p.object
+    let objectSvg = ''
+    if (o.kind === 'clot') {
+      const d = pathOf(o.outline)
+      const c = o.centre, r = o.radius
+      const hl = o.highlights.map((h) =>
+        `<ellipse cx="${h.x}" cy="${h.y}" rx="${h.rx}" ry="${h.ry}" transform="rotate(${h.rot} ${h.x} ${h.y})" fill="#fff" opacity="${h.op}" filter="url(#soft-${Math.round(h.blur * 10)})"/>`).join('')
+      objectSvg = `
+        <defs>
+          <clipPath id="clot-clip"><path d="${d}"/></clipPath>
+          <radialGradient id="clot-g" gradientUnits="userSpaceOnUse" cx="${c.x + r * .12}" cy="${c.y + r * .1}" r="${r * 1.15}">
+            <stop offset="0" stop-color="#2e0407"/><stop offset=".45" stop-color="#40060b"/>
+            <stop offset=".78" stop-color="#560a10"/><stop offset=".94" stop-color="#6c1016"/><stop offset="1" stop-color="#7e161c"/>
+          </radialGradient>
+          <radialGradient id="clot-sheen" gradientUnits="userSpaceOnUse" cx="${c.x - r * .35}" cy="${c.y - r * .4}" r="${r * .9}">
+            <stop offset="0" stop-color="#ff8a8a" stop-opacity=".22"/><stop offset="1" stop-color="#ff8a8a" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+        <path d="${d}" fill="#000" opacity=".38" filter="url(#soft-12)" transform="translate(.9 1.3)"/>
+        <path d="${d}" fill="#000" opacity=".35" filter="url(#soft-5)" transform="translate(.3 .45)"/>
+        <g clip-path="url(#clot-clip)">
+          <path d="${d}" fill="url(#clot-g)"/>
+          <rect x="${c.x - r * 1.5}" y="${c.y - r * 1.5}" width="${r * 3}" height="${r * 3}" filter="url(#gel)" opacity=".7"/>
+          <path d="${d}" fill="none" stroke="#8e1c22" stroke-width="1.1" opacity=".5" filter="url(#soft-5)"/>
+          <path d="${d}" fill="url(#clot-sheen)"/>
+          <path d="${d}" fill="none" stroke="#1c0205" stroke-width="2.2" opacity=".35" filter="url(#soft-12)" transform="translate(-.6 -.8)"/>
+          ${hl}
+        </g>`
+    } else {
+      const pd = pathOf(o.pad), sd = pathOf(o.stain), cd = pathOf(o.core), id = pathOf(o.inner), ad = pathOf(o.absorb)
+      const c = o.stainCentre, r = o.stainRadius
+      objectSvg = `
+        <defs>
+          <clipPath id="pad-clip"><path d="${pd}"/></clipPath>
+          <clipPath id="inner-clip"><path d="${id}"/></clipPath>
+          <clipPath id="absorb-clip"><path d="${ad}"/></clipPath>
+          <pattern id="quilt" patternUnits="userSpaceOnUse" width="9" height="9" patternTransform="rotate(${o.turn + 45} ${o.centre.x} ${o.centre.y})">
+            <path d="M0 0H9M0 0V9" stroke="#5a5048" stroke-width=".35" opacity=".11"/>
+            <circle cx="4.5" cy="4.5" r=".35" fill="#5a5048" opacity=".08"/>
+          </pattern>
+          <radialGradient id="stain-g" gradientUnits="userSpaceOnUse" cx="${c.x}" cy="${c.y}" r="${r}">
+            <stop offset="0" stop-color="#4c0f0c"/><stop offset=".55" stop-color="#621710"/>
+            <stop offset=".88" stop-color="#741d13"/><stop offset="1" stop-color="#7c2015"/>
+          </radialGradient>
+          <filter id="feather" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="${o.featherMm}"/></filter>
+        </defs>
+        <path d="${pd}" fill="#000" opacity=".34" filter="url(#soft-22)" transform="translate(1.6 2.4)"/>
+        <path d="${pd}" fill="#000" opacity=".22" filter="url(#soft-6)" transform="translate(.4 .7)"/>
+        <g clip-path="url(#pad-clip)">
+          <path d="${pd}" fill="#f6f3ec"/>
+          <path d="${id}" fill="none" stroke="#6b6158" stroke-width=".5" opacity=".1"/>
+          <g clip-path="url(#inner-clip)"><rect x="${o.centre.x - 200}" y="${o.centre.y - 200}" width="400" height="400" fill="url(#quilt)"/></g>
+          <path d="${pd}" fill="none" stroke="#7a6e62" stroke-width="7" opacity=".09" filter="url(#soft-20)"/>
+          <clipPath id="stain-clip"><path d="${sd}"/></clipPath>
+          <g clip-path="url(#absorb-clip)">
+          <path d="${sd}" fill="url(#stain-g)" filter="url(#feather)"/>
+          <g clip-path="url(#stain-clip)">
+            <rect x="${c.x - r * 1.2}" y="${c.y - r * 1.2}" width="${r * 2.4}" height="${r * 2.4}" filter="url(#mottle)" opacity=".8"/>
+            <path d="${sd}" fill="none" stroke="#4a0e0a" stroke-width="1.6" opacity=".45" filter="url(#soft-6)"/>
+          </g>
+          <path d="${cd}" fill="#3a0a08" opacity=".55" filter="url(#soft-25)"/>
+          </g>
+        </g>`
+    }
+
+    const blurs = [0.5, 0.6, 1.2, 1.6, 2, 2.2, 2.5]
+    svg.innerHTML = `
+      <defs>
+        ${blurs.map((b) => `<filter id="soft-${Math.round(b * 10)}" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="${b}"/></filter>`).join('')}
+        <filter id="weave" x="${x0}" y="${y0}" width="${W}" height="${H}" filterUnits="userSpaceOnUse">
+          <feTurbulence type="fractalNoise" baseFrequency="${s.weave[0]} ${s.weave[1]}" numOctaves="2" seed="${s.seed}" result="fine"/>
+          <feTurbulence type="fractalNoise" baseFrequency=".012" numOctaves="3" seed="${s.seed + 7}" result="coarse"/>
+          <feComposite in="fine" in2="coarse" operator="arithmetic" k1="0" k2=".55" k3=".45" k4="0"/>
+          <feColorMatrix type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -1.1 0 0 0 .78"/>
+        </filter>
+        <filter id="weave-hi" x="${x0}" y="${y0}" width="${W}" height="${H}" filterUnits="userSpaceOnUse">
+          <feTurbulence type="fractalNoise" baseFrequency="${s.weave[1]} ${s.weave[0]}" numOctaves="1" seed="${s.seed + 3}"/>
+          <feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  1.2 0 0 0 -.42"/>
+        </filter>
+        <filter id="mottle" x="${x0}" y="${y0}" width="${W}" height="${H}" filterUnits="userSpaceOnUse">
+          <feTurbulence type="fractalNoise" baseFrequency=".09" numOctaves="4" seed="${s.seed + 5}"/>
+          <feColorMatrix type="matrix" values="0 0 0 0 .1  0 0 0 0 0  0 0 0 0 0  1.6 0 0 0 -.55"/>
+        </filter>
+        <filter id="gel" x="${x0}" y="${y0}" width="${W}" height="${H}" filterUnits="userSpaceOnUse">
+          <feTurbulence type="fractalNoise" baseFrequency=".22" numOctaves="3" seed="${s.seed + 9}"/>
+          <feColorMatrix type="matrix" values="0 0 0 0 .05  0 0 0 0 0  0 0 0 0 0  2 0 0 0 -.8"/>
+        </filter>
+      </defs>
+      <rect x="${x0}" y="${y0}" width="${W}" height="${H}" fill="${s.base}"/>
+      <rect x="${x0}" y="${y0}" width="${W}" height="${H}" filter="url(#weave)" opacity="${s.depth}"/>
+      <rect x="${x0}" y="${y0}" width="${W}" height="${H}" filter="url(#weave-hi)" opacity="${s.depth * .7}"/>
+      <rect x="1.1" y="1.6" width="148" height="105" fill="#000" opacity=".32" filter="url(#soft-20)"/>
+      <rect x=".2" y=".3" width="148" height="105" fill="#000" opacity=".25" filter="url(#soft-5)"/>
+      <rect width="148" height="105" fill="#fdfcf8"/>
+      <use href="#${p.face}" x="0" y="0" width="148" height="105"/>
+      <rect width="148" height="105" fill="none" stroke="#000" stroke-width=".25" opacity=".07"/>
+      ${objectSvg}
+      <rect id="frame" x="${p.frame.x0}" y="${p.frame.y0}" width="${p.frame.x1 - p.frame.x0}" height="${p.frame.y1 - p.frame.y0}" fill="none"/>
+      <rect id="card-box" width="148" height="105" fill="none"/>`
+
+    const L = p.light
+    document.getElementById('light').style.background =
+      `radial-gradient(ellipse 85% 80% at ${L.x}% ${L.y}%, rgb(255 253 248) 0%, rgb(246 242 236) 45%, rgb(${L.edge}) 100%),` +
+      `linear-gradient(${L.angle}deg, rgb(255 255 255) 40%, rgb(232 230 236) 100%)`
+    document.getElementById('light').style.backgroundBlendMode = 'multiply'
+  }
+
+  window.boxes = () => {
+    const r = (id) => { const b = document.getElementById(id).getBoundingClientRect(); return { x0: b.left, y0: b.top, x1: b.right, y1: b.bottom } }
+    return { frame: r('frame'), card: r('card-box') }
+  }
+</script>
+</body>
+</html>

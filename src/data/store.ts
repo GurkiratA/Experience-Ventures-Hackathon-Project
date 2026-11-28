@@ -1,5 +1,6 @@
 import type {
   BleedingAnswers,
+  BleedingMeasurement,
   BleedingReport,
   CheckIn,
   CheckInAnswer,
@@ -128,8 +129,11 @@ export interface Store {
   submitCheckIn(input: NewCheckIn): Promise<CheckIn>
   /** Mark a day with no answer as missed (a server job in real use). Also sends circle nudges. */
   recordMissedCheckIn(input: { motherId: string; date: IsoDate }): Promise<CheckIn>
-  /** The rules run inside the store, so the saved outcome is always the one she was shown. */
-  submitBleedingReport(input: { motherId: string; answers: BleedingAnswers }): Promise<BleedingReport>
+  /**
+   * The rules run inside the store, so the saved outcome is always the one she was shown.
+   * `measurement` records how each answer was found (photo or by hand) and, if she chose, her photo.
+   */
+  submitBleedingReport(input: { motherId: string; answers: BleedingAnswers; measurement?: BleedingMeasurement }): Promise<BleedingReport>
   submitHeadacheReport(input: { motherId: string; answers: HeadacheAnswers }): Promise<HeadacheReport>
   submitIncisionReport(input: { motherId: string; answers: IncisionAnswers }): Promise<IncisionReport>
   /** She tapped the call button on the screen a report showed her. Keeps the first tap, so her nurse sees when she acted. */

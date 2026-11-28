@@ -1,0 +1,28 @@
+/*
+ * The calm "Measuring" state: a soft apricot band passes slowly down her photo.
+ * No motion at all under prefers-reduced-motion (the band stays out of view).
+ */
+.scan-measuring__sweep {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: 35%;
+  transform: translateY(-100%);
+  background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--apricot) 55%, transparent), transparent);
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .scan-measuring__sweep {
+    animation: scan-measuring-sweep 1.8s ease-in-out infinite;
+  }
+}
+
+@keyframes scan-measuring-sweep {
+  from {
+    transform: translateY(-100%);
+  }
+  to {
+    transform: translateY(290%);
+  }
+}
