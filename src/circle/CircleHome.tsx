@@ -1,19 +1,17 @@
-import type { LucideIcon } from 'lucide-react'
-import { Check, CircleCheck, CircleDashed, HandHeart, MessageSquareText, Undo2 } from 'lucide-react'
+import { Check, CircleCheck, CircleDashed, HandHeart, MessageSquareText } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useLayoutEffect, useRef } from 'react'
-import { Link, NavLink, Route, Routes, useSearchParams } from 'react-router'
+import { NavLink, Route, Routes, useSearchParams } from 'react-router'
 import { usePageTitle } from '@/app/usePageTitle'
-import type { CircleMember, CircleTask, CircleTaskStatus, Mother } from '@/domain'
+import type { CircleMember, CircleMessage, Mother } from '@/domain'
 import {
   DEMO_IDS,
   checkInOn,
   circleMemberById,
   firstName,
+  latestNudgeForMember,
   messagesForMember,
   motherById,
-  nurseById,
-  tasksForMember,
   useSnapshot,
   useStore,
   useToday,
@@ -31,7 +29,7 @@ const t = circleStrings.helper
 
 /**
  * `/circle`: the phone of one person in her circle (Sam by default, `?member=` for another).
- * A plain text thread (the stand-in for real texts) and a page of tasks her nurse handed over.
+ * A plain text thread (the stand-in for real texts) and a Help page with the latest nudge to check on her.
  * Only what was addressed to this person: never her answers, reports or outcomes.
  */
 export function CircleHome() {
@@ -50,13 +48,13 @@ export function CircleHome() {
     )
   }
 
-  const open = tasksForMember(snapshot, member.id).filter((task) => task.status === 'open' || task.status === 'accepted').length
+  const nudge = latestNudgeForMember(snapshot, member.id)
 
   return (
     <Shell>
       <header className="sticky top-0 z-10 flex flex-col gap-3 bg-ground px-4 pt-5 pb-3">
         <h1 className="font-heading text-heading">{t.heading(member.name)}</h1>
-        <Tabs openTasks={open} />
+        <Tabs newNudge={!!nudge && !nudge.acknowledgedAt} />
       </header>
       <main className="flex flex-1 flex-col px-4 pb-6">
         <Routes>
@@ -81,7 +79,7 @@ function Shell({ children }: { children: ReactNode }) {
   )
 }
 
-function Tabs({ openTasks }: { openTasks: number }) {
+function Tabs({ newNudge }: { newNudge: boolean }) {
   const keep = useKeepSearch()
   const tab = ({ isActive }: { isActive: boolean }) =>
     cx(
@@ -97,9 +95,7 @@ function Tabs({ openTasks }: { openTasks: number }) {
       <NavLink to={keep('/circle/help')} className={tab}>
         <HandHeart aria-hidden="true" size={22} className="shrink-0" />
         {t.tabs.help}
-        {openTasks > 0 && (
-          <span className="rounded-full bg-apricot px-2 text-small font-semibold text-on-accent">{t.openTasks(openTasks)}</span>
-        )}
+        {newNudge && <span className="rounded-full bg-apricot px-2 text-small font-semibold text-on-accent">{t.newBadge}</span>}
       </NavLink>
     </nav>
   )
@@ -109,7 +105,6 @@ function Tabs({ openTasks }: { openTasks: number }) {
 function Thread({ member }: { member: CircleMember }) {
   const snapshot = useSnapshot()
   const today = useToday()
-  const keep = useKeepSearch()
   const texts = messagesForMember(snapshot, member.id).reverse()
   const days: { day: string; items: typeof texts }[] = []
   for (const m of texts) {
@@ -152,17 +147,7 @@ function Thread({ member }: { member: CircleMember }) {
               <ol className="flex flex-col gap-3">
                 {items.map((m) => (
                   <li key={m.id}>
-                    <TextBubble text={m.text} time={formatTimeOfDay(m.at)}>
-                      {m.taskId && (
-                        <Link
-                          to={keep('/circle/help')}
-                          className="inline-flex min-h-11 items-center gap-2 rounded-button px-2 text-body font-semibold text-ink underline underline-offset-4"
-                        >
-                          <HandHeart aria-hidden="true" size={18} />
-                          {t.openTask}
-                        </Link>
-                      )}
-                    </TextBubble>
+                    <TextBubble text={m.text} time={formatTimeOfDay(m.at)} />
                   </li>
                 ))}
               </ol>
@@ -174,26 +159,17 @@ function Thread({ member }: { member: CircleMember }) {
   )
 }
 
-const statusIcons: Record<CircleTaskStatus, LucideIcon> = {
-  open: CircleDashed,
-  accepted: Check,
-  done: CircleCheck,
-  returned: Undo2,
-}
-
-/** Tasks her nurse handed over, open ones first, and (if she allows it) whether she checked in today. */
+/** The latest nudge to this person and, if she allows it, whether she checked in today. */
 function HelpPage({ member, mother }: { member: CircleMember; mother: Mother }) {
   const snapshot = useSnapshot()
   const today = useToday()
   const name = firstName(mother)
-  const active = (task: CircleTask) => task.status === 'open' || task.status === 'accepted'
-  const tasks = tasksForMember(snapshot, member.id)
-  const sorted = [...tasks.filter(active), ...tasks.filter((task) => !active(task))]
+  const nudge = latestNudgeForMember(snapshot, member.id)
   const checkIn = checkInOn(snapshot, mother.id, today)
   const checkedIn = !!checkIn && checkIn.status !== 'missed'
 
   return (
-    <section aria-labelledby="help-heading" className="flex flex-col gap-4">
+    <section aria-label={t.tabs.help} className="flex flex-col gap-4">
       {member.consent.seesCheckInStatus && (
         <p className="flex items-center gap-3 rounded-tile bg-card px-4 py-3 text-body shadow-soft">
           {checkedIn ? (
@@ -204,68 +180,43 @@ function HelpPage({ member, mother }: { member: CircleMember; mother: Mother }) 
           {checkedIn ? t.checkedIn(name) : t.notCheckedIn(name)}
         </p>
       )}
-      <h2 id="help-heading" className="font-heading text-heading">
-        {t.helpHeading}
-      </h2>
-      {sorted.length === 0 ? (
-        <div className="flex flex-col gap-1 rounded-card bg-card p-6 shadow-soft">
-          <p className="text-lead font-semibold">{t.noTasks}</p>
-          <p className="text-body text-muted">{t.noTasksDetail(name)}</p>
-        </div>
+      {nudge ? (
+        <NudgeCard nudge={nudge} today={today} />
       ) : (
-        <ul className="flex flex-col gap-4">
-          {sorted.map((task) => (
-            <TaskCard key={task.id} task={task} today={today} />
-          ))}
-        </ul>
+        <p className="rounded-card bg-card p-6 text-lead font-semibold shadow-soft">{t.nothingAsked}</p>
       )}
     </section>
   )
 }
 
-function TaskCard({ task, today }: { task: CircleTask; today: string }) {
+/** One nudge, as sent, with one button: "I've checked on her". */
+function NudgeCard({ nudge, today }: { nudge: CircleMessage; today: string }) {
   const store = useStore()
-  const snapshot = useSnapshot()
-  const nurse = nurseById(snapshot, task.createdBy)
-  const StatusIcon = statusIcons[task.status]
-  const set = (status: CircleTaskStatus) => void store.setCircleTaskStatus({ taskId: task.id, status })
-  const finished = task.status === 'done' || task.status === 'returned'
+  const done = nudge.acknowledgedAt
 
   return (
-    <li className={cx('flex flex-col gap-4 rounded-card bg-card p-5 shadow-soft', finished && 'shadow-none')}>
+    <article aria-label={t.nudgeLabel} className="flex flex-col gap-4 rounded-card bg-card p-5 shadow-soft">
       <div className="flex items-start gap-3">
         <HandHeart aria-hidden="true" size={26} className="mt-0.5 shrink-0" />
         <div className="flex min-w-0 flex-col gap-1">
-          <p className="text-lead font-semibold">{task.text}</p>
-          <p className="text-small text-muted">
-            {nurse ? t.from(nurse.name) : t.fromNurse}, {t.asked(whenLabel(task.createdAt, today))}
-          </p>
+          <p className="text-lead font-semibold">{nudge.text}</p>
+          <p className="text-body text-muted">{t.sent(whenLabel(nudge.at, today))}</p>
         </div>
       </div>
-      <p className="flex items-center gap-2 text-body font-semibold" aria-live="polite">
-        <StatusIcon aria-hidden="true" size={20} className="shrink-0" />
-        {t.taskStatus[task.status]}
-      </p>
-      {task.status === 'open' && (
-        <div className="flex flex-col gap-2">
-          <Button fullWidth icon={HandHeart} onClick={() => set('accepted')}>
-            {t.accept}
+      <div aria-live="polite">
+        {done ? (
+          <p className="flex items-center gap-2 text-lead font-semibold">
+            <CircleCheck aria-hidden="true" size={24} className="shrink-0" />
+            <span>
+              {t.checkedOn} <span className="font-normal text-muted">· {whenLabel(done, today)}</span>
+            </span>
+          </p>
+        ) : (
+          <Button fullWidth icon={Check} onClick={() => void store.acknowledgeCircleMessage({ messageId: nudge.id })}>
+            {t.acknowledge}
           </Button>
-          <Button variant="quiet" fullWidth onClick={() => set('returned')}>
-            {t.cantDo}
-          </Button>
-        </div>
-      )}
-      {task.status === 'accepted' && (
-        <div className="flex flex-col gap-2">
-          <Button fullWidth icon={Check} onClick={() => set('done')}>
-            {t.done}
-          </Button>
-          <Button variant="quiet" fullWidth onClick={() => set('returned')}>
-            {t.cantDo}
-          </Button>
-        </div>
-      )}
-    </li>
+        )}
+      </div>
+    </article>
   )
 }

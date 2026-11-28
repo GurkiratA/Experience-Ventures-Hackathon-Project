@@ -1,38 +1,46 @@
-import type { CheckIn, CircleMember, CircleMessage, Mother, NurseAction, Report } from '@/domain'
-import { DEMO_IDS, createLocalStore } from '@/data'
+import type { CheckIn, CircleMember, CircleMessage, Mother, Report } from '@/domain'
+import { DEMO_IDS, createLocalStore, type DemoStore } from '@/data'
 import { addDays, toIsoDate } from '@/lib/dates'
-import { evaluateBleeding, evaluateHeadache } from '@/rules'
+import { BLEEDING_RULES, HEADACHE_RULES, evaluateBleeding, evaluateHeadache } from '@/rules'
 import {
   announcementFor,
   bleedingMarks,
   changedRows,
   circleRows,
-  groupActions,
   headacheMarks,
-  healthWordsIn,
-  helpersOf,
   historyCellLabel,
-  historyOf,
   historySinceBirth,
   lastSevenDays,
   longWhen,
   lowRunCheckIns,
-  openReportsOf,
+  nextStepFor,
+  reportKindLabel,
+  reportReason,
   reportsToShow,
-  rowSignature,
   rowStates,
-  rowSummary,
   shortWhen,
-  splitQueue,
-  toneWord,
   visitSlots,
+  whatHappened,
+  type NurseRow,
 } from './nurseView'
 import { nurseStrings } from './strings'
-import { queueFor } from './useNurseQueue'
+import { allRows, listsFor } from './useNurseQueue'
 
 const realNow = () => new Date(2026, 10, 28, 20, 0)
 const TODAY = '2026-11-28'
-const makeStore = () => createLocalStore({ storage: null, channel: null, realNow, newId: (() => { let i = 0; return () => `id-${++i}` })() })
+const makeStore = () =>
+  createLocalStore({
+    storage: null,
+    channel: null,
+    realNow,
+    newId: (() => {
+      let i = 0
+      return () => `id-${++i}`
+    })(),
+  })
+const lists = (store: DemoStore) => listsFor(store.getSnapshot(), toIsoDate(store.now()))
+const names = (rows: readonly NurseRow[]) => rows.map((r) => r.entry.mother.name)
+const rowOf = (store: DemoStore, id: string) => allRows(lists(store)).find((r) => r.entry.mother.id === id)!
 
 const mother: Mother = {
   id: 'm1',
@@ -55,139 +63,126 @@ const bleeding = (id: string, when: string, answers: Extract<Report, { kind: 'bl
   answers,
   result: evaluateBleeding(answers),
 })
+const SOAKED = { clot: 'none', pad: { fill: 'soaked', timeOnPad: 'under-1-hour' }, rightNow: 'neither' } as const
 
-describe('nurse list: order and grouping', () => {
-  it('lists who needs her in queue order and counts the fine mothers', () => {
+describe('nurse list: three groups', () => {
+  it('nobody needs her now at the start; who to look at today is in queue order; fine mothers are counted', () => {
+    const l = lists(makeStore())
+    expect(l.now).toEqual([])
+    expect(names(l.today)).toEqual(['Rosa D.', 'Tamar G.', 'Lena M.', 'Aisha K.', 'Jo T.'])
+    expect(l.today.map((r) => `${r.word} · ${r.reason}`)).toEqual([
+      'Not fine · Low mood 3 days',
+      "Not fine · Today's check-in",
+      'Missed · No check-in for 3 days',
+      "Not sure · Today's check-in",
+      'Fine · Asked you a question',
+    ])
+    expect(l.fine).toHaveLength(5)
+    expect(l.fine.find((r) => r.entry.mother.id === DEMO_IDS.maya)).toMatchObject({ word: 'Not yet', reason: 'Last: Fine' })
+  })
+
+  it('a report that met a "contact now" line goes to "Needs you now", with the line in six words or fewer', async () => {
     const store = makeStore()
-    const queue = queueFor(store.getSnapshot(), TODAY)
-    const split = splitQueue(queue)
-    const listed = split.groups.flatMap((g) => g.entries.map((e) => e.mother.name))
-    expect(listed).toEqual(['Rosa D.', 'Tamar G.', 'Lena M.', 'Aisha K.', 'Maya R.'])
-    expect(split.groups.map((g) => g.group)).toEqual(['notFine', 'quiet', 'notSure', 'waiting'])
-    expect(split.fine.map((e) => e.mother.name).sort()).toEqual(['Fatima B.', 'Grace O.', 'Jo T.', 'Mei L.', 'Sofia N.'])
-    expect(split.listedCount).toBe(5)
+    await store.submitBleedingReport({ motherId: DEMO_IDS.maya, answers: SOAKED })
+    const [maya] = lists(store).now
+    expect(maya).toMatchObject({ word: 'Contact now', reason: 'Pad soaked within an hour', when: '8 p.m.' })
+    await store.submitBleedingReport({ motherId: DEMO_IDS.maya, answers: { ...SOAKED, rightNow: 'fainted-or-nearly' } })
+    expect(lists(store).now[0]).toMatchObject({ word: 'Call 911', reason: 'Heavy bleeding, feeling faint' })
   })
 
-  it("puts a report that crossed a published line first, under its own heading", async () => {
+  it('after the nurse acts, she moves to the end of "Look today" until she sends something new', async () => {
     const store = makeStore()
-    await store.submitBleedingReport({ motherId: DEMO_IDS.maya, answers: { clot: 'egg-or-bigger', pad: null, rightNow: 'neither' } })
-    const split = splitQueue(queueFor(store.getSnapshot(), TODAY))
-    expect(split.groups[0]?.group).toBe('line')
-    expect(split.groups[0]?.entries.map((e) => e.mother.name)).toEqual(['Maya R.'])
+    const report = await store.submitBleedingReport({ motherId: DEMO_IDS.maya, answers: SOAKED })
+    await store.addNurseAction({ motherId: DEMO_IDS.maya, nurseId: DEMO_IDS.priya, kind: 'called', reportId: report.id })
+    let l = lists(store)
+    expect(l.now).toEqual([])
+    expect(l.today.at(-1)).toMatchObject({ entry: { mother: { id: DEMO_IDS.maya } }, reason: 'Called her, 8 p.m.' })
+    expect(l.today.at(-1)?.done?.kind).toBe('called')
+    await store.sendNurseMessage({ motherId: DEMO_IDS.maya, from: 'mother', text: 'Still bleeding a lot.' })
+    l = lists(store)
+    const maya = l.today.find((r) => r.entry.mother.id === DEMO_IDS.maya)
+    expect(maya?.reason).toBe('Asked you a question')
+    expect(maya?.done).toBeUndefined()
   })
-})
 
-describe('nurse list: what a row says', () => {
-  it('names the report, what she was shown and when', async () => {
+  it('a message from her puts a fine mother in "Look today"; her nurse replying moves her back', async () => {
     const store = makeStore()
-    await store.submitBleedingReport({ motherId: DEMO_IDS.maya, answers: { clot: 'none', pad: { fill: 'soaked', timeOnPad: 'under-1-hour' }, rightNow: 'neither' } })
-    await store.submitHeadacheReport({ motherId: DEMO_IDS.maya, answers: { worseThanUsual: 'not-sure', visionChanged: 'no', painRelief: 'helped' } })
-    const s = store.getSnapshot()
-    const entry = queueFor(s, TODAY).find((e) => e.mother.id === DEMO_IDS.maya)!
-    const open = openReportsOf(s.reports, s.nurseActions, DEMO_IDS.maya)
-    const row = rowSummary(entry, historyOf(s.checkIns, DEMO_IDS.maya), open, TODAY)
-    expect(row.word).toBe('Contact now')
-    expect(row.what).toBe('Bleeding report, shown "Contact your care team now"')
-    expect(row.when).toBe('8 p.m.')
-    expect(row.also).toContain('+1 more open report')
+    await store.submitCheckIn({ motherId: DEMO_IDS.maya, answer: 'fine' })
+    expect(rowOf(store, DEMO_IDS.maya).group).toBe('fine')
+    await store.sendNurseMessage({ motherId: DEMO_IDS.maya, from: 'mother', text: 'Is this normal?' })
+    expect(rowOf(store, DEMO_IDS.maya)).toMatchObject({ group: 'today', reason: 'Asked you a question' })
+    await store.sendNurseMessage({ motherId: DEMO_IDS.maya, from: 'nurse', nurseId: DEMO_IDS.priya, text: 'Yes.' })
+    expect(rowOf(store, DEMO_IDS.maya).group).toBe('fine')
   })
 
-  it('says "call 911" in words when that is what she saw', () => {
-    const report = bleeding('r', at(TODAY, 21), { clot: 'egg-or-bigger', pad: null, rightNow: 'heart-racing' })
-    expect(toneWord({ tone: 'urgent', openReport: report, today: undefined, flags: [] })).toBe('Call 911')
-  })
-
-  it('does not call a day "missed" before it is over', () => {
-    expect(toneWord({ tone: 'missed', today: undefined, flags: [] })).toBe('Not yet')
-    expect(toneWord({ tone: 'missed', today: undefined, flags: ['quiet'] })).toBe('Missed')
-    expect(toneWord({ tone: 'missed', today: checkIn(0, 'missed'), flags: ['quiet'] })).toBe('Missed')
-  })
-
-  it('a quiet mother says how many days and when she was last heard from', () => {
+  it('a mother set up today is on the list at once, as new', async () => {
     const store = makeStore()
-    const s = store.getSnapshot()
-    const lena = queueFor(s, TODAY).find((e) => e.mother.name === 'Lena M.')!
-    const row = rowSummary(lena, historyOf(s.checkIns, lena.mother.id), [], TODAY)
-    expect(row.what).toBe('No check-in for 3 days')
-    expect(row.when).toBeUndefined()
-    expect(row.also[0]).toBe('Last: Fine, 3 days ago')
-    expect(row.also).not.toContain('No check-in yet today')
+    const ana = await store.addMother({ name: 'Ana P.', birthDate: addDays(TODAY, -2), birthType: 'vaginal', nurseId: DEMO_IDS.priya })
+    expect(rowOf(store, ana.id)).toMatchObject({ group: 'fine', word: 'Not yet', reason: 'Set up today' })
   })
 
-  it('a waiting mother shows her last answer', () => {
-    const store = makeStore()
-    const s = store.getSnapshot()
-    const maya = queueFor(s, TODAY).find((e) => e.mother.id === DEMO_IDS.maya)!
-    const row = rowSummary(maya, historyOf(s.checkIns, DEMO_IDS.maya), [], TODAY)
-    expect(row.what).toBe('No check-in yet today')
-    expect(row.when).toBeUndefined()
-    expect(row.also[0]).toMatch(/^Last: Fine, yesterday, /)
-  })
-
-  it('formats when, short for the row and long for sentences', () => {
-    expect(shortWhen(at(TODAY, 21, 41), TODAY)).toBe('9:41 p.m.')
-    expect(shortWhen(at(addDays(TODAY, -1), 9, 5), TODAY)).toBe('Yesterday 9:05 a.m.')
-    expect(shortWhen(at(addDays(TODAY, -4), 9), TODAY)).toBe('4 days ago')
-    expect(longWhen(at(TODAY, 21, 41), TODAY)).toBe('today, 9:41 p.m.')
-    expect(longWhen(at(addDays(TODAY, -1), 21, 40), TODAY)).toBe('yesterday, 9:40 p.m.')
-  })
-
-  it('the 7-day strip leaves hospital days and today-not-yet blank', () => {
-    const history = [checkIn(6, 'fine'), checkIn(5, 'missed'), checkIn(4, 'not-sure'), checkIn(3, 'not-fine'), checkIn(1, 'fine')]
-    const days = lastSevenDays(mother, history, TODAY)
-    expect(days.map((d) => d.tone)).toEqual(['okay', 'missed', 'not-sure', 'not-okay', 'missed', 'okay', null])
-    const early = lastSevenDays({ ...mother, dischargeDate: addDays(TODAY, -2) }, history, TODAY)
-    expect(early.slice(0, 4).map((d) => d.tone)).toEqual([null, null, null, null])
-  })
-})
-
-describe('nurse list: live changes', () => {
-  it('reports only rows whose reasons, reports or answer changed, with their new place', async () => {
-    const store = makeStore()
-    const rows = (day: string) => {
-      const s = store.getSnapshot()
-      return queueFor(s, day).map((entry) => {
-        const open = openReportsOf(s.reports, s.nurseActions, entry.mother.id)
-        return { entry, signature: rowSignature(entry, open), what: rowSummary(entry, historyOf(s.checkIns, entry.mother.id), open, day).what }
-      })
+  it('every rule reason is six words or fewer; a report kind added later still reads plainly', () => {
+    for (const rule of [...Object.values(BLEEDING_RULES), ...Object.values(HEADACHE_RULES)]) {
+      const report = { ...bleeding('r', at(TODAY, 9), SOAKED), result: { outcome: rule.outcome, reasons: [rule] } } as Report
+      expect(reportReason(report).split(/\s+/).length).toBeLessThanOrEqual(6)
     }
-    const before = rowStates(rows(TODAY))
-    expect(changedRows(before, rows(TODAY))).toEqual([])
-
-    await store.submitBleedingReport({ motherId: DEMO_IDS.maya, answers: { clot: 'egg-or-bigger', pad: null, rightNow: 'neither' } })
-    const changes = changedRows(before, rows(TODAY))
-    expect(changes).toEqual([{ motherId: DEMO_IDS.maya, name: 'Maya R.', position: 1, what: 'Bleeding report, shown "Contact your care team now"' }])
-    expect(announcementFor(changes)).toBe('Maya R.: Bleeding report, shown "Contact your care team now". Now number 1 in the list.')
-  })
-
-  it('a new day does not announce mothers who were fine and stay fine', async () => {
-    const store = makeStore()
-    const rows = () => {
-      const s = store.getSnapshot()
-      const day = toIsoDate(store.now())
-      return queueFor(s, day).map((entry) => {
-        const open = openReportsOf(s.reports, s.nurseActions, entry.mother.id)
-        return { entry, signature: rowSignature(entry, open), what: rowSummary(entry, historyOf(s.checkIns, entry.mother.id), open, day).what }
-      })
-    }
-    const before = rowStates(rows())
-    await store.advanceDay()
-    const names = changedRows(before, rows()).map((c) => c.name)
-    expect(names).not.toContain('Jo T.')
-    expect(names).not.toContain('Grace O.')
-    expect(names).toEqual(expect.arrayContaining(['Lena M.', 'Aisha K.', 'Tamar G.']))
-  })
-
-  it('announces a mother who moved to the fine count', () => {
-    expect(announcementFor([{ motherId: 'x', name: 'Aisha K.', position: null, what: 'Fine today' }])).toBe('Aisha K.: fine today, moved off the list.')
+    const incision = { id: 'i', motherId: 'm', kind: 'incision', submittedAt: at(TODAY, 9), result: { outcome: 'contact-care-team', reasons: [{ ruleId: 'incision.x', text: 'Red and hot.', sourceId: 's' }] } }
+    expect(reportReason(incision as unknown as Report)).toBe('Incision check: contact now')
+    expect(reportKindLabel('wound-care')).toBe('Wound care check')
+    expect(reportKindLabel('headache')).toBe('Headache check')
   })
 })
 
-describe('her panel: flags, reports and history', () => {
+describe('next step: a fixed mapping from what happened', () => {
+  it('contact now → call her; gone quiet → nudge her circle; anything else → message her; nothing open → none', async () => {
+    const store = makeStore()
+    expect(nextStepFor(rowOf(store, 'mother-lena'))).toEqual({ primary: 'nudge', secondary: ['call', 'message'] })
+    expect(nextStepFor(rowOf(store, 'mother-rosa'))).toEqual({ primary: 'message', secondary: ['call', 'visit'] })
+    expect(nextStepFor(rowOf(store, 'mother-grace'))).toEqual({ primary: null, secondary: ['message', 'call'] })
+    await store.submitBleedingReport({ motherId: DEMO_IDS.maya, answers: SOAKED })
+    expect(nextStepFor(rowOf(store, DEMO_IDS.maya))).toEqual({ primary: 'call', secondary: ['send-in', 'visit'] })
+    for (const row of allRows(lists(store))) expect(nextStepFor(row).secondary.length).toBeLessThanOrEqual(2)
+  })
+})
+
+describe('what happened', () => {
+  const input = (store: DemoStore, id: string) => {
+    const s = store.getSnapshot()
+    return { row: rowOf(store, id), checkIns: s.checkIns, reports: s.reports, messages: s.messages, circle: s.circle, today: TODAY }
+  }
+
+  it('open reports first, then her question, then the low run; at most three things', async () => {
+    const store = makeStore()
+    await store.submitHeadacheReport({ motherId: 'mother-rosa', answers: { worseThanUsual: 'yes', visionChanged: 'no', painRelief: 'helped' } })
+    await store.sendNurseMessage({ motherId: 'mother-rosa', from: 'mother', text: 'Headache again.' })
+    const items = whatHappened(input(store, 'mother-rosa'))
+    expect(items.map((i) => i.kind)).toEqual(['report', 'report', 'message'])
+    expect(items[0]).toMatchObject({ kind: 'report', open: true, report: { kind: 'headache', result: { outcome: 'contact-care-team' } } })
+  })
+
+  it('gone quiet says how many days and who was texted', () => {
+    const items = whatHappened(input(makeStore(), 'mother-lena'))
+    expect(items).toEqual([expect.objectContaining({ kind: 'quiet', days: 3, texted: ['Omar'] })])
+  })
+
+  it('a low run lists what she answered, and a fine mother has "nothing new"', () => {
+    const store = makeStore()
+    expect(whatHappened(input(store, 'mother-rosa')).map((i) => i.kind)).toEqual(['report', 'low-run'])
+    expect(whatHappened(input(store, 'mother-grace'))).toEqual([expect.objectContaining({ kind: 'nothing' })])
+  })
+
   it('the low run lists exactly what she answered, skipping missed days', () => {
     const history = [checkIn(5, 'fine'), checkIn(4, 'not-sure'), checkIn(3, 'missed'), checkIn(2, 'not-fine'), checkIn(1, 'not-sure')]
     expect(lowRunCheckIns(history).map((c) => c.status)).toEqual(['not-sure', 'not-fine', 'not-sure'])
     expect(lowRunCheckIns([checkIn(1, 'fine')])).toEqual([])
+  })
+
+  it('keeps reports answered since yesterday in view, open ones first', () => {
+    const old = bleeding('old', at(addDays(TODAY, -5), 20), { clot: 'grape', pad: null, rightNow: 'neither' })
+    const answered = bleeding('answered', at(TODAY, 19), { clot: 'egg-or-bigger', pad: null, rightNow: 'neither' })
+    const open = bleeding('open', at(TODAY, 20), { clot: 'loonie', pad: null, rightNow: 'neither' })
+    expect(reportsToShow([old, answered, open], [open], mother.id, TODAY).map((r) => r.id)).toEqual(['open', 'answered'])
+    expect(reportsToShow([old], [], mother.id, TODAY)).toEqual([])
   })
 
   it('marks each answer against the published line or the team line', () => {
@@ -201,24 +196,23 @@ describe('her panel: flags, reports and history', () => {
       pad: 'look',
       rightNow: null,
     })
-    expect(bleedingMarks({ clot: 'grape', pad: null, rightNow: 'neither' })).toEqual({ clot: null, pad: null, rightNow: null })
     expect(headacheMarks({ worseThanUsual: 'yes', visionChanged: 'not-sure', painRelief: 'did-not-help' })).toEqual({
       worseThanUsual: 'line',
       visionChanged: 'look',
       painRelief: 'line',
     })
   })
+})
 
-  it('keeps reports answered since yesterday in view, open ones first', () => {
-    const old = bleeding('old', at(addDays(TODAY, -5), 20), { clot: 'grape', pad: null, rightNow: 'neither' })
-    const answered = bleeding('answered', at(TODAY, 19), { clot: 'egg-or-bigger', pad: null, rightNow: 'neither' })
-    const open = bleeding('open', at(TODAY, 20), { clot: 'loonie', pad: null, rightNow: 'neither' })
-    expect(reportsToShow([old, answered, open], [open], mother.id, TODAY).map((r) => r.id)).toEqual(['open', 'answered'])
-    expect(reportsToShow([old], [], mother.id, TODAY).map((r) => r.id)).toEqual(['old'])
-    expect(reportsToShow([], [], mother.id, TODAY)).toEqual([])
+describe('her week and history', () => {
+  it('the week leaves days before she was home blank and today open until she answers', () => {
+    const homeOnDay5 = { ...mother, dischargeDate: addDays(TODAY, -4) }
+    const week = lastSevenDays(homeOnDay5, [checkIn(1, 'fine'), checkIn(3, 'not-sure')], TODAY)
+    expect(week.map((d) => d.day)).toEqual([3, 4, 5, 6, 7, 8, 9])
+    expect(week.map((d) => d.tone)).toEqual([null, null, 'missed', 'not-sure', 'missed', 'okay', null])
   })
 
-  it('history runs from day 1 to today in weeks, with hospital days, today open and report markers', () => {
+  it('history runs from day 1 to today in weeks, with one sentence per day for screen readers', () => {
     const report = bleeding('r', at(TODAY, 20), { clot: 'egg-or-bigger', pad: null, rightNow: 'neither' })
     const headache: Report = {
       id: 'h',
@@ -229,86 +223,75 @@ describe('her panel: flags, reports and history', () => {
       result: evaluateHeadache({ worseThanUsual: 'not-sure', visionChanged: 'no', painRelief: 'helped' }),
     }
     const history = [checkIn(6, 'fine'), checkIn(5, 'fine'), checkIn(4, 'not-sure'), checkIn(3, 'missed'), checkIn(2, 'fine'), checkIn(1, 'fine')]
-    const weeks = historySinceBirth(mother, TODAY, history, [report, headache])
-    expect(weeks.map((w) => w.length)).toEqual([7, 2])
-    const cells = weeks.flat()
+    const cells = historySinceBirth(mother, TODAY, history, [report, headache]).flat()
     expect(cells.map((c) => c.day)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9])
-    expect(cells.slice(0, 2).map((c) => c.state)).toEqual(['hospital', 'hospital'])
-    expect(cells[8]).toMatchObject({ day: 9, state: 'open-today', isToday: true })
-    expect(cells[8]?.reports.map((r) => r.id)).toEqual(['r'])
-    expect(historyCellLabel(cells[4]!)).toBe('Day 5: Not sure. Headache report: Not sure')
+    expect(historyCellLabel(cells[4]!)).toBe('Day 5: Not sure. Headache check: not sure')
     expect(historyCellLabel(cells[0]!)).toBe('Day 1: In hospital')
-    expect(historyCellLabel(cells[8]!)).toBe('Day 9: Today, not answered yet. Bleeding report: Contact your care team now')
-  })
-})
-
-describe('her circle', () => {
-  const consent = { nudgeIfQuiet: false, seesCheckInStatus: false, shareMood: false, canBeAskedToHelp: false }
-  const sam: CircleMember = { id: 'sam', motherId: mother.id, name: 'Sam', relationship: 'partner', phone: '555', consent: { ...consent, nudgeIfQuiet: true, canBeAskedToHelp: true } }
-  const nadia: CircleMember = { id: 'nadia', motherId: mother.id, name: 'Nadia', relationship: 'parent', phone: '555', consent }
-  const other: CircleMember = { ...sam, id: 'other', motherId: 'someone-else' }
-  const msg = (id: string, memberId: string, reason: CircleMessage['reason'], when: string): CircleMessage => ({ id, motherId: mother.id, memberId, at: when, reason, text: 'x' })
-
-  it('shows who is in it, what she allows each person and who was nudged', () => {
-    const rows = circleRows(
-      [sam, nadia, other],
-      [msg('w', 'sam', 'welcome', at(TODAY, 8)), msg('q', 'sam', 'missed-check-ins', at(TODAY, 9)), msg('t', 'sam', 'task', at(TODAY, 10))],
-      [],
-      mother.id,
-    )
-    expect(rows.map((r) => r.member.name)).toEqual(['Sam', 'Nadia'])
-    expect(rows[0]?.allows).toEqual(['nudgeIfQuiet', 'canBeAskedToHelp'])
-    expect(rows[0]?.nudges.map((n) => n.id)).toEqual(['q'])
-    expect(rows[1]?.allows).toEqual([])
-    expect(rows[1]?.nudges).toEqual([])
+    expect(historyCellLabel(cells[8]!)).toBe('Day 9: Today, not answered yet. Bleeding check: contact now')
   })
 
-  it('only people she allowed can be handed a task', () => {
-    expect(helpersOf([sam, nadia, other], mother.id).map((m) => m.name)).toEqual(['Sam'])
+  it('formats when, short for rows and long for sentences', () => {
+    expect(shortWhen(at(TODAY, 21, 41), TODAY)).toBe('9:41 p.m.')
+    expect(shortWhen(at(addDays(TODAY, -1), 21, 40), TODAY)).toBe('Yesterday 9:40 p.m.')
+    expect(longWhen(at(addDays(TODAY, -3), 9), TODAY)).toBe('3 days ago')
   })
 
-  it('catches health words before a task reaches a helper', () => {
-    expect(healthWordsIn('Drop off a meal today.')).toEqual([])
-    expect(healthWordsIn('Take the baby for an hour so she can sleep.')).toEqual([])
-    expect(healthWordsIn('Drive her to the hospital, her bleeding is heavy')).toEqual(['hospital', 'bleeding'])
-    expect(healthWordsIn('Check her MOOD and pads')).toEqual(['mood', 'pads'])
-    expect(healthWordsIn('Grab an iPad charger')).toEqual([])
-  })
-})
-
-describe('actions', () => {
   it('offers stand-in visit times from the demo clock, never in the past', () => {
     const now = new Date(2026, 10, 28, 20, 0)
     const slots = visitSlots(now)
     expect(slots.map((s) => s.label)).toEqual(['Tomorrow, 10 a.m.', 'Tomorrow, 2:30 p.m.', 'Monday, 9:30 a.m.'])
     for (const s of slots) expect(s.at.getTime()).toBeGreaterThan(now.getTime())
-    expect(toIsoDate(slots[0]!.at)).toBe('2026-11-29')
+  })
+})
+
+describe('her circle', () => {
+  const sam: CircleMember = {
+    id: 'sam',
+    motherId: mother.id,
+    name: 'Sam',
+    relationship: 'partner',
+    phone: '',
+    consent: { nudgeIfQuiet: true, seesCheckInStatus: false, shareMood: false, canBeAskedToHelp: true },
+  }
+  const nadia: CircleMember = { ...sam, id: 'nadia', name: 'Nadia', consent: { ...sam.consent, canBeAskedToHelp: false } }
+  const text = (id: string, reason: CircleMessage['reason'], when: string, acknowledgedAt?: string): CircleMessage => ({
+    id,
+    motherId: mother.id,
+    memberId: 'sam',
+    at: when,
+    reason,
+    text: 'x',
+    ...(acknowledgedAt ? { acknowledgedAt } : {}),
   })
 
-  it('groups one decision saved against several reports back into one log line, newest first', () => {
-    const base = { motherId: mother.id, nurseId: 'n', kind: 'called' as const, note: 'Spoke with her' }
-    const actions: NurseAction[] = [
-      { ...base, id: 'a1', at: '2026-11-28T20:00:00.000Z', reportId: 'r1', noteToMother: 'Nurse Priya spoke with you.' },
-      { ...base, id: 'a2', at: '2026-11-28T20:00:00.010Z', reportId: 'r2' },
-      { ...base, id: 'a3', at: '2026-11-28T21:00:00.000Z', kind: 'reviewed', note: undefined },
-      { ...base, id: 'x', motherId: 'other', at: '2026-11-28T20:00:00.000Z' },
-    ]
-    const groups = groupActions(actions, mother.id)
-    expect(groups.map((g) => g.action.id)).toEqual(['a3', 'a1'])
-    expect(groups[1]?.reportIds).toEqual(['r1', 'r2'])
+  it('shows each person with their newest nudge and whether they checked on her; welcome texts are not nudges', () => {
+    const rows = circleRows([sam, nadia], [text('w', 'welcome', at(TODAY, 1)), text('n1', 'missed-check-ins', at(TODAY, 2)), text('n2', 'nurse-nudge', at(TODAY, 3), at(TODAY, 4))], mother.id)
+    expect(rows[0]).toMatchObject({ canNudge: true, latest: { id: 'n2', acknowledgedAt: at(TODAY, 4) } })
+    expect(rows[1]).toMatchObject({ canNudge: false, latest: undefined })
+  })
+})
+
+describe('live changes', () => {
+  it('announces a new report with her new place, and a new mother as added; fine mothers who stay fine are quiet', async () => {
+    const store = makeStore()
+    const before = rowStates(allRows(lists(store)))
+    await store.submitBleedingReport({ motherId: DEMO_IDS.maya, answers: SOAKED })
+    await store.addMother({ name: 'Ana P.', birthDate: addDays(TODAY, -2), birthType: 'vaginal', nurseId: DEMO_IDS.priya })
+    await store.advanceDay()
+    const changes = changedRows(before, allRows(listsFor(store.getSnapshot(), toIsoDate(store.now()))))
+    const maya = changes.find((c) => c.motherId === DEMO_IDS.maya)
+    expect(maya).toMatchObject({ position: 1, added: false, what: 'Pad soaked within an hour' })
+    expect(changes.find((c) => c.name === 'Ana P.')).toMatchObject({ added: true })
+    expect(changes.some((c) => c.name === 'Grace O.')).toBe(false)
+    expect(announcementFor(changes)).toContain('Maya R.: Pad soaked within an hour. Now number 1 in the list.')
+    expect(announcementFor(changes)).toContain('Ana P. added to your list.')
   })
 })
 
 describe('nurse words', () => {
   it('never say "detect", never name a diagnosis', () => {
-    const call = (fn: (...args: unknown[]) => unknown) => {
-      try {
-        return fn('X', 'Y', 'Z')
-      } catch {
-        return fn({ name: 'X', day: 'Y', word: 'Z', what: 'W', also: ['A'], isNew: true })
-      }
-    }
+    const call = (fn: (...args: unknown[]) => unknown) => fn('X', 'Y', 'Z')
     const words = JSON.stringify(nurseStrings, (_k, v: unknown) => (typeof v === 'function' ? call(v as (...args: unknown[]) => unknown) : v))
-    expect(words).not.toMatch(/detect|hemorrhag|haemorrhag|depress|postpartum depression|\bPPD\b|disorder|you have/i)
+    expect(words).not.toMatch(/detect|hemorrhag|haemorrhag|depress|\bPPD\b|disorder|you have/i)
   })
 })
