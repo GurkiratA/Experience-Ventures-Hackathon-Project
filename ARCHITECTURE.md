@@ -32,6 +32,7 @@ One feature area per folder. A feature area changes only its own folder. A chang
 | `src/nurse/` | Nurse feature area | `/nurse`: urgency list, her week and what happened, the next step, set-up of a new mother. |
 | `src/circle/` | Circle feature area | `/circle`: texts and the latest nudge for one circle member. `/mother/circle`: her circle and her choices for each person. The nudge rules and the one text sender. |
 | `src/messages/` | Nurse feature area | `/mother/ask`: "Ask your nurse" on her phone, and the message thread both ends share. |
+| `src/scan/` | Mother and nurse feature areas | Measures a photo of a clot or pad taken beside the card, on the device with no upload. Card geometry (`cardGeometry.ts`) must match the scan marks printed on the card (`card/README.md`). The mother's capture screens (`phone/`) and the nurse's view of the measured photo. |
 | `brand/` | Shared with the card | Vela logo files. The card worker commits the same files; do not edit them. |
 | `card/` | Card feature area | The printed bleeding card. |
 
