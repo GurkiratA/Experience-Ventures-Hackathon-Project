@@ -170,6 +170,16 @@ describe('daily check-in', () => {
     await waitFor(() => expect(todays(store)?.callTappedAt).toBeDefined())
   })
 
+  it('back home without calling, the call button stays in place of the calm tick', async () => {
+    const store = renderAt('/mother/checkin')
+    await answerCheckIn({ fever: 'Chills or very unwell' })
+    await tap('Home')
+    const card = await screen.findByRole('region', { name: 'Contact your care team now' })
+    fireEvent.click(within(card).getByRole('link', { name: 'Call your care team' }))
+    await waitFor(() => expect(todays(store)?.callTappedAt).toBeDefined())
+    expect(await heading('Done for today')).toBeInTheDocument()
+  })
+
   it('any sign on the last screen goes straight to Call 911', async () => {
     const store = renderAt('/mother/checkin')
     await answerCheckIn({ rightNow: 'Chest pain' })

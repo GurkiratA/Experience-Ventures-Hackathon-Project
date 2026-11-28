@@ -2,7 +2,7 @@ import type { LucideIcon } from 'lucide-react'
 import { Bandage, Brain, Droplet, MessageCircle } from 'lucide-react'
 import { useEffect } from 'react'
 import { Link } from 'react-router'
-import { checkInsFor, dayFor, firstName, nurseById, useNow, useSnapshot, useToday } from '@/data'
+import { checkInOn, checkInsFor, dayFor, firstName, nurseById, useNow, useSnapshot, useToday } from '@/data'
 import { cx } from '@/ui'
 import { CheckInCard } from './CheckInCard'
 import { checkInDue, weekDots } from './checkInDue'
@@ -51,7 +51,7 @@ export function Home() {
           <MoreMenu />
         </header>
 
-        <CheckInCard due={checkInDue(mother, history, today, now)} nurse={nurse}>
+        <CheckInCard due={checkInDue(mother, history, today, now)} nurse={nurse} today={checkInOn(snapshot, mother.id, today)}>
           <WeekDots days={weekDots(mother, history, today)} />
         </CheckInCard>
 
