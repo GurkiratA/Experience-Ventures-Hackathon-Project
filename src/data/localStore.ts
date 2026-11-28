@@ -5,11 +5,12 @@ import type {
   CircleMessage,
   CircleTask,
   HeadacheReport,
+  IncisionReport,
   NurseAction,
   Report,
 } from '@/domain'
 import { addDays } from '@/lib/dates'
-import { circleNudges, evaluateBleeding, evaluateHeadache } from '@/rules'
+import { checkInStatusFor, circleNudges, evaluateBleeding, evaluateDailyCheckIn, evaluateHeadache, evaluateIncision } from '@/rules'
 import { now as clockNow, today as clockToday } from './clock'
 import { CIRCLE_MESSAGE_TEMPLATES } from './messageTemplates'
 import { DEMO_LEAD_MOTHER_ID, STORE_VERSION, createSeed, steadyAnswerFor } from './seed'
@@ -164,12 +165,25 @@ export function createLocalStore(options: LocalStoreOptions = {}): DemoStore {
     },
     now: () => clockNow(snapshot, realNow()),
 
-    async submitCheckIn({ motherId, answer, date }) {
+    async submitCheckIn(input) {
+      const { motherId, date } = input
       let saved: CheckIn | undefined
       commit((d) => {
         requireMother(d, motherId)
         const at = nowIso(d)
-        saved = { id: newId(), motherId, date: date ?? clockToday(d, realNow()), status: answer, answeredAt: at }
+        const base = { id: newId(), motherId, date: date ?? clockToday(d, realNow()), answeredAt: at }
+        if ('answers' in input) {
+          const reportIds = input.reportIds ?? []
+          const checks = reportIds.map((id) => {
+            const report = d.reports.find((r) => r.id === id && r.motherId === motherId)
+            if (!report) throw new Error(`localStore: report "${id}" not found for ${motherId}'s check-in`)
+            return report
+          })
+          const result = evaluateDailyCheckIn(input.answers, checks)
+          saved = { ...base, status: checkInStatusFor(result), answers: input.answers, result, reportIds }
+        } else {
+          saved = { ...base, status: input.answer }
+        }
         putCheckIn(d, saved)
         sendNudges(d, motherId, at)
       })
@@ -208,6 +222,27 @@ export function createLocalStore(options: LocalStoreOptions = {}): DemoStore {
         requireMother(d, motherId)
         saved = { id: newId(), motherId, kind: 'headache', submittedAt: nowIso(d), answers, result: evaluateHeadache(answers) }
         d.reports.push(saved)
+      })
+      return saved!
+    },
+
+    async submitIncisionReport({ motherId, answers }) {
+      let saved: IncisionReport | undefined
+      commit((d) => {
+        requireMother(d, motherId)
+        saved = { id: newId(), motherId, kind: 'incision', submittedAt: nowIso(d), answers, result: evaluateIncision(answers) }
+        d.reports.push(saved)
+      })
+      return saved!
+    },
+
+    async recordCheckInCallTapped({ checkInId }) {
+      let saved: CheckIn | undefined
+      commit((d) => {
+        const checkIn = d.checkIns.find((c) => c.id === checkInId)
+        if (!checkIn) throw new Error(`localStore: check-in "${checkInId}" not found for call tap`)
+        checkIn.callTappedAt ??= nowIso(d)
+        saved = { ...checkIn }
       })
       return saved!
     },

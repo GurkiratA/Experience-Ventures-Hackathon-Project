@@ -9,26 +9,22 @@ describe('UrgentScreen', () => {
     render(
       <StoreProvider store={createLocalStore({ storage: null, channel: null })}>
         <UrgentScreen
-          call={{ line: '911', reportId: 'r1' }}
+          call={{ line: '911', reportId: 'r1', checkInId: 'c1' }}
           onCall={onCall}
           outcome="call-911"
           heading="Call 911"
-          ruleText="Fainted, nearly fainted or heart racing, with heavy bleeding: call 911."
-          sourceLabel="Ontario PCMCH warning signs, March 2026"
+          body="You told us about chest pain."
           actionLabel="Call 911"
           actionHref="tel:911"
           onBack={onBack}
           backLabel="Home"
-        >
-          <a href="/mother/er">Show the ER: recent birth</a>
-        </UrgentScreen>
+        />
       </StoreProvider>,
     )
-    fireEvent.click(screen.getByRole('link', { name: 'Show the ER: recent birth' }))
     fireEvent.click(screen.getByRole('button', { name: 'Home' }))
     expect(onCall).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('link', { name: 'Call 911' }))
-    expect(onCall).toHaveBeenCalledWith({ line: '911', reportId: 'r1' })
+    expect(onCall).toHaveBeenCalledWith({ line: '911', reportId: 'r1', checkInId: 'c1' })
     expect(onBack).toHaveBeenCalledTimes(1)
   })
 })

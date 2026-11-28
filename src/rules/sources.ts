@@ -37,6 +37,13 @@ export const SOURCES = {
     date: 'November 2026',
     note: 'Answers between the everyday range and the published line go to a nurse to look at. Never shows an urgent screen. Not a published threshold. Needs clinical sign-off before real use.',
   },
+  teamCheckInDraft: {
+    id: 'team-check-in-draft',
+    title: 'Daily check-in and incision check, draft rules',
+    publisher: 'Team',
+    date: 'November 2026',
+    note: 'Routing the PCMCH sheet does not spell out: which signs go straight to 911, which answers a nurse looks at the same day, and the incision signs (the sheet has no incision item; these follow AWHONN POST-BIRTH and the Canada.ca postpartum guide). Not a published threshold. Needs clinician sign-off before real use.',
+  },
   teamRouting: {
     id: 'team-routing',
     title: 'PROJECT_CONTEXT.md, demo story',
@@ -64,4 +71,12 @@ export const PCMCH_QUOTES = {
     'Has your vision changed suddenly? This can include developing blurred vision, spots, flashing lights or losing part of your vision.',
   faintOrRacing:
     'Have you fainted, felt close to fainting or noticed your heart racing? This may feel like light-headedness, a fast heartbeat or your heart pounding.',
+  bellyPain:
+    'Do you have strong or worsening belly pain? This may be sharp or deep pain that gets worse when the area is touched or pressed.',
+  chestPain: 'Are you feeling chest pain or pressure? This can feel like tightness, squeezing or discomfort in your chest.',
+  breathing:
+    'Are you short of breath or finding it hard to breathe? This may feel like you cannot catch your breath or breathing takes extra effort.',
+  fever:
+    'Do you have a fever of 38°C (100.4°F) or higher, or feel very unwell? This may include chills, weakness, dizziness or feeling generally sick.',
+  mood: 'Are you feeling very sad, anxious or having thoughts about harming yourself or your baby? This can include big changes in mood or behaviour, intense worry or thoughts that scare you.',
 } as const

@@ -6,28 +6,42 @@
 import type { LucideIcon } from 'lucide-react'
 import {
   Activity,
+  Brain,
   Check,
   CircleCheck,
   CircleDashed,
   CircleQuestionMark,
   Clock,
+  CloudLightning,
   Droplet,
   Droplets,
   Frown,
+  HeartCrack,
   HeartPulse,
   Hourglass,
   Meh,
   Phone,
+  ShieldAlert,
   Siren,
   Smile,
+  Snowflake,
+  Thermometer,
   ThumbsDown,
   ThumbsUp,
   Timer,
   Waves,
+  Wind,
   X,
+  Zap,
 } from 'lucide-react'
 import type {
+  BleedingTrend,
   CheckInStatus,
+  EmergencySign,
+  Feeling,
+  FeverAnswer,
+  IncisionLook,
+  NewPain,
   PadFill,
   PainRelief,
   RightNow,
@@ -72,6 +86,44 @@ export const painReliefIcons: Record<PainRelief, LucideIcon> = {
   helped: ThumbsUp,
   'did-not-help': ThumbsDown,
   'not-tried': CircleDashed,
+}
+
+export const feelingIcons: Record<Feeling, LucideIcon> = {
+  good: Smile,
+  'low-or-worried': Meh,
+  'very-sad-or-anxious': Frown,
+}
+
+export const bleedingTrendIcons: Record<BleedingTrend, LucideIcon> = {
+  lighter: Droplet,
+  same: Droplets,
+  heavier: Waves,
+}
+
+export const newPainIcons: Record<NewPain, LucideIcon> = {
+  none: Check,
+  headache: Brain,
+  belly: Zap,
+}
+
+export const incisionLookIcons: Record<IncisionLook, LucideIcon> = {
+  fine: Check,
+  off: CircleQuestionMark,
+}
+
+export const feverIcons: Record<FeverAnswer, LucideIcon> = {
+  no: X,
+  '38-or-higher': Thermometer,
+  'chills-or-unwell': Snowflake,
+  'not-sure': CircleQuestionMark,
+}
+
+export const emergencySignIcons: Record<EmergencySign, LucideIcon> = {
+  'chest-pain': HeartCrack,
+  'hard-to-breathe': Wind,
+  'thoughts-of-harm': CloudLightning,
+  'feel-unsafe': ShieldAlert,
+  none: Check,
 }
 
 export const outcomeIcons: Record<RuleOutcome, LucideIcon> = {

@@ -7,26 +7,38 @@ export interface SummaryLine {
   value: string
 }
 
-/** Her answers in plain words, for "What you told us" and the ER summary. */
+/** Her answers in plain words, for the ER summary. */
 export function summarizeReport(report: Report): SummaryLine[] {
   const s = t.summary
-  if (report.kind === 'bleeding') {
-    const a = report.answers
-    const lines: SummaryLine[] = []
-    if (a.pad) {
-      lines.push({ label: s.pad, value: s.padValue(strings.padFill[a.pad.fill], strings.timeOnPad[a.pad.timeOnPad]) })
-    } else {
-      lines.push({ label: s.clot, value: strings.clotSize[a.clot] })
+  switch (report.kind) {
+    case 'bleeding': {
+      const a = report.answers
+      const lines: SummaryLine[] = []
+      if (a.pad) {
+        lines.push({ label: s.pad, value: s.padValue(strings.padFill[a.pad.fill], strings.timeOnPad[a.pad.timeOnPad]) })
+      } else {
+        lines.push({ label: s.clot, value: strings.clotSize[a.clot] })
+      }
+      lines.push({ label: s.rightNow, value: strings.rightNow[a.rightNow] })
+      return lines
     }
-    lines.push({ label: s.rightNow, value: strings.rightNow[a.rightNow] })
-    return lines
+    case 'headache': {
+      const a = report.answers
+      return [
+        { label: s.worse, value: strings.yesNoNotSure[a.worseThanUsual] },
+        { label: s.vision, value: strings.yesNoNotSure[a.visionChanged] },
+        { label: s.relief, value: strings.painRelief[a.painRelief] },
+      ]
+    }
+    case 'incision': {
+      const a = report.answers
+      return [
+        { label: s.red, value: strings.yesNoNotSure[a.redSwollenOrWarm] },
+        { label: s.leaking, value: strings.yesNoNotSure[a.leakingOrOpening] },
+        { label: s.painWorse, value: strings.yesNoNotSure[a.painWorse] },
+      ]
+    }
   }
-  const a = report.answers
-  return [
-    { label: s.worse, value: strings.yesNoNotSure[a.worseThanUsual] },
-    { label: s.vision, value: strings.yesNoNotSure[a.visionChanged] },
-    { label: s.relief, value: strings.painRelief[a.painRelief] },
-  ]
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -40,5 +52,5 @@ export function reportHeading(submittedAt: string, now: Date): string {
 }
 
 export function reportTitle(report: Report): string {
-  return report.kind === 'bleeding' ? t.summary.bleeding : t.summary.headache
+  return t.summary[report.kind]
 }
