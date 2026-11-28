@@ -67,6 +67,21 @@ describe('local store: writes', () => {
     expect(report.result.outcome).toBe('contact-care-team')
   })
 
+  it('records when she taps the call button on a report screen, keeping the first tap', async () => {
+    const store = makeStore()
+    const report = await store.submitBleedingReport({
+      motherId: DEMO_IDS.maya,
+      answers: { clot: 'egg-or-bigger', pad: null, rightNow: 'neither' },
+    })
+    expect(report.callTappedAt).toBeUndefined()
+    const tapped = await store.recordCallTapped({ reportId: report.id })
+    expect(tapped.callTappedAt).toBe(store.now().toISOString())
+    await store.advanceDay()
+    const again = await store.recordCallTapped({ reportId: report.id })
+    expect(again.callTappedAt).toBe(tapped.callTappedAt)
+    await expect(store.recordCallTapped({ reportId: 'nope' })).rejects.toThrow(/report "nope" not found for call tap/)
+  })
+
   it('keeps one check-in per day; a second answer replaces the first', async () => {
     const store = makeStore()
     await store.submitCheckIn({ motherId: DEMO_IDS.maya, answer: 'not-sure' })
@@ -113,6 +128,44 @@ describe('local store: writes', () => {
     await expect(
       store.addCircleTask({ motherId: DEMO_IDS.maya, memberId: DEMO_IDS.nadia, createdBy: DEMO_IDS.priya, text: 'x' }),
     ).rejects.toThrow(/has not allowed tasks/)
+  })
+
+  it('she adds someone: nothing shared until she turns it on, and they get a welcome text', async () => {
+    const store = makeStore()
+    const lee = await store.addCircleMember({ motherId: DEMO_IDS.maya, name: '  Lee ', relationship: 'friend', phone: '555-0199' })
+    expect(lee.name).toBe('Lee')
+    expect(lee.consent).toEqual({ nudgeIfQuiet: false, seesCheckInStatus: false, shareMood: false, canBeAskedToHelp: false })
+    expect(store.getSnapshot().circle.some((c) => c.id === lee.id)).toBe(true)
+    expect(messagesForMember(store.getSnapshot(), lee.id).map((m) => m.reason)).toEqual(['welcome'])
+    await expect(store.addCircleMember({ motherId: DEMO_IDS.maya, name: ' ', relationship: 'friend', phone: '' })).rejects.toThrow(
+      /needs a name/,
+    )
+  })
+
+  it('she removes someone: their open tasks go back to the nurse, done tasks and sent texts stay', async () => {
+    const store = makeStore()
+    const open = await store.addCircleTask({ motherId: DEMO_IDS.maya, memberId: DEMO_IDS.sam, createdBy: DEMO_IDS.priya, text: 'Dinner.' })
+    const done = await store.addCircleTask({ motherId: DEMO_IDS.maya, memberId: DEMO_IDS.sam, createdBy: DEMO_IDS.priya, text: 'Groceries.' })
+    await store.setCircleTaskStatus({ taskId: done.id, status: 'done' })
+    const removed = await store.removeCircleMember({ memberId: DEMO_IDS.sam })
+    const s = store.getSnapshot()
+    expect(removed.name).toBe('Sam')
+    expect(s.circle.some((c) => c.id === DEMO_IDS.sam)).toBe(false)
+    expect(s.circleTasks.find((t) => t.id === open.id)?.status).toBe('returned')
+    expect(s.circleTasks.find((t) => t.id === done.id)?.status).toBe('done')
+    expect(messagesForMember(s, DEMO_IDS.sam).length).toBeGreaterThan(0)
+    await expect(store.removeCircleMember({ memberId: DEMO_IDS.sam })).rejects.toThrow(/circle member "circle-sam" not found/)
+  })
+
+  it('with writesCircleTexts off the store writes no circle texts itself', async () => {
+    const store = createLocalStore({ storage: null, channel: null, realNow, writesCircleTexts: false })
+    const before = store.getSnapshot().messages.length
+    await store.advanceDay()
+    await store.advanceDay()
+    await store.addCircleTask({ motherId: DEMO_IDS.maya, memberId: DEMO_IDS.sam, createdBy: DEMO_IDS.priya, text: 'Dinner.' })
+    await store.addCircleMember({ motherId: DEMO_IDS.maya, name: 'Lee', relationship: 'friend', phone: '' })
+    expect(store.getSnapshot().messages).toHaveLength(before)
+    expect(store.getSnapshot().circleTasks).toHaveLength(1)
   })
 
   it('names the missing row when a write refers to something unknown', async () => {

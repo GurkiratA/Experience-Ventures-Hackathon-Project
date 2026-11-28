@@ -6,6 +6,7 @@ import type {
   CircleConsent,
   CircleMember,
   CircleMessage,
+  CircleRelationship,
   CircleTask,
   CircleTaskStatus,
   HeadacheAnswers,
@@ -80,6 +81,16 @@ export interface NewCircleMessage {
   taskId?: string
 }
 
+export interface NewCircleMember {
+  motherId: string
+  name: string
+  relationship: CircleRelationship
+  /** Fictional, display only. */
+  phone: string
+  /** Defaults to the most private choice: nobody nudged, nothing shared, no tasks. */
+  consent?: Partial<CircleConsent>
+}
+
 export interface Store {
   getSnapshot(): StoreSnapshot
   subscribe(listener: () => void): () => void
@@ -93,6 +104,8 @@ export interface Store {
   /** The rules run inside the store, so the saved outcome is always the one she was shown. */
   submitBleedingReport(input: { motherId: string; answers: BleedingAnswers }): Promise<BleedingReport>
   submitHeadacheReport(input: { motherId: string; answers: HeadacheAnswers }): Promise<HeadacheReport>
+  /** She tapped the call button on the screen a report showed her. Keeps the first tap, so her nurse sees when she acted. */
+  recordCallTapped(input: { reportId: string }): Promise<Report>
 
   addNurseAction(input: NewNurseAction): Promise<NurseAction>
 
@@ -103,6 +116,10 @@ export interface Store {
 
   /** Her choices for one person in her circle. */
   updateCircleConsent(input: { memberId: string; consent: Partial<CircleConsent> }): Promise<CircleMember>
+  /** She adds someone to her circle. Nothing is shared with them until she turns it on. */
+  addCircleMember(input: NewCircleMember): Promise<CircleMember>
+  /** She takes someone out of her circle. Their open tasks go back to the nurse; texts already sent stay. */
+  removeCircleMember(input: { memberId: string }): Promise<CircleMember>
 }
 
 /** Presenter controls. Only the on-device demo store has these; a hosted store would not. */

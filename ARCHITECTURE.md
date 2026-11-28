@@ -28,9 +28,9 @@ One feature area per folder. A feature area changes only its own folder. A chang
 | `src/ui/` | Foundation | Theme tokens and the shared components from `DESIGN.md`. |
 | `src/lib/` | Foundation | Date and time formatting helpers. |
 | `src/app/` | Foundation | Routes, presenter page (`/`), projector page (`/demo`), product name. |
-| `src/mother/` | Mother feature area | `/mother`: check-in, bleeding and headache flows, urgent screen, ER summary. |
+| `src/mother/` | Mother feature area | `/mother`: check-in, bleeding and headache flows, urgent screen, ER summary, opening splash. |
 | `src/nurse/` | Nurse feature area | `/nurse`: urgency list, her report and history, actions. |
-| `src/circle/` | Circle feature area | `/circle`: texts and tasks for one circle member; her consent choices. |
+| `src/circle/` | Circle feature area | `/circle`: texts and tasks for one circle member. `/mother/circle`: her circle and her choices for each person. The nudge rules and the one text sender. |
 | `brand/` | Shared with the card | Vela logo files. The card worker commits the same files; do not edit them. |
 | `card/` | Card feature area | The printed bleeding card. |
 
@@ -57,8 +57,8 @@ Imports go downwards only: `domain` ← `lib` ← `rules` ← `data` ← `ui` �
 `src/data/store.ts` defines `Store`. Screens read and write through it and nothing else.
 
 - **Read**: `getSnapshot()` returns an immutable snapshot (mothers, nurses, circle, check-ins, reports, nurse actions, circle tasks, messages, demo clock). `subscribe(listener)` fires when the data changes in this tab or another. The hooks `useSnapshot()`, `useStore()`, `useNow()`, `useToday()` and `useDemoControls()` in `src/data/hooks.ts` wrap this for React.
-- **Write**: `submitCheckIn`, `recordMissedCheckIn`, `submitBleedingReport`, `submitHeadacheReport`, `addNurseAction`, `addCircleTask`, `setCircleTaskStatus`, `sendCircleMessage`, `updateCircleConsent`. Every write is async and returns the saved row, so a networked store fits the same shape.
-- **Rules run inside the store.** A report is saved with the outcome the rules gave, so the nurse sees exactly what the mother was shown. A check-in or missed day also sends any circle texts her consent allows.
+- **Write**: `submitCheckIn`, `recordMissedCheckIn`, `submitBleedingReport`, `submitHeadacheReport`, `recordCallTapped`, `addNurseAction`, `addCircleTask`, `setCircleTaskStatus`, `sendCircleMessage`, `updateCircleConsent`, `addCircleMember`, `removeCircleMember`. Every write is async and returns the saved row, so a networked store fits the same shape.
+- **Rules run inside the store.** A report is saved with the outcome the rules gave, so the nurse sees exactly what the mother was shown. A check-in or missed day also sends any circle texts her consent allows. In the app those texts go through the circle area's one sender (`TextSender` in `src/circle/sender.ts`): `src/main.tsx` creates the store with `writesCircleTexts: false` and wraps it with `withCircleTexts()`, which sends nudges, task texts and welcome texts after each write is saved.
 - **Reads per person**: `src/data/selectors.ts` has the shared read helpers. The mother view reads `latestNurseActionForMother()`: the newest nurse action carrying a `noteToMother`, the only nurse words she sees (`note` is nurse-only). The circle view reads `tasksForMember()` and `messagesForMember()`, which hold only what was addressed to that one person, never her answers.
 - **Errors** name the row: `localStore: mother "x" not found`, `localStore: <mother> has not allowed tasks for circle member "y"`.
 
@@ -100,8 +100,8 @@ Both are on `/` and `/demo`.
 | Vision changed suddenly (blurred, spots, flashing lights) | Contact your care team now | PCMCH vision sign |
 | Headache not helped by Tylenol or Advil | Contact your care team now | PCMCH headache sign: "not improve with over-the-counter pain medicines" |
 | Any headache answer "not sure" | Not sure | Team routing: she cannot measure it, so a nurse looks |
-| 2 missed check-ins in a row | Text people she marked "nudge if quiet"; nurse sees "quiet" | Team routing (demo story) |
-| 3 low check-ins in a row (not sure or not fine; missed days skipped) | Gentle note only to people she lets see mood; nurse always sees the run | Team routing (demo story) |
+| 2 missed check-ins in a row | Text people she marked "nudge if quiet"; nurse sees "quiet" | Team routing (demo story). Pilot assumption, not a clinical threshold: `NUDGE_SETTINGS` in `src/circle/nudges.ts` |
+| 3 low check-ins in a row (not sure or not fine; missed days skipped) | Gentle note only to people she lets see mood; nurse always sees the run | Team routing (demo story). Pilot assumption, not a clinical threshold: `NUDGE_SETTINGS` in `src/circle/nudges.ts` |
 
 The PCMCH sheet has no 911 line for headache alone. The contact-now screen quotes its general advice instead (`PCMCH_QUOTES.whatToDo`). Verbatim PCMCH wording is in `PCMCH_QUOTES`, for screens to quote.
 
@@ -124,7 +124,8 @@ Shared pieces: `Button`, `AnswerTile` (dot + icon + word), `Card`, `CareTeamShee
 | `/` | Presenter picks a view; demo controls (day, next day, reset, theme). |
 | `/mother` | Mother's phone (Maya). `?mother=<id>` for another mother. |
 | `/nurse` | Nurse screen (Priya). |
-| `/circle` | Partner's phone (Sam). `?member=<id>` for another circle member. |
+| `/mother/circle` | Her circle: add or remove people and choose what each one hears. `?mother=<id>` for another mother. |
+| `/circle` | Partner's phone (Sam): a plain text thread and a page of tasks (`/circle/help`). `?member=<id>` for another circle member. Press P for presenter controls (hidden in `/demo` frames). |
 | `/demo` | Projector: mother, partner and nurse side by side. Each pane is the real route in a frame, so they talk only through the store, as separate devices would. |
 | `/gallery` | Component gallery. |
 
@@ -134,7 +135,7 @@ Shared pieces: `Button`, `AnswerTile` (dot + icon + word), `Card`, `CareTeamShee
 |---|---|
 | Rules and outcomes, with sources | Clinical sign-off on the rules |
 | Store contract and live sync between tabs | Server and database (localStorage on one device) |
-| Circle consent honoured on every text | Real text messages: texts appear on Sam's screen only |
+| Circle consent honoured on every text | Real text messages: `createStoreSender` writes texts to the store, so they appear on Sam's screen only |
 | Demo clock for missed days | A server job that marks missed days at midnight |
 | Fictional seed data | Enrolment at discharge, hospital records, sign-in |
 
@@ -142,6 +143,6 @@ Shared pieces: `Button`, `AnswerTile` (dot + icon + word), `Card`, `CareTeamShee
 
 1. **Hosted Postgres in a Canadian region**, with row-level access rules: a mother reads only her rows, a nurse only her assigned mothers, a circle member only tasks and messages addressed to them. Add a hosted `Store` implementation beside `localStore.ts`; screens do not change. `subscribe()` maps to the database's realtime feed, and the rules run on the server, so the saved outcome cannot be altered by a client.
 2. **Sign-in** for each role (mother, nurse, circle member) to feed those access rules. The demo controls are left out of the hosted store.
-3. **A text-message provider** sends circle texts. `CircleMessage` rows become the outbox; replies ("she's okay, just sleeping") come back as rows.
+3. **A text-message provider** sends circle texts by implementing `TextSender` (`src/circle/sender.ts`) in place of the store stand-in. `CircleMessage` rows become the outbox; replies ("she's okay, just sleeping") come back as rows.
 4. **Hospital record integration** for enrolment at discharge (birth date, birth type, assigned nurse) and to send the nurse's actions back to the chart.
 5. **Clinical sign-off** of every rule in `src/rules/`, and translation of each area's `strings.ts`.

@@ -1,6 +1,6 @@
 import type { CheckIn, CheckInAnswer, CheckInStatus, CircleMember, CircleMessage, Mother, Nurse, NurseAction, Report } from '@/domain'
 import { addDays, toIsoDate } from '@/lib/dates'
-import { evaluateHeadache } from '@/rules'
+import { evaluateBleeding, evaluateHeadache } from '@/rules'
 import { CIRCLE_MESSAGE_TEMPLATES } from './messageTemplates'
 import type { StoreSnapshot } from './store'
 
@@ -40,7 +40,17 @@ const SEED_MOTHERS: SeedMother[] = [
   { id: 'mother-aisha', name: 'Aisha K.', day: 4, birthType: 'vaginal', dischargeDay: 2, history: ['fine', 'fine', 'not-sure'], steady: 'fine' },
   { id: 'mother-jo', name: 'Jo T.', day: 12, birthType: 'c-section', dischargeDay: 3, history: ['fine', 'not-sure', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine'], steady: 'fine' },
   { id: 'mother-grace', name: 'Grace O.', day: 23, birthType: 'vaginal', dischargeDay: 2, history: ['fine', 'fine', 'fine', 'not-sure', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine'], steady: 'fine' },
+  // More background so the nurse list reads like a real caseload. Each is fine again the next demo day,
+  // so after Maya's two quiet days only Rosa still sits above her.
+  { id: 'mother-tamar', name: 'Tamar G.', day: 11, birthType: 'c-section', dischargeDay: 4, history: ['fine', 'fine', 'fine', 'not-sure', 'fine', 'fine', 'fine', 'not-fine'], steady: 'fine' },
+  // Her day 4 bleeding report met the published line; the nurse acted on it the same evening (see FATIMA below).
+  { id: 'mother-fatima', name: 'Fatima B.', day: 10, birthType: 'vaginal', dischargeDay: 2, history: ['fine', 'not-sure', 'not-fine', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine'], steady: 'fine' },
+  { id: 'mother-mei', name: 'Mei L.', day: 19, birthType: 'c-section', dischargeDay: 4, history: ['fine', 'fine', 'fine', 'fine', 'fine', 'not-sure', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine'], steady: 'fine' },
+  { id: 'mother-sofia', name: 'Sofia N.', day: 31, birthType: 'vaginal', dischargeDay: 2, history: [...Array<CheckInStatus>(12).fill('fine'), 'missed', ...Array<CheckInStatus>(7).fill('fine'), 'not-sure', ...Array<CheckInStatus>(9).fill('fine')], steady: 'fine' },
 ]
+
+/** Fatima's day 4 bleeding report: a soaked pad in under an hour, so she was shown "contact your care team now". */
+const FATIMA = { id: 'mother-fatima', reportDay: 4 } as const
 
 /** The answer a background mother gives on each new demo day (fine if unset). */
 export function steadyAnswerFor(motherId: string): CheckInAnswer {
@@ -101,6 +111,9 @@ export function createSeed(realNow: Date = new Date()): StoreSnapshot {
   ]
 
   const rosaHeadache = { worseThanUsual: 'not-sure', visionChanged: 'no', painRelief: 'helped' } as const
+  const fatima = mothers.find((m) => m.id === FATIMA.id)!
+  const fatimaReportDay = addDays(fatima.birthDate, FATIMA.reportDay)
+  const fatimaBleeding = { clot: 'grape', pad: { fill: 'soaked', timeOnPad: 'under-1-hour' }, rightNow: 'neither' } as const
   const reports: Report[] = [
     {
       id: 'report-rosa-headache',
@@ -109,6 +122,15 @@ export function createSeed(realNow: Date = new Date()): StoreSnapshot {
       submittedAt: at(addDays(today, -1), 21, 40),
       answers: rosaHeadache,
       result: evaluateHeadache(rosaHeadache),
+    },
+    {
+      id: 'report-fatima-bleeding',
+      motherId: fatima.id,
+      kind: 'bleeding',
+      submittedAt: at(fatimaReportDay, 20, 12),
+      answers: fatimaBleeding,
+      result: evaluateBleeding(fatimaBleeding),
+      callTappedAt: at(fatimaReportDay, 20, 13),
     },
   ]
 
@@ -121,6 +143,25 @@ export function createSeed(realNow: Date = new Date()): StoreSnapshot {
       at: at(addDays(today, -4), 10, 15),
       note: 'Day 5 check-in was "not sure": tired, sore at the incision. Talked it through.',
       noteToMother: 'Priya called you on day 5.',
+    },
+    {
+      id: 'action-fatima-called',
+      motherId: fatima.id,
+      nurseId: DEMO_IDS.priya,
+      kind: 'called',
+      at: at(fatimaReportDay, 20, 21),
+      reportId: 'report-fatima-bleeding',
+      note: 'Reached her. Still soaking pads; partner home to drive.',
+      noteToMother: 'Nurse Priya called you.',
+    },
+    {
+      id: 'action-fatima-sent-in',
+      motherId: fatima.id,
+      nurseId: DEMO_IDS.priya,
+      kind: 'sent-in',
+      at: at(fatimaReportDay, 20, 24),
+      reportId: 'report-fatima-bleeding',
+      noteToMother: 'Nurse Priya asks you to go to obstetrical triage now. Show them the recent birth summary in Vela.',
     },
   ]
 

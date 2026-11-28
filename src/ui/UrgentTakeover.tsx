@@ -15,6 +15,8 @@ export interface UrgentTakeoverProps {
   actionLabel: string
   /** tel: link. */
   actionHref: string
+  /** Called when she taps the action, before the phone opens the dialler (e.g. store.recordCallTapped). */
+  onAction?: () => void
   /** Line above the quoted rule; defaults to "Your answers match a published warning sign:". */
   intro?: string
   /** Extra lines under the source, e.g. "Your nurse has your report". Keep it short; the one action stays the call button. */
@@ -40,6 +42,7 @@ export function UrgentTakeover({
   sourceLabel,
   actionLabel,
   actionHref,
+  onAction,
   intro = strings.urgent.intro,
   children,
   onBack,
@@ -88,6 +91,7 @@ export function UrgentTakeover({
       <div className={cx('mt-auto flex flex-col gap-2 pt-8', pinAction && 'sticky bottom-0 -mx-6 -mb-8 bg-urgent px-6 pb-8')}>
         <a
           href={actionHref}
+          onClick={onAction}
           className={cx(
             'flex min-h-tap w-full items-center justify-center gap-3 rounded-button bg-urgent-button px-6 py-4',
             'font-heading text-heading text-on-urgent-button no-underline shadow-soft',
