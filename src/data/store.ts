@@ -1,0 +1,120 @@
+import type {
+  BleedingAnswers,
+  BleedingReport,
+  CheckIn,
+  CheckInAnswer,
+  CircleConsent,
+  CircleMember,
+  CircleMessage,
+  CircleTask,
+  CircleTaskStatus,
+  HeadacheAnswers,
+  HeadacheReport,
+  IsoDate,
+  IsoDateTime,
+  Mother,
+  Nurse,
+  NurseAction,
+  Report,
+} from '@/domain'
+
+/**
+ * The store contract. Every screen reads and writes through this and nothing else.
+ *
+ * Reads: `getSnapshot()` returns an immutable snapshot of the rows the current
+ * viewer may read, and `subscribe()` calls back whenever it changes (in this tab
+ * or another). Feed both to React's useSyncExternalStore (see ./react.tsx).
+ * Writes are async so a hosted implementation (Postgres in a Canadian region,
+ * realtime, row-level access rules) can replace the on-device one without
+ * touching screens. Writes return the saved row.
+ *
+ * The on-device implementation (./localStore.ts) holds every row. A hosted one
+ * would hold only the rows its signed-in viewer is allowed to read.
+ */
+export interface StoreSnapshot {
+  /** Bumped when the stored shape changes; older saved data is replaced by the seed. */
+  version: number
+  seededAt: IsoDateTime
+  /** Demo clock. Read time only through `now()` in ./clock.ts. */
+  clock: { dayOffset: number }
+  mothers: readonly Mother[]
+  nurses: readonly Nurse[]
+  circle: readonly CircleMember[]
+  checkIns: readonly CheckIn[]
+  reports: readonly Report[]
+  nurseActions: readonly NurseAction[]
+  circleTasks: readonly CircleTask[]
+  messages: readonly CircleMessage[]
+}
+
+export interface NewCheckIn {
+  motherId: string
+  answer: CheckInAnswer
+  /** Defaults to today on the demo clock. One check-in per mother per day; a second answer replaces the first. */
+  date?: IsoDate
+}
+
+export interface NewNurseAction {
+  motherId: string
+  nurseId: string
+  kind: NurseAction['kind']
+  reportId?: string
+  note?: string
+  noteToMother?: string
+}
+
+export interface NewCircleTask {
+  motherId: string
+  memberId: string
+  createdBy: string
+  /** Practical, no health details: "Drop off dinner today." */
+  text: string
+  dueAt?: IsoDateTime
+}
+
+export interface NewCircleMessage {
+  motherId: string
+  memberId: string
+  reason: CircleMessage['reason']
+  text: string
+  taskId?: string
+}
+
+export interface Store {
+  getSnapshot(): StoreSnapshot
+  subscribe(listener: () => void): () => void
+  /** Current time on the demo clock. The only "now" screens should use. */
+  now(): Date
+
+  /** Her daily tap. Also sends any circle nudges her consent allows (see src/rules/checkInPattern.ts). */
+  submitCheckIn(input: NewCheckIn): Promise<CheckIn>
+  /** Mark a day with no answer as missed (a server job in real use). Also sends circle nudges. */
+  recordMissedCheckIn(input: { motherId: string; date: IsoDate }): Promise<CheckIn>
+  /** The rules run inside the store, so the saved outcome is always the one she was shown. */
+  submitBleedingReport(input: { motherId: string; answers: BleedingAnswers }): Promise<BleedingReport>
+  submitHeadacheReport(input: { motherId: string; answers: HeadacheAnswers }): Promise<HeadacheReport>
+
+  addNurseAction(input: NewNurseAction): Promise<NurseAction>
+
+  /** Nurse hands a practical task to someone she allowed to be asked. Also texts them the task. */
+  addCircleTask(input: NewCircleTask): Promise<CircleTask>
+  setCircleTaskStatus(input: { taskId: string; status: CircleTaskStatus }): Promise<CircleTask>
+  sendCircleMessage(input: NewCircleMessage): Promise<CircleMessage>
+
+  /** Her choices for one person in her circle. */
+  updateCircleConsent(input: { memberId: string; consent: Partial<CircleConsent> }): Promise<CircleMember>
+}
+
+/** Presenter controls. Only the on-device demo store has these; a hosted store would not. */
+export interface DemoControls {
+  /** Back to the start of the demo story: seed data, clock at day 9. */
+  reset(): Promise<void>
+  /**
+   * Move the demo clock forward one day. The day being closed is marked missed for
+   * the lead mother if she did not check in (her circle is nudged if her consent
+   * allows). Background mothers keep checking in as before, so the story stays on her.
+   */
+  advanceDay(): Promise<void>
+}
+
+export type DemoStore = Store & DemoControls

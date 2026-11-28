@@ -1,0 +1,161 @@
+/*
+ * Theme: the only place colours, fonts, radii and shadows are defined.
+ * Source: DESIGN.md ("Plum and apricot"). Day values on :root, night values on
+ * [data-theme="night"]. Components use the Tailwind names from @theme below
+ * (bg-ground, text-ink, bg-urgent, rounded-card, shadow-soft, font-heading ...),
+ * never raw hex.
+ *
+ * Tokens not in DESIGN.md are marked "derived"; each says why it exists.
+ * src/ui/theme.test.ts checks every text pairing here against WCAG AA.
+ */
+@import 'tailwindcss';
+@import '@fontsource-variable/gabarito/wght.css';
+@import '@fontsource-variable/onest/wght.css';
+
+@custom-variant night (&:where([data-theme='night'], [data-theme='night'] *));
+
+:root {
+  color-scheme: light;
+
+  /* DESIGN.md day */
+  --ground: #f1edf2;
+  --card: #ffffff;
+  --ink: #3b2340; /* DESIGN.md "plum" used as text */
+  --muted: #6b5d70;
+  --line: #e2d9e4;
+  --apricot: #f4b88a;
+  --sage: #9dbf98;
+  --urgent: #d6392f;
+  --sheet: #3b2340;
+
+  /* derived */
+  --plum: #3b2340; /* "not okay" dot and brand plum; night needs a lighter one to stay visible */
+  --primary: #3b2340; /* primary button fill */
+  --on-primary: #ffffff;
+  --on-sheet: #ffffff; /* text on the care-team sheet */
+  --on-sheet-muted: #d7c9da;
+  --on-accent: #3b2340; /* text on apricot or sage fills */
+  --on-urgent: #ffffff; /* 4.68:1 on day urgent */
+  --urgent-button: #ffffff; /* the one white button on the urgent takeover */
+  --on-urgent-button: #3b2340;
+  --focus: #3b2340;
+  --shadow-tint: rgb(59 35 64 / 0.18);
+}
+
+:root[data-theme='night'] {
+  color-scheme: dark;
+
+  /* DESIGN.md night */
+  --ground: #1a1420;
+  --card: #251c2b;
+  --ink: #eadfd6;
+  --muted: #a3949f;
+  --sheet: #120d16;
+  --apricot: #d9a174;
+  --sage: #8fa88b;
+  --urgent: #e5544a;
+
+  /* derived */
+  --line: #3a2e41; /* DESIGN.md gives no night line; a quiet step above card */
+  --plum: #c7a3cd; /* plum #3b2340 vanishes on the night card (1.17:1) */
+  --primary: #d9cbd3; /* dim warm light fill, not bright white, so a 3 a.m. tap stays dim */
+  --on-primary: #1a1420;
+  --on-sheet: #eadfd6;
+  --on-sheet-muted: #a3949f;
+  --on-accent: #1a1420;
+  --on-urgent: #1a1420; /* white on night urgent is 3.69:1, below AA; dark text is 4.89:1 */
+  --urgent-button: #eadfd6;
+  --on-urgent-button: #1a1420;
+  --focus: #eadfd6;
+  --shadow-tint: rgb(0 0 0 / 0.45);
+}
+
+@theme inline {
+  --color-ground: var(--ground);
+  --color-card: var(--card);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-plum: var(--plum);
+  --color-apricot: var(--apricot);
+  --color-sage: var(--sage);
+  --color-urgent: var(--urgent);
+  --color-sheet: var(--sheet);
+  --color-primary: var(--primary);
+  --color-on-primary: var(--on-primary);
+  --color-on-sheet: var(--on-sheet);
+  --color-on-sheet-muted: var(--on-sheet-muted);
+  --color-on-accent: var(--on-accent);
+  --color-on-urgent: var(--on-urgent);
+  --color-urgent-button: var(--urgent-button);
+  --color-on-urgent-button: var(--on-urgent-button);
+  --color-focus: var(--focus);
+
+  --font-heading: 'Gabarito Variable', ui-rounded, system-ui, sans-serif;
+  --font-body: 'Onest Variable', system-ui, sans-serif;
+
+  /* DESIGN.md type scale: 30 / 24 / 19 / 16 / 14 / 12 */
+  --text-title: 30px;
+  --text-title--line-height: 1.2;
+  --text-heading: 24px;
+  --text-heading--line-height: 1.25;
+  --text-lead: 19px;
+  --text-lead--line-height: 1.4;
+  --text-body: 16px;
+  --text-body--line-height: 1.5;
+  --text-small: 14px;
+  --text-small--line-height: 1.45;
+  --text-tiny: 12px;
+  --text-tiny--line-height: 1.4;
+
+  /* DESIGN.md shape */
+  --radius-card: 28px;
+  --radius-tile: 20px;
+  --radius-button: 14px;
+
+  --shadow-soft: 0 12px 32px -12px var(--shadow-tint);
+
+  /* Mother-facing minimum tap height (DESIGN.md: at least 56px; answer tiles about 100px) */
+  --spacing-tap: 56px;
+  --spacing-tile: 100px;
+}
+
+@layer base {
+  html {
+    background: var(--ground);
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: 16px;
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background: var(--ground);
+    color: var(--ink);
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-heading);
+    font-weight: 600;
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 3px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}

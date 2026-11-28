@@ -40,11 +40,11 @@ The mother measures, she does not guess: a printed card with a real-size egg out
 - v1: she matches clots to the printed outline herself; the app does not measure photos.
 - Helpers get a task, not health details. Mood is never described as a diagnosis.
 - Stand-ins acceptable for real SMS, hospital record integration, and discharge enrolment.
-- Undecided: product name, team name, card print cost, share of check-ins flagged.
+- Undecided: team name, card print cost, share of check-ins flagged.
 
 ## Brand Commitments
 
-None yet. Name undecided.
+Name: Vela. Logo: the sails mark, in `brand/` (shared by the app and the printed card).
 
 ## Evidence on Hand
 

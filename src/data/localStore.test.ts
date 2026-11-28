@@ -1,0 +1,223 @@
+import { toIsoDate } from '@/lib/dates'
+import { CHANNEL_NAME, STORAGE_KEY, createLocalStore } from './localStore'
+import { DEMO_IDS } from './seed'
+import { dayFor, latestNurseActionForMother, messagesForMember, motherById, tasksForMember } from './selectors'
+
+const realNow = () => new Date(2026, 10, 28, 20, 0)
+const channels: BroadcastChannel[] = []
+function makeStore(opts: { channel?: boolean } = {}) {
+  let channel: BroadcastChannel | null = null
+  if (opts.channel) {
+    channel = new BroadcastChannel(CHANNEL_NAME)
+    channels.push(channel)
+  }
+  return createLocalStore({ storage: localStorage, channel, realNow })
+}
+afterEach(() => {
+  for (const c of channels.splice(0)) c.close()
+})
+
+describe('local store: seed', () => {
+  it('starts the demo story: Maya on day 9 after a C-section, partner Sam, nurse Priya', () => {
+    const store = makeStore()
+    const s = store.getSnapshot()
+    const maya = motherById(s, DEMO_IDS.maya)!
+    expect(maya.name).toBe('Maya R.')
+    expect(maya.birthType).toBe('c-section')
+    expect(dayFor(maya, toIsoDate(store.now()))).toBe(9)
+    expect(s.circle.find((c) => c.id === DEMO_IDS.sam)?.relationship).toBe('partner')
+    expect(s.nurses[0]?.name).toBe('Priya')
+    expect(s.mothers.length).toBeGreaterThan(3)
+    expect(s.checkIns.some((c) => c.motherId === maya.id && c.date === toIsoDate(store.now()))).toBe(false)
+  })
+
+  it('saves to localStorage and loads it back', () => {
+    const a = makeStore()
+    const b = makeStore()
+    expect(localStorage.getItem(STORAGE_KEY)).not.toBeNull()
+    expect(b.getSnapshot().seededAt).toBe(a.getSnapshot().seededAt)
+  })
+
+  it('replaces unreadable saved data with the seed', () => {
+    localStorage.setItem(STORAGE_KEY, '{not json')
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    expect(makeStore().getSnapshot().mothers.length).toBeGreaterThan(0)
+    expect(warn).toHaveBeenCalled()
+    warn.mockRestore()
+  })
+})
+
+describe('local store: writes', () => {
+  it('runs the rules when she submits a bleeding report and keeps what she was shown', async () => {
+    const store = makeStore()
+    const report = await store.submitBleedingReport({
+      motherId: DEMO_IDS.maya,
+      answers: { clot: 'none', pad: { fill: 'soaked', timeOnPad: 'under-1-hour' }, rightNow: 'neither' },
+    })
+    expect(report.result.outcome).toBe('contact-care-team')
+    expect(store.getSnapshot().reports.find((r) => r.id === report.id)?.result.outcome).toBe('contact-care-team')
+  })
+
+  it('runs the headache rules', async () => {
+    const store = makeStore()
+    const report = await store.submitHeadacheReport({
+      motherId: DEMO_IDS.maya,
+      answers: { worseThanUsual: 'yes', visionChanged: 'no', painRelief: 'not-tried' },
+    })
+    expect(report.result.outcome).toBe('contact-care-team')
+  })
+
+  it('keeps one check-in per day; a second answer replaces the first', async () => {
+    const store = makeStore()
+    await store.submitCheckIn({ motherId: DEMO_IDS.maya, answer: 'not-sure' })
+    await store.submitCheckIn({ motherId: DEMO_IDS.maya, answer: 'fine' })
+    const today = toIsoDate(store.now())
+    const todays = store.getSnapshot().checkIns.filter((c) => c.motherId === DEMO_IDS.maya && c.date === today)
+    expect(todays.map((c) => c.status)).toEqual(['fine'])
+  })
+
+  it('the mother view can read the latest nurse action addressed to her', async () => {
+    const store = makeStore()
+    await store.addNurseAction({ motherId: DEMO_IDS.maya, nurseId: DEMO_IDS.priya, kind: 'reviewed', note: 'internal only' })
+    await store.addNurseAction({
+      motherId: DEMO_IDS.maya,
+      nurseId: DEMO_IDS.priya,
+      kind: 'booked-visit',
+      noteToMother: 'Priya booked a home visit for tomorrow at 10 a.m.',
+    })
+    const latest = latestNurseActionForMother(store.getSnapshot(), DEMO_IDS.maya)
+    expect(latest?.kind).toBe('booked-visit')
+  })
+
+  it('a nurse task reaches only that circle member, as a task and a text with no health details', async () => {
+    const store = makeStore()
+    const task = await store.addCircleTask({
+      motherId: DEMO_IDS.maya,
+      memberId: DEMO_IDS.sam,
+      createdBy: DEMO_IDS.priya,
+      text: 'Drop off dinner today.',
+    })
+    const s = store.getSnapshot()
+    expect(tasksForMember(s, DEMO_IDS.sam).map((t) => t.id)).toEqual([task.id])
+    expect(tasksForMember(s, DEMO_IDS.nadia)).toEqual([])
+    const text = messagesForMember(s, DEMO_IDS.sam)[0]
+    expect(text?.reason).toBe('task')
+    expect(text?.text).toContain('Drop off dinner today.')
+    await store.setCircleTaskStatus({ taskId: task.id, status: 'done' })
+    expect(tasksForMember(store.getSnapshot(), DEMO_IDS.sam)[0]?.status).toBe('done')
+  })
+
+  it('refuses a task for someone she has not allowed to be asked', async () => {
+    const store = makeStore()
+    await store.updateCircleConsent({ memberId: DEMO_IDS.nadia, consent: { canBeAskedToHelp: false } })
+    await expect(
+      store.addCircleTask({ motherId: DEMO_IDS.maya, memberId: DEMO_IDS.nadia, createdBy: DEMO_IDS.priya, text: 'x' }),
+    ).rejects.toThrow(/has not allowed tasks/)
+  })
+
+  it('names the missing row when a write refers to something unknown', async () => {
+    const store = makeStore()
+    await expect(store.submitCheckIn({ motherId: 'nobody', answer: 'fine' })).rejects.toThrow(/mother "nobody" not found/)
+  })
+})
+
+describe('local store: demo clock and the demo story', () => {
+  it('next day moves the clock, and two missed days text Sam but not Nadia', async () => {
+    const store = makeStore()
+    await store.advanceDay()
+    expect(messagesForMember(store.getSnapshot(), DEMO_IDS.sam).some((m) => m.reason === 'missed-check-ins')).toBe(false)
+    await store.advanceDay()
+    const s = store.getSnapshot()
+    expect(s.clock.dayOffset).toBe(2)
+    expect(dayFor(motherById(s, DEMO_IDS.maya)!, toIsoDate(store.now()))).toBe(11)
+    const samTexts = messagesForMember(s, DEMO_IDS.sam).filter((m) => m.reason === 'missed-check-ins')
+    expect(samTexts).toHaveLength(1)
+    expect(samTexts[0]?.text).not.toMatch(/bleed|headache|mood|depress/i)
+    expect(messagesForMember(s, DEMO_IDS.nadia).some((m) => m.reason === 'missed-check-ins')).toBe(false)
+    await store.advanceDay()
+    expect(messagesForMember(store.getSnapshot(), DEMO_IDS.sam).filter((m) => m.reason === 'missed-check-ins')).toHaveLength(1)
+  })
+
+  it('a run of low check-ins sends a gentle note only to people she shares mood with', async () => {
+    const store = makeStore()
+    for (let i = 0; i < 3; i++) {
+      await store.submitCheckIn({ motherId: DEMO_IDS.maya, answer: 'not-fine' })
+      if (i < 2) await store.advanceDay()
+    }
+    const s = store.getSnapshot()
+    const note = messagesForMember(s, DEMO_IDS.sam).find((m) => m.reason === 'low-mood-run')
+    expect(note).toBeDefined()
+    expect(note?.text).not.toMatch(/depress|diagnos|disorder/i)
+    expect(messagesForMember(s, DEMO_IDS.nadia).some((m) => m.reason === 'low-mood-run')).toBe(false)
+  })
+
+  it('background mothers keep checking in when the day moves', async () => {
+    const store = makeStore()
+    await store.advanceDay()
+    const s = store.getSnapshot()
+    const today = toIsoDate(store.now())
+    const others = s.mothers.filter((m) => m.id !== DEMO_IDS.maya)
+    for (const m of others) expect(s.checkIns.some((c) => c.motherId === m.id && c.date === today)).toBe(true)
+  })
+
+  it('reset returns everything to the start of the demo story', async () => {
+    const store = makeStore()
+    const seeded = store.getSnapshot()
+    await store.submitBleedingReport({ motherId: DEMO_IDS.maya, answers: { clot: 'egg-or-bigger', pad: null, rightNow: 'neither' } })
+    await store.advanceDay()
+    await store.reset()
+    const s = store.getSnapshot()
+    expect(s.clock.dayOffset).toBe(0)
+    expect(s.reports).toEqual(seeded.reports)
+    expect(s.checkIns).toEqual(seeded.checkIns)
+    expect(s.messages).toEqual(seeded.messages)
+  })
+})
+
+describe('local store: two tabs stay in step', () => {
+  it('a write in one tab reaches the other through BroadcastChannel', async () => {
+    const mother = makeStore({ channel: true })
+    const nurse = makeStore({ channel: true })
+    const heard = vi.fn()
+    nurse.subscribe(heard)
+    const report = await mother.submitBleedingReport({
+      motherId: DEMO_IDS.maya,
+      answers: { clot: 'none', pad: { fill: 'soaked', timeOnPad: 'under-1-hour' }, rightNow: 'heart-racing' },
+    })
+    await vi.waitFor(() => expect(nurse.getSnapshot().reports.some((r) => r.id === report.id)).toBe(true))
+    expect(heard).toHaveBeenCalled()
+    expect(nurse.getSnapshot().reports.find((r) => r.id === report.id)?.result.outcome).toBe('call-911')
+  })
+
+  it('the demo clock moves in every tab', async () => {
+    const presenter = makeStore({ channel: true })
+    const phone = makeStore({ channel: true })
+    await presenter.advanceDay()
+    await vi.waitFor(() => expect(phone.getSnapshot().clock.dayOffset).toBe(1))
+    expect(toIsoDate(phone.now())).toBe(toIsoDate(presenter.now()))
+  })
+})
+
+describe('local store: the nurse list stays on the story', () => {
+  it('after two missed days only Rosa, the steady background case, sits above Maya', async () => {
+    const { buildNurseQueue } = await import('@/rules')
+    const store = makeStore()
+    await store.advanceDay()
+    await store.advanceDay()
+    const s = store.getSnapshot()
+    const q = buildNurseQueue({ ...s, today: toIsoDate(store.now()) })
+    expect(q.slice(0, 2).map((e) => e.mother.name)).toEqual(['Rosa D.', 'Maya R.'])
+  })
+
+  it("Maya's bleeding report puts her first", async () => {
+    const { buildNurseQueue } = await import('@/rules')
+    const store = makeStore()
+    await store.submitBleedingReport({
+      motherId: DEMO_IDS.maya,
+      answers: { clot: 'none', pad: { fill: 'soaked', timeOnPad: 'under-1-hour' }, rightNow: 'neither' },
+    })
+    const q = buildNurseQueue({ ...store.getSnapshot(), today: toIsoDate(store.now()) })
+    expect(q[0]?.mother.name).toBe('Maya R.')
+    expect(q[0]?.tone).toBe('urgent')
+  })
+})

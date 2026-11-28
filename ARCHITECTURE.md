@@ -1,0 +1,147 @@
+# Architecture
+
+Vela is a postpartum check-in web app plus a printed bleeding card. This file covers how the web app is built. What the product does and the rules it must keep are in [PRODUCT.md](PRODUCT.md), the look is in [DESIGN.md](DESIGN.md), and the demo story is in [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md).
+
+## Stack and why
+
+| Choice | Why |
+|---|---|
+| Vite + React 19 + TypeScript (strict) | Fast to build and to demo. Runs entirely in the browser, so it works offline on stage. No server-side rendering is needed. |
+| React Router | Three views (mother, nurse, circle) plus presenter pages, each a route. |
+| Tailwind CSS v4 | `DESIGN.md` tokens live once, as CSS variables in `src/ui/theme.css`. Night mode swaps the variables, not the classes. |
+| Gabarito + Onest, bundled through @fontsource | The fonts ship with the app, so a bad venue wifi cannot break the type. |
+| lucide-react | One icon set. Every answer shows an icon as well as a word. |
+| Vitest + Testing Library, Playwright | Unit tests for rules, store and components; one browser smoke test across the three views. |
+| ESLint, `tsc`, GitHub Actions | `.github/workflows/ci.yml` runs lint, typecheck, unit tests, build and the smoke test on every pull request. |
+
+There is no backend, database, hosting or text-message provider yet. The on-device store stands in for all of them (see [What is real](#what-is-real-and-what-is-a-stand-in)).
+
+## Folders and who owns them
+
+One feature area per folder. A feature area changes only its own folder. A change to a shared folder goes through the foundation owner, because every area depends on it.
+
+| Folder | Owner | Holds |
+|---|---|---|
+| `src/domain/` | Foundation | Types and the fixed vocabulary. No logic. |
+| `src/rules/` | Foundation | Pure functions from answers to outcomes; thresholds as data next to their source. |
+| `src/data/` | Foundation | The store contract, the on-device store, the demo clock, seed data, read helpers, React hooks. |
+| `src/ui/` | Foundation | Theme tokens and the shared components from `DESIGN.md`. |
+| `src/lib/` | Foundation | Date and time formatting helpers. |
+| `src/app/` | Foundation | Routes, presenter page (`/`), projector page (`/demo`), product name. |
+| `src/mother/` | Mother feature area | `/mother`: check-in, bleeding and headache flows, urgent screen, ER summary. |
+| `src/nurse/` | Nurse feature area | `/nurse`: urgency list, her report and history, actions. |
+| `src/circle/` | Circle feature area | `/circle`: texts and tasks for one circle member; her consent choices. |
+| `brand/` | Shared with the card | Vela logo files. The card worker commits the same files; do not edit them. |
+| `card/` | Card feature area | The printed bleeding card. |
+
+Each feature folder starts with a placeholder screen that already uses the shared pieces and reads from the store. Replace it; keep the export name (`MotherHome`, `NurseHome`, `CircleHome`) or update `src/app/App.tsx`.
+
+Words shown to people live in one `strings.ts` per area (`src/mother/strings.ts`, `src/nurse/strings.ts`, `src/circle/strings.ts`, `src/app/strings.ts`). Words for the fixed vocabulary ("Fine", "Soaked", "Egg or bigger") live once in `src/ui/strings.ts`, typed so a missing label is a type error. There is no translation library yet; these files are where one would plug in.
+
+Imports go downwards only: `domain` ← `lib` ← `rules` ← `data` ← `ui` ← feature folders and `app`. `ui` does not import `rules` or `data`.
+
+## The fixed vocabulary
+
+`src/domain/vocabulary.ts` holds every answer the screens and the printed card share. Change a value there and the card must change with it.
+
+- Check-in: fine, not sure, not fine; plus missed when a day passes with no answer.
+- Clot size: none, pea, grape, loonie, egg or bigger.
+- Pad: light, medium, soaked. Time on the pad: less than 1 hour, 1 to 2 hours, longer.
+- Right now: fainted or nearly fainted, heart racing, neither.
+- Headache: yes, no, not sure (twice), then helped, didn't help, haven't tried.
+- Outcome: okay, not sure, contact your care team now, call 911.
+- Status dot: okay (sage), not sure (apricot), not okay (plum), missed (hollow ring), urgent (red). `StatusDot` in `src/ui` is the only way to draw one.
+
+## The store contract
+
+`src/data/store.ts` defines `Store`. Screens read and write through it and nothing else.
+
+- **Read**: `getSnapshot()` returns an immutable snapshot (mothers, nurses, circle, check-ins, reports, nurse actions, circle tasks, messages, demo clock). `subscribe(listener)` fires when the data changes in this tab or another. The hooks `useSnapshot()`, `useStore()`, `useNow()`, `useToday()` and `useDemoControls()` in `src/data/hooks.ts` wrap this for React.
+- **Write**: `submitCheckIn`, `recordMissedCheckIn`, `submitBleedingReport`, `submitHeadacheReport`, `addNurseAction`, `addCircleTask`, `setCircleTaskStatus`, `sendCircleMessage`, `updateCircleConsent`. Every write is async and returns the saved row, so a networked store fits the same shape.
+- **Rules run inside the store.** A report is saved with the outcome the rules gave, so the nurse sees exactly what the mother was shown. A check-in or missed day also sends any circle texts her consent allows.
+- **Reads per person**: `src/data/selectors.ts` has the shared read helpers. The mother view reads `latestNurseActionForMother()`: the newest nurse action carrying a `noteToMother`, the only nurse words she sees (`note` is nurse-only). The circle view reads `tasksForMember()` and `messagesForMember()`, which hold only what was addressed to that one person, never her answers.
+- **Errors** name the row: `localStore: mother "x" not found`, `localStore: <mother> has not allowed tasks for circle member "y"`.
+
+### The on-device store
+
+`createLocalStore()` in `src/data/localStore.ts` keeps the whole snapshot in `localStorage` (key `pcm.store.v1`). After each write it posts on a `BroadcastChannel` (`pcm.store`), and other tabs on the same device re-read and re-render. So a mother tab and a nurse tab, or the three frames on `/demo`, stay in step live. Each write re-reads storage first, applies the change and saves the whole snapshot. If two tabs write at the same moment, the last write wins, which is fine for one presenter.
+
+### Demo clock and presenter controls
+
+All time goes through `now()` in `src/data/clock.ts`: the real time plus a whole number of days the presenter has moved forward. Screens use `useNow()` and `useToday()`, never `new Date()`.
+
+`DemoControls` (only on the on-device store, `useDemoControls()`):
+
+- `advanceDay()` closes today. If Maya did not check in, the day is recorded as missed and her circle is texted if her consent allows. The other mothers give a fixed daily answer from the seed, so the nurse list stays on Maya's story. Then the clock moves forward one day.
+- `reset()` restores the seed and sets the clock back to day 9.
+
+Both are on `/` and `/demo`.
+
+### Seed data
+
+`src/data/seed.ts`, all fictional and dated from the moment of reset:
+
+- Maya R., day 9 after a C-section, discharged on day 3. Her check-ins run from discharge to yesterday; today is open. Partner Sam is nudged if she goes quiet and sees her mood notes. Her mother Nadia can be asked to help but is not nudged.
+- Nurse Priya reads check-ins by 9 a.m.
+- Five other mothers (Rosa, Lena, Aisha, Jo, Grace), so the nurse list has an order to show.
+
+## The rules
+
+`src/rules/` holds pure functions. Each threshold is data next to its source (`src/rules/sources.ts`). No function returns a diagnosis, and no wording says "detect".
+
+| Rule | Outcome | Source |
+|---|---|---|
+| Pad soaked in less than 1 hour | Contact your care team now | PCMCH patient sheet, March 2026: "soaking a maxi pad within an hour" |
+| Clot egg or bigger | Contact your care team now | PCMCH: "passing blood clots larger than an egg". The card's largest outline is the egg and cannot tell an egg-sized clot from a larger one, so this answer meets the line. |
+| Fainted, nearly fainted or heart racing, with heavy bleeding (either line above) | Call 911 | PROJECT_CONTEXT.md, applying the PCMCH line "If your symptoms feel severe or you feel unsafe, call 911" |
+| Fainted, nearly fainted or heart racing, without heavy bleeding | Contact your care team now | PCMCH lists it as its own warning sign |
+| Clot about a loonie; pad soaked in 1 to 2 hours; medium pad in less than 1 hour | Not sure (a nurse looks; no urgent screen) | Team draft from the bleeding card concept. Not a published threshold. |
+| Headache sudden or very bad, worse than usual or different from usual | Contact your care team now | PCMCH headache sign |
+| Vision changed suddenly (blurred, spots, flashing lights) | Contact your care team now | PCMCH vision sign |
+| Headache not helped by Tylenol or Advil | Contact your care team now | PCMCH headache sign: "not improve with over-the-counter pain medicines" |
+| Any headache answer "not sure" | Not sure | Team routing: she cannot measure it, so a nurse looks |
+| 2 missed check-ins in a row | Text people she marked "nudge if quiet"; nurse sees "quiet" | Team routing (demo story) |
+| 3 low check-ins in a row (not sure or not fine; missed days skipped) | Gentle note only to people she lets see mood; nurse always sees the run | Team routing (demo story) |
+
+The PCMCH sheet has no 911 line for headache alone. The contact-now screen quotes its general advice instead (`PCMCH_QUOTES.whatToDo`). Verbatim PCMCH wording is in `PCMCH_QUOTES`, for screens to quote.
+
+`buildNurseQueue()` (`src/rules/queue.ts`) orders the nurse list. Most urgent first: call 911, contact now, low run, not fine today, report to look at, quiet, not sure today, no check-in yet, fine. A report stays at the top until the nurse records an action against it. The row's dot is the more severe of her open report and today's check-in.
+
+Every threshold and boundary has a unit test (`src/rules/*.test.ts`), including all 150 bleeding answer combinations. All rules need clinical sign-off before any real use.
+
+## Design system
+
+`src/ui/theme.css` holds the day tokens on `:root` and the night tokens on `[data-theme="night"]`, mapped to Tailwind names (`bg-ground`, `text-ink`, `bg-urgent`, `rounded-card`, `min-h-tap` ...). Tokens marked "derived" fill gaps in `DESIGN.md`, for example a lighter night plum so the "not okay" dot stays visible. `src/ui/theme.test.ts` checks every text pairing against WCAG AA in both themes.
+
+`ThemeProvider` resolves auto mode to night from 19:00 to 07:00. A choice made on the presenter page reaches other tabs and the `/demo` frames. `?theme=day|night|auto` forces a mode for one page.
+
+Shared pieces: `Button`, `AnswerTile` (dot + icon + word), `Card`, `CareTeamSheet`, `StatusDot` / `StatusChip`, `WeekBar`, `UrgentTakeover`, `ClotSizeGlyph`, `Logo`. Mother-facing controls are at least 56 px tall; answer tiles are about 100 px. Red appears only in the urgent dot and the urgent takeover. `/gallery` shows every piece in every state.
+
+## Routes
+
+| Route | What |
+|---|---|
+| `/` | Presenter picks a view; demo controls (day, next day, reset, theme). |
+| `/mother` | Mother's phone (Maya). `?mother=<id>` for another mother. |
+| `/nurse` | Nurse screen (Priya). |
+| `/circle` | Partner's phone (Sam). `?member=<id>` for another circle member. |
+| `/demo` | Projector: mother, partner and nurse side by side. Each pane is the real route in a frame, so they talk only through the store, as separate devices would. |
+| `/gallery` | Component gallery. |
+
+## What is real and what is a stand-in
+
+| Real in this prototype | Stand-in |
+|---|---|
+| Rules and outcomes, with sources | Clinical sign-off on the rules |
+| Store contract and live sync between tabs | Server and database (localStorage on one device) |
+| Circle consent honoured on every text | Real text messages: texts appear on Sam's screen only |
+| Demo clock for missed days | A server job that marks missed days at midnight |
+| Fictional seed data | Enrolment at discharge, hospital records, sign-in |
+
+## Path to real use
+
+1. **Hosted Postgres in a Canadian region**, with row-level access rules: a mother reads only her rows, a nurse only her assigned mothers, a circle member only tasks and messages addressed to them. Add a hosted `Store` implementation beside `localStore.ts`; screens do not change. `subscribe()` maps to the database's realtime feed, and the rules run on the server, so the saved outcome cannot be altered by a client.
+2. **Sign-in** for each role (mother, nurse, circle member) to feed those access rules. The demo controls are left out of the hosted store.
+3. **A text-message provider** sends circle texts. `CircleMessage` rows become the outbox; replies ("she's okay, just sleeping") come back as rows.
+4. **Hospital record integration** for enrolment at discharge (birth date, birth type, assigned nurse) and to send the nurse's actions back to the chart.
+5. **Clinical sign-off** of every rule in `src/rules/`, and translation of each area's `strings.ts`.
