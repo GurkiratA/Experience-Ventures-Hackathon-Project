@@ -104,6 +104,8 @@ export interface Store {
   /** The rules run inside the store, so the saved outcome is always the one she was shown. */
   submitBleedingReport(input: { motherId: string; answers: BleedingAnswers }): Promise<BleedingReport>
   submitHeadacheReport(input: { motherId: string; answers: HeadacheAnswers }): Promise<HeadacheReport>
+  /** She tapped the call button on the screen a report showed her. Keeps the first tap, so her nurse sees when she acted. */
+  recordCallTapped(input: { reportId: string }): Promise<Report>
 
   addNurseAction(input: NewNurseAction): Promise<NurseAction>
 

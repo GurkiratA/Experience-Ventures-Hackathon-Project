@@ -67,6 +67,21 @@ describe('local store: writes', () => {
     expect(report.result.outcome).toBe('contact-care-team')
   })
 
+  it('records when she taps the call button on a report screen, keeping the first tap', async () => {
+    const store = makeStore()
+    const report = await store.submitBleedingReport({
+      motherId: DEMO_IDS.maya,
+      answers: { clot: 'egg-or-bigger', pad: null, rightNow: 'neither' },
+    })
+    expect(report.callTappedAt).toBeUndefined()
+    const tapped = await store.recordCallTapped({ reportId: report.id })
+    expect(tapped.callTappedAt).toBe(store.now().toISOString())
+    await store.advanceDay()
+    const again = await store.recordCallTapped({ reportId: report.id })
+    expect(again.callTappedAt).toBe(tapped.callTappedAt)
+    await expect(store.recordCallTapped({ reportId: 'nope' })).rejects.toThrow(/report "nope" not found for call tap/)
+  })
+
   it('keeps one check-in per day; a second answer replaces the first', async () => {
     const store = makeStore()
     await store.submitCheckIn({ motherId: DEMO_IDS.maya, answer: 'not-sure' })

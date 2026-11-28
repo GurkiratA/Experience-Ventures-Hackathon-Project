@@ -14,6 +14,8 @@ export interface UrgentTakeoverProps {
   actionLabel: string
   /** tel: link. */
   actionHref: string
+  /** Called when she taps the action, before the phone opens the dialler (e.g. store.recordCallTapped). */
+  onAction?: () => void
   /** Demo only: small low-emphasis text button to leave the takeover. */
   onBack?: () => void
   /** Cover the whole viewport (fixed) instead of the nearest relative parent (absolute). */
@@ -31,6 +33,7 @@ export function UrgentTakeover({
   sourceLabel,
   actionLabel,
   actionHref,
+  onAction,
   onBack,
   fullscreen = false,
   autoFocus = true,
@@ -74,6 +77,7 @@ export function UrgentTakeover({
       <div className="mt-auto flex flex-col gap-2 pt-8">
         <a
           href={actionHref}
+          onClick={onAction}
           className={cx(
             'flex min-h-tap w-full items-center justify-center gap-3 rounded-button bg-urgent-button px-6 py-4',
             'font-heading text-heading text-on-urgent-button no-underline shadow-soft',

@@ -35,6 +35,13 @@ describe('UrgentTakeover', () => {
     expect(onBack).toHaveBeenCalledTimes(1)
   })
 
+  it('tells the caller when she taps the action', async () => {
+    const onAction = vi.fn()
+    render(<UrgentTakeover {...base} actionHref="#call" onAction={onAction} />)
+    await userEvent.click(screen.getByRole('link', { name: base.actionLabel }))
+    expect(onAction).toHaveBeenCalledTimes(1)
+  })
+
   it('never uses diagnosis wording in its own copy', () => {
     render(<UrgentTakeover {...base} />)
     const text = screen.getByRole('alertdialog').textContent ?? ''
