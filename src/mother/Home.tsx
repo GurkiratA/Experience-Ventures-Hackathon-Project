@@ -1,115 +1,99 @@
 import type { LucideIcon } from 'lucide-react'
-import { Brain, ChevronRight, Droplet, IdCard, Users } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { Bandage, Brain, Droplet, MessageCircle } from 'lucide-react'
+import { useEffect } from 'react'
 import { Link } from 'react-router'
-import { dayFor, firstName, latestNurseActionForMother, nurseById, useNow, useSnapshot, useToday } from '@/data'
-import { formatClockTime } from '@/lib/format'
-import type { CareTeamPerson } from '@/ui'
-import { CareTeamSheet, Logo, WeekBar } from '@/ui'
-import { audienceFor } from './audience'
+import { checkInsFor, dayFor, firstName, nurseById, useNow, useSnapshot, useToday } from '@/data'
+import { cx } from '@/ui'
 import { CheckInCard } from './CheckInCard'
+import { checkInDue, weekDots } from './checkInDue'
+import { readCheckInDraft, writeCheckInDraft } from './checkInDraft'
 import { IN_APP } from './flowNav'
+import { MoreMenu } from './MoreMenu'
 import { MotherFrame } from './MotherFrame'
 import { useMother } from './motherContext'
-import { NightSwitch } from './NightSwitch'
+import { recentActionForHer } from './nurseLine'
 import { NurseNote } from './NurseNote'
 import { motherStrings as t } from './strings'
+import { WeekDots } from './WeekDots'
 
-/** A nurse note newer than this sits above the check-in; an older one sits below it, so the answer tiles stay on screen. */
-const FRESH_NOTE_MS = 36 * 60 * 60 * 1000
-
-/** /mother — her home: today's check-in, the two checks, her nurse's latest word, and who reads her answer. */
+/**
+ * /mother: her home, one phone screen with no scrolling. Today's check-in is the
+ * biggest thing on it; below it, one line when her nurse has just done something for
+ * her, the single checks for "something not right?", and "Ask your nurse".
+ */
 export function Home() {
   const { mother, to } = useMother()
   const snapshot = useSnapshot()
   const today = useToday()
   const now = useNow()
   const nurse = nurseById(snapshot, mother.nurseId)
-  const note = latestNurseActionForMother(snapshot, mother.id)
-  const who = audienceFor(snapshot, mother.id)
-  const noteCard = note?.noteToMother ? <NurseNote action={note} nurse={nurse} mother={mother} /> : null
-  const noteIsFresh = note !== undefined && now.getTime() - new Date(note.at).getTime() < FRESH_NOTE_MS
+  const history = checkInsFor(snapshot, mother.id)
+  const action = recentActionForHer(snapshot.nurseActions, mother.id, now)
+  const cSection = mother.birthType === 'c-section'
 
-  const team: CareTeamPerson[] = [
-    ...(nurse
-      ? [{ name: t.careTeam.nurseName(nurse.name), detail: t.careTeam.readsBy(formatClockTime(nurse.readsBy)), avatarTone: 'apricot' as const }]
-      : []),
-    ...[...new Set([...who.nudgedIfQuiet, ...who.seeCheckIn])].map((m) => ({
-      name: m.name,
-      detail: m.consent.nudgeIfQuiet ? t.careTeam.ifYouGoQuiet : t.careTeam.seesCheckIn,
-      avatarTone: 'sage' as const,
-    })),
-  ]
+  // Back on home means she has left any single check the check-in sent her to.
+  useEffect(() => {
+    const draft = readCheckInDraft(mother.id, today, snapshot.seededAt)
+    if (!draft.awaiting) return
+    const rest = { ...draft }
+    delete rest.awaiting
+    writeCheckInDraft(mother.id, rest)
+  }, [mother.id, today, snapshot.seededAt])
 
   return (
     <MotherFrame>
-      <main className="flex flex-1 flex-col gap-6 px-4 pt-4 pb-8">
-        <header className="flex items-center justify-between gap-3">
-          <Logo height={32} />
-          <NightSwitch />
+      <main className="flex flex-1 flex-col gap-5 px-4 pt-5 pb-6">
+        <header className="flex items-start justify-between gap-3">
+          <div>
+            <h1 className="font-heading text-title">{t.greeting(firstName(mother))}</h1>
+            <p className="text-lead font-semibold text-muted">{t.day(dayFor(mother, today))}</p>
+          </div>
+          <MoreMenu />
         </header>
 
-        <div className="flex flex-col gap-4">
-          <h1 className="font-heading text-title">{t.greeting(firstName(mother))}</h1>
-          <WeekBar day={dayFor(mother, today)} />
-        </div>
+        <CheckInCard due={checkInDue(mother, history, today, now)} nurse={nurse}>
+          <WeekDots days={weekDots(mother, history, today)} />
+        </CheckInCard>
 
-        {noteIsFresh && noteCard}
-
-        <CheckInCard mother={mother} />
-
-        {!noteIsFresh && noteCard}
+        {action && nurse && <NurseNote action={action} nurse={nurse} to={to('/mother/ask')} />}
 
         <section aria-labelledby="checks-title" className="flex flex-col gap-3">
-          <div>
-            <h2 id="checks-title" className="font-heading text-heading">
-              {t.checks.title}
-            </h2>
-            <p className="text-body text-muted">{t.checks.hint}</p>
-          </div>
+          <h2 id="checks-title" className="font-heading text-heading">
+            {t.checks.title}
+          </h2>
           <div className="grid grid-cols-2 gap-3">
             <CheckTile to={to('/mother/bleeding')} icon={Droplet} label={t.checks.bleeding} />
             <CheckTile to={to('/mother/headache')} icon={Brain} label={t.checks.headache} />
+            {cSection && <CheckTile to={to('/mother/incision')} icon={Bandage} label={t.checks.incision} />}
+            <CheckTile to={to('/mother/ask')} icon={MessageCircle} label={t.checks.other} className={cSection ? undefined : 'col-span-2'} />
           </div>
         </section>
 
-        <nav aria-label={t.links.circle} className="flex flex-col gap-3">
-          <RowLink to={to('/mother/circle')} icon={Users}>
-            {t.links.circle}
-          </RowLink>
-          <RowLink to={to('/mother/er')} icon={IdCard}>
-            {t.links.recentBirth}
-          </RowLink>
-        </nav>
+        <Link
+          to={to('/mother/ask')}
+          state={IN_APP}
+          className="mt-auto inline-flex min-h-tap w-full items-center justify-center gap-3 rounded-button border-2 border-line bg-card px-6 text-lead font-semibold text-ink no-underline hover:border-muted"
+        >
+          <MessageCircle aria-hidden="true" size={22} className="shrink-0" />
+          {t.ask}
+        </Link>
       </main>
-      <CareTeamSheet people={team} />
     </MotherFrame>
   )
 }
 
-function CheckTile({ to, icon: Icon, label }: { to: string; icon: LucideIcon; label: string }) {
+function CheckTile({ to, icon: Icon, label, className }: { to: string; icon: LucideIcon; label: string; className?: string }) {
   return (
     <Link
       to={to}
       state={IN_APP}
-      className="flex min-h-tile flex-col justify-between gap-3 rounded-tile border-2 border-line bg-card p-4 text-ink no-underline shadow-soft hover:border-muted"
+      className={cx(
+        'flex min-h-[76px] items-center gap-3 rounded-tile border-2 border-line bg-card px-4 py-3 text-ink no-underline hover:border-muted',
+        className,
+      )}
     >
-      <Icon aria-hidden="true" size={32} className="shrink-0" />
-      <span className="text-lead font-semibold">{label}</span>
-    </Link>
-  )
-}
-
-function RowLink({ to, icon: Icon, children }: { to: string; icon: LucideIcon; children: ReactNode }) {
-  return (
-    <Link
-      to={to}
-      state={IN_APP}
-      className="flex min-h-tap items-center gap-3 rounded-tile bg-card px-4 py-3 text-lead font-semibold text-ink no-underline hover:brightness-95"
-    >
-      <Icon aria-hidden="true" size={24} className="shrink-0" />
-      <span className="min-w-0 flex-1">{children}</span>
-      <ChevronRight aria-hidden="true" size={24} className="shrink-0 text-muted" />
+      <Icon aria-hidden="true" size={30} className="shrink-0" />
+      <span className="text-lead leading-tight font-semibold">{label}</span>
     </Link>
   )
 }

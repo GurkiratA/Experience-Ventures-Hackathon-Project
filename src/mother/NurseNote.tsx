@@ -1,40 +1,44 @@
 import type { LucideIcon } from 'lucide-react'
-import { CalendarCheck, Eye, Hospital, Phone, Users } from 'lucide-react'
-import type { Mother, Nurse, NurseAction, NurseActionKind } from '@/domain'
-import { dayAfterBirth, toIsoDate } from '@/lib/dates'
-import { formatTimeOfDay } from '@/lib/format'
+import { CalendarCheck, ChevronRight, Hospital, Phone } from 'lucide-react'
+import { Link } from 'react-router'
+import type { Nurse, NurseAction, NurseActionKind } from '@/domain'
 import { cx } from '@/ui'
+import { IN_APP } from './flowNav'
 import { motherStrings as t } from './strings'
 
 const kindIcons: Record<NurseActionKind, LucideIcon> = {
   called: Phone,
   'booked-visit': CalendarCheck,
   'sent-in': Hospital,
-  reviewed: Eye,
-  'asked-circle': Users,
+  reviewed: Phone,
+  'asked-circle': Phone,
 }
 
-/** The latest words her nurse wrote for her ("Priya will call you", "Come in"). Only `noteToMother` is ever shown. */
-export function NurseNote({ action, nurse, mother }: { action: NurseAction; nurse: Nurse | undefined; mother: Mother }) {
+/**
+ * One tappable line under today's check-in: what her nurse just did for her (see
+ * recentActionForHer). Only `noteToMother` is ever shown, never the nurse's own note.
+ * Opens "Ask your nurse" so she can answer.
+ */
+export function NurseNote({ action, nurse, to }: { action: NurseAction; nurse: Nurse; to: string }) {
   const Icon = kindIcons[action.kind]
-  const day = dayAfterBirth(mother.birthDate, toIsoDate(new Date(action.at)))
+  const fallback = t.nurseLine.fallback[action.kind as keyof typeof t.nurseLine.fallback]
+  const words = action.noteToMother ?? fallback?.(nurse.name) ?? ''
   const strong = action.kind === 'sent-in'
   return (
-    <section
-      aria-label={nurse ? t.nurseNote.title(nurse.name) : undefined}
-      className={cx('flex items-start gap-4 rounded-card p-5 shadow-soft', strong ? 'bg-sheet text-on-sheet' : 'bg-card text-ink')}
+    <Link
+      to={to}
+      state={IN_APP}
+      aria-label={t.nurseLine.label(nurse.name, words)}
+      className={cx(
+        'flex min-h-tap items-center gap-3 rounded-tile px-4 py-3 no-underline shadow-soft',
+        strong ? 'bg-sheet text-on-sheet' : 'bg-card text-ink',
+      )}
     >
-      <span
-        aria-hidden="true"
-        className="flex size-12 shrink-0 items-center justify-center rounded-full bg-apricot text-on-accent"
-      >
-        <Icon size={24} />
+      <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-full bg-apricot text-on-accent">
+        <Icon size={20} />
       </span>
-      <div className="flex min-w-0 flex-col gap-1">
-        {nurse && <h2 className={cx('font-heading text-lead', strong ? 'text-on-sheet' : 'text-ink')}>{t.nurseNote.title(nurse.name)}</h2>}
-        <p className="text-lead">{action.noteToMother}</p>
-        <p className={cx('text-body', strong ? 'text-on-sheet-muted' : 'text-muted')}>{t.nurseNote.when(day, formatTimeOfDay(action.at))}</p>
-      </div>
-    </section>
+      <span className="min-w-0 flex-1 truncate text-lead font-semibold">{words}</span>
+      <ChevronRight aria-hidden="true" size={22} className={cx('shrink-0', strong ? 'text-on-sheet-muted' : 'text-muted')} />
+    </Link>
   )
 }

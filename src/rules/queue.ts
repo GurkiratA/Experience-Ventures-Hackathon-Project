@@ -1,6 +1,6 @@
 import type { CheckIn, IsoDate, Mother, NurseAction, Report, StatusTone } from '@/domain'
 import { type NurseFlag, nurseFlags } from './checkInPattern'
-import { toneForCheckIn, toneForOutcome, worstTone } from './outcome'
+import { isUrgent, toneForCheckIn, toneForOutcome, worstTone } from './outcome'
 
 /**
  * Nurse list order. Lower rank is seen first. A report stays open until the
@@ -55,9 +55,16 @@ export function buildNurseQueue(input: QueueInput): QueueEntry[] {
     const openReport = open[0]
     const flags = nurseFlags(history)
 
+    // A check-in whose answers met contact-now or 911 ranks like a report of that outcome until the nurse acts after it.
+    const checkInOutcome = today?.result?.outcome
+    const todayUrgent =
+      checkInOutcome && isUrgent(checkInOutcome) && !input.nurseActions.some((a) => a.motherId === mother.id && a.at >= (today?.answeredAt ?? ''))
+        ? checkInOutcome
+        : undefined
+
     const reasons: QueueReason[] = []
-    if (openReport?.result.outcome === 'call-911') reasons.push('call911')
-    if (openReport?.result.outcome === 'contact-care-team') reasons.push('contactCareTeam')
+    if (openReport?.result.outcome === 'call-911' || todayUrgent === 'call-911') reasons.push('call911')
+    if (openReport?.result.outcome === 'contact-care-team' || todayUrgent === 'contact-care-team') reasons.push('contactCareTeam')
     if (flags.includes('low-run')) reasons.push('lowRun')
     if (today?.status === 'not-fine') reasons.push('notFineToday')
     if (openReport?.result.outcome === 'not-sure') reasons.push('reportNotSure')
@@ -69,6 +76,7 @@ export function buildNurseQueue(input: QueueInput): QueueEntry[] {
     const rank = Math.min(...reasons.map((r) => QUEUE_RANKS[r]))
     const tone = worstTone([
       ...(openReport ? [toneForOutcome(openReport.result.outcome)] : []),
+      ...(todayUrgent ? [toneForOutcome(todayUrgent)] : []),
       today ? toneForCheckIn(today.status) : 'missed',
     ])
     const lastActivity = [

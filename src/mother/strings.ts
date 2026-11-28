@@ -1,8 +1,9 @@
 /**
- * Every word on the mother's screens. Plain, short, sentence case; every answer
- * also has an icon or a picture. One file so it can be translated later.
- * Words for the fixed vocabulary (Fine, Soaked, Egg or bigger ...) live in src/ui/strings.ts.
- * Never "detect", never a diagnosis: the app measures against the published rule and a nurse decides.
+ * Every word on the mother's screens. As few as possible: a question, answers of an
+ * icon plus one to four words, a headline and one sentence. No paragraphs, no sources,
+ * no text that explains how the product works. One file so it can be translated later.
+ * Words for the fixed vocabulary (Fine, Soaked, Getting lighter ...) live in src/ui/strings.ts.
+ * Never "detect", never a diagnosis: she says what she noticed, the rules route it, a nurse decides.
  */
 export const motherStrings = {
   pageTitle: "Mother's phone",
@@ -13,63 +14,53 @@ export const motherStrings = {
   fictional: 'Fictional demo. Not for clinical use.',
 
   greeting: (firstName: string) => `Hi ${firstName}`,
+  day: (day: number) => `Day ${day}`,
 
+  /** Only NightSwitch.tsx reads this, and no screen renders it any more: remove both together. */
   theme: {
     night: 'Night',
     label: 'Night mode',
   },
 
-  checkIn: {
-    question: 'How are you feeling today?',
-    hint: 'Your body and your mood. One tap.',
-    today: 'Today',
-    change: 'Change',
-    saveFailed: (code: string) => `Not saved. Please tap again. (${code})`,
-  },
-
-  next: {
-    title: 'What happens next',
-    nurseReads: (nurse: string, time: string) => `Nurse ${nurse} reads it by ${time}`,
-    circleSees: (names: string) => `${names} can see that you checked in. Not your answer.`,
-    nobodyElse: 'Nobody else sees your answer.',
-    checkBelow: 'Bleeding or a headache? Check it below.',
-    unsafeIntro: 'Ontario’s advice:',
-  },
-
-  lowRun: {
-    title: 'A few hard days in a row',
-    body: 'Thank you for telling us.',
-    circleNote: (names: string) => `${names} gets a gentle note, as you chose. No details.`,
-    nurseSees: (nurse: string) => `Nurse ${nurse} can see this too.`,
-  },
-
-  nurseNote: {
-    title: (nurse: string) => `From Nurse ${nurse}`,
-    when: (day: number, time: string) => `Day ${day}, ${time}`,
-  },
-
-  checks: {
-    title: 'Check now',
-    hint: 'Any time, day or night.',
-    bleeding: 'Check bleeding',
-    headache: 'Headache',
-  },
-
-  links: {
+  more: {
+    button: 'More',
     circle: 'My circle',
     recentBirth: 'Recent birth, for the ER',
   },
 
-  careTeam: {
-    nurseName: (name: string) => `Nurse ${name}`,
-    readsBy: (time: string) => `Reads by ${time}`,
-    ifYouGoQuiet: 'If you go quiet',
-    seesCheckIn: 'Sees that you checked in',
+  today: {
+    title: 'Today’s check-in',
+    overdue: 'Check-in overdue',
+    start: 'Start',
+    done: 'Done for today',
+    nurseHasIt: (nurse: string) => `Nurse ${nurse} has it`,
+    careTeamHasIt: 'Your care team has it',
+    week: 'Your week',
+    dayDot: (day: number, state: string) => `Day ${day}: ${state}`,
+    dotState: { open: 'not yet', hospital: 'in hospital', missed: 'missed' },
   },
+
+  nurseLine: {
+    label: (nurse: string, words: string) => `From Nurse ${nurse}: ${words}`,
+    fallback: {
+      called: (nurse: string) => `Nurse ${nurse} called you`,
+      'booked-visit': (nurse: string) => `Nurse ${nurse} booked a visit`,
+      'sent-in': (nurse: string) => `Nurse ${nurse} asks you to come in`,
+    },
+  },
+
+  checks: {
+    title: 'Something not right?',
+    bleeding: 'Bleeding',
+    headache: 'Headache',
+    incision: 'Incision',
+    other: 'Something else',
+  },
+
+  ask: 'Ask your nurse',
 
   flow: {
     back: 'Back',
-    step: (n: number, total: number) => `${n} of ${total}`,
     stepLabel: (n: number, total: number) => `Step ${n} of ${total}`,
     signs911: '911',
     signs911Label: 'When to call 911',
@@ -78,9 +69,18 @@ export const motherStrings = {
 
   met: {
     title: 'Contact your care team now',
-    body: 'Your answers meet a warning sign. Answer this last one so your nurse gets the report.',
     call: 'Call',
     callLabel: 'Call your care team',
+  },
+
+  checkIn: {
+    title: 'Daily check-in',
+    feeling: 'How are you feeling today?',
+    bleeding: 'How is your bleeding?',
+    pain: 'Any new pain?',
+    incision: 'How does your incision look?',
+    fever: 'Fever or chills?',
+    rightNow: 'Any of these right now?',
   },
 
   bleeding: {
@@ -102,41 +102,63 @@ export const motherStrings = {
   headache: {
     title: 'Headache',
     worseQuestion: 'Is it sudden, very bad, or not like your usual headaches?',
-    worseHint: 'Worse than usual or different.',
     visionQuestion: 'Has your vision changed suddenly?',
-    visionHint: 'Blurry, spots, flashing lights, or losing part of what you see.',
+    visionHint: 'Blurry, spots or flashing lights',
     reliefQuestion: 'Did Tylenol or Advil help?',
-    reliefHint: 'Pain medicine from the store.',
+  },
+
+  incision: {
+    title: 'Incision',
+    redQuestion: 'Is it red, swollen or warm?',
+    leakingQuestion: 'Is it leaking or opening?',
+    painQuestion: 'Is the pain getting worse?',
   },
 
   outcome: {
-    nurseHasReport: (nurse: string) => `Nurse ${nurse} has your report.`,
-    careTeamHasReport: 'Your care team has your report.',
-    showEr: 'Show the ER: recent birth',
-    sourceLabel: 'Ontario PCMCH warning signs, March 2026',
-    source911Label: 'Ontario PCMCH warning signs, March 2026, and the Vela 911 rule',
+    okayTitle: 'All good',
+    okayTodayTitle: 'All good today',
+    okayBody: 'Check again if anything changes.',
+    okayTodayBody: 'See you tomorrow.',
+    notSureTitle: (nurse: string) => `Nurse ${nurse} will look at this today`,
+    notSureTitleNoNurse: 'Your nurse will look at this today',
+    notSureBody: 'Nothing else to do.',
+    nurseHasReport: (nurse: string) => `Nurse ${nurse} has your report`,
+    nurseHasCheckIn: (nurse: string) => `Nurse ${nurse} has your check-in`,
+    careTeamHasReport: 'Your care team has your report',
     callCareTeam: 'Call your care team',
     call911: 'Call 911',
-    okayTitle: 'Within the published line',
-    okayBody: 'Nothing you told us meets a warning sign.',
-    notSureTitle: 'Your nurse will look at this',
-    nurseCanSee: (nurse: string) => `Nurse ${nurse} can see this.`,
-    careTeamCanSee: 'Your care team can see this.',
-    ifWorse: 'If anything changes, check again.',
-    youToldUs: 'What you told us',
     done: 'Done',
     notFound: 'This report is not here.',
-    /** Plain words for the "not sure" rules, shown to her (the rule text itself is written for the nurse). */
-    notSureReason: {
-      'bleeding.not-sure.clot-loonie': 'A loonie-size clot is below the egg line. Your nurse will look.',
-      'bleeding.not-sure.pad-filling-fast': 'Your pad is filling fast, but slower than the one-hour line. Your nurse will look.',
-      'headache.not-sure.unsure-answer': 'You were not sure, so your nurse will look.',
+    /** Only ErLink.tsx reads this, and no screen renders it any more: remove both together. */
+    showEr: 'Show the ER: recent birth',
+    /** One sentence per rule, in her words, for the urgent screens. Missing rules fall back to `fallback`. */
+    reason: {
+      'bleeding.call-911.faint-or-racing-with-heavy-bleeding': 'You told us about heavy bleeding with fainting or a racing heart.',
+      'bleeding.contact.pad-soaked-within-an-hour': 'Your pad soaked through in under an hour.',
+      'bleeding.contact.clot-larger-than-egg': 'You told us about a clot as big as the egg.',
+      'bleeding.contact.faint-or-racing': 'You told us you feel faint or your heart is racing.',
+      'headache.contact.sudden-or-very-bad': 'You told us your headache is sudden or very bad.',
+      'headache.contact.vision-changed': 'You told us your vision changed suddenly.',
+      'headache.contact.not-helped-by-pain-medicine': 'You told us Tylenol or Advil did not help.',
+      'incision.contact.red-swollen-or-warm': 'You told us your incision is red, swollen or warm.',
+      'incision.contact.leaking-or-opening': 'You told us your incision is leaking or opening.',
+      'incision.contact.pain-getting-worse': 'You told us the pain is getting worse.',
+      'checkin.call-911.feel-unsafe': 'You told us you feel unsafe.',
+      'checkin.call-911.chest-pain': 'You told us about chest pain.',
+      'checkin.call-911.hard-to-breathe': 'You told us it is hard to breathe.',
+      'checkin.call-911.thoughts-of-harm': 'You told us about thoughts of harm.',
+      'checkin.contact.very-sad-or-anxious': 'You told us you feel very sad or anxious.',
+      'checkin.contact.strong-belly-pain': 'You told us about strong belly pain.',
+      'checkin.contact.fever-38-or-higher': 'You told us about a fever of 38°C or higher.',
+      'checkin.contact.chills-or-very-unwell': 'You told us about chills or feeling very unwell.',
     } as Record<string, string>,
+    fallback: 'You told us something your nurse needs to know now.',
   },
 
   summary: {
     bleeding: 'Bleeding check',
     headache: 'Headache check',
+    incision: 'Incision check',
     clot: 'Biggest clot',
     pad: 'Pad',
     padValue: (fill: string, time: string) => `${fill}, on for ${time.toLowerCase()}`,
@@ -144,14 +166,15 @@ export const motherStrings = {
     worse: 'Sudden or very bad',
     vision: 'Vision changed',
     relief: 'Tylenol or Advil',
+    red: 'Red, swollen or warm',
+    leaking: 'Leaking or opening',
+    painWorse: 'Pain getting worse',
   },
 
   emergency: {
     heading: 'When to call 911',
-    intro: 'Call 911 now if:',
-    alsoIntro: 'Ontario’s advice:',
+    body: 'Chest pain, hard to breathe, thoughts of harm, heavy bleeding with fainting, or you feel unsafe.',
     back: 'Back to my check',
-    backHome: 'Back',
   },
 
   er: {
@@ -166,7 +189,6 @@ export const motherStrings = {
     lastReport: 'Last report',
     noReport: 'No report today.',
     reportAt: (what: string, time: string) => `${what}, ${time}`,
-    ruleMet: 'Rules met:',
     todaysCheckIn: 'Today’s check-in',
     careTeam: 'Care team',
     nurse: (name: string) => `Nurse ${name}, postpartum nurse`,

@@ -5,10 +5,12 @@ import { usePageTitle } from '@/app/usePageTitle'
 import { DEMO_LEAD_MOTHER_ID, motherById, useSnapshot } from '@/data'
 import { Button } from '@/ui'
 import { BleedingCheck } from './BleedingCheck'
+import { DailyCheckIn } from './DailyCheckIn'
 import { Emergency911 } from './Emergency911'
 import { useAppNav } from './flowNav'
 import { HeadacheCheck } from './HeadacheCheck'
 import { Home } from './Home'
+import { IncisionCheck } from './IncisionCheck'
 import { MotherContext, motherLink, type MotherContextValue } from './motherContext'
 import { MotherFrame } from './MotherFrame'
 import { Outcome } from './Outcome'
@@ -53,8 +55,10 @@ export function MotherHome() {
     <MotherContext.Provider value={value}>
       <Routes>
         <Route index element={<Home />} />
+        <Route path="checkin/*" element={<DailyCheckIn />} />
         <Route path="bleeding/*" element={<BleedingCheck />} />
         <Route path="headache/*" element={<HeadacheCheck />} />
+        <Route path="incision/*" element={<IncisionCheck />} />
         <Route path="911" element={<Emergency911 />} />
         <Route path="result/:reportId" element={<Outcome />} />
         <Route path="er" element={<RecentBirth />} />

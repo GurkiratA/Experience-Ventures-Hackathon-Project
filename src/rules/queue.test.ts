@@ -1,6 +1,7 @@
 import type { CheckIn, Mother, Report } from '@/domain'
 import { evaluateBleeding } from './bleeding'
 import { evaluateHeadache } from './headache'
+import { evaluateDailyCheckIn } from './dailyCheckIn'
 import { buildNurseQueue } from './queue'
 
 const today = '2026-11-28'
@@ -96,5 +97,28 @@ describe('nurse list dot', () => {
       today,
     })
     expect(q[0]?.tone).toBe('not-okay')
+  })
+})
+
+describe('nurse queue: a check-in whose answers met contact-now or 911', () => {
+  const mothers = [mother('a', 'Ana'), mother('b', 'Bea')]
+  const fever: CheckIn = {
+    ...checkIn('b', today, 'not-fine'),
+    answers: { feeling: 'good', fever: '38-or-higher' },
+    result: evaluateDailyCheckIn({ feeling: 'good', fever: '38-or-higher' }),
+  }
+
+  it('ranks like a contact-now report, with the urgent dot', () => {
+    const [first] = buildNurseQueue({ mothers, checkIns: [checkIn('a', today, 'not-fine'), fever], reports: [], nurseActions: [], today })
+    expect(first?.mother.id).toBe('b')
+    expect(first?.reasons[0]).toBe('contactCareTeam')
+    expect(first?.tone).toBe('urgent')
+  })
+
+  it('drops back once the nurse acts after it', () => {
+    const acted = { id: 'x', motherId: 'b', nurseId: 'n1', kind: 'called' as const, at: `${today}T13:00:00.000Z` }
+    const entry = buildNurseQueue({ mothers, checkIns: [fever], reports: [], nurseActions: [acted], today }).find((e) => e.mother.id === 'b')
+    expect(entry?.reasons).not.toContain('contactCareTeam')
+    expect(entry?.reasons[0]).toBe('notFineToday')
   })
 })
