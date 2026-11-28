@@ -1,100 +1,80 @@
-import { Brain, Droplet } from 'lucide-react'
-import { useSearchParams } from 'react-router'
+import { House } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Route, Routes, useLocation, useSearchParams } from 'react-router'
 import { usePageTitle } from '@/app/usePageTitle'
-import {
-  DEMO_LEAD_MOTHER_ID,
-  checkInOn,
-  circleOf,
-  dayFor,
-  firstName,
-  latestNurseActionForMother,
-  motherById,
-  nurseById,
-  useSnapshot,
-  useStore,
-  useToday,
-} from '@/data'
-import { CHECK_IN_ANSWERS } from '@/domain'
-import type { CareTeamPerson } from '@/ui'
-import { AnswerTile, AnswerTileGroup, Button, Card, CareTeamSheet, WeekBar, checkInIcons, strings } from '@/ui'
-import { toneForCheckIn } from '@/rules'
-import { formatClockTime } from '@/lib/format'
+import { DEMO_LEAD_MOTHER_ID, motherById, useSnapshot } from '@/data'
+import { Button } from '@/ui'
+import { BleedingCheck } from './BleedingCheck'
+import { Emergency911 } from './Emergency911'
+import { useAppNav } from './flowNav'
+import { HeadacheCheck } from './HeadacheCheck'
+import { Home } from './Home'
+import { MotherContext, motherLink, type MotherContextValue } from './motherContext'
+import { MotherFrame } from './MotherFrame'
+import { Outcome } from './Outcome'
+import { RecentBirth } from './RecentBirth'
+import { Splash } from './Splash'
+import { markAppOpened, shouldPlaySplash } from './splashGate'
 import { motherStrings as t } from './strings'
 
 /**
- * Placeholder for the mother's app (owned by the mother feature area).
- * Shows the shared pieces wired to the store: week bar, one-tap check-in, care-team sheet.
+ * The mother's app, under /mother. `?mother=<id>` opens it for another mother.
+ * /mother/circle belongs to the circle feature area and is routed in src/app.
  */
 export function MotherHome() {
   usePageTitle(t.pageTitle)
   const [params] = useSearchParams()
-  const motherId = params.get('mother') ?? DEMO_LEAD_MOTHER_ID
+  const location = useLocation()
+  const motherParam = params.get('mother')
+  const motherId = motherParam ?? DEMO_LEAD_MOTHER_ID
   const snapshot = useSnapshot()
-  const store = useStore()
-  const today = useToday()
   const mother = motherById(snapshot, motherId)
+  const [splash, setSplash] = useState(() => shouldPlaySplash(location.pathname))
+  const endSplash = useCallback(() => setSplash(false), [])
 
-  if (!mother) {
-    return <p className="p-6 text-body text-ink">{t.notFound}</p>
+  useEffect(() => {
+    markAppOpened()
+  }, [])
+
+  const value = useMemo<MotherContextValue | null>(
+    () => (mother ? { mother, to: (path: string) => motherLink(path, motherParam) } : null),
+    [mother, motherParam],
+  )
+
+  if (!value) {
+    return (
+      <MotherFrame>
+        <p className="p-6 text-body text-ink">{t.notFound}</p>
+      </MotherFrame>
+    )
   }
 
-  const todays = checkInOn(snapshot, mother.id, today)
-  const nurse = nurseById(snapshot, mother.nurseId)
-  const note = latestNurseActionForMother(snapshot, mother.id)
-  const team: CareTeamPerson[] = [
-    ...(nurse ? [{ name: t.nurseName(nurse.name), detail: t.readsBy(formatClockTime(nurse.readsBy)), avatarTone: 'apricot' as const }] : []),
-    ...circleOf(snapshot, mother.id)
-      .filter((m) => m.consent.nudgeIfQuiet || m.consent.canBeAskedToHelp)
-      .map((m) => ({ name: m.name, detail: m.consent.nudgeIfQuiet ? t.ifYouGoQuiet : t.canHelp, avatarTone: 'sage' as const })),
-  ]
-
   return (
-    <div className="flex min-h-dvh justify-center bg-ground font-body text-ink">
-      <div className="relative flex min-h-dvh w-full max-w-[430px] flex-col">
-        <main className="flex flex-1 flex-col gap-6 px-4 pb-8 pt-6">
-          <header className="flex flex-col gap-4">
-            <h1 className="font-heading text-title">{t.greeting(firstName(mother))}</h1>
-            <WeekBar day={dayFor(mother, today)} />
-          </header>
+    <MotherContext.Provider value={value}>
+      <Routes>
+        <Route index element={<Home />} />
+        <Route path="bleeding/*" element={<BleedingCheck />} />
+        <Route path="headache/*" element={<HeadacheCheck />} />
+        <Route path="911" element={<Emergency911 />} />
+        <Route path="result/:reportId" element={<Outcome />} />
+        <Route path="er" element={<RecentBirth />} />
+        <Route path="*" element={<MotherNotFound />} />
+      </Routes>
+      {splash && <Splash onDone={endSplash} />}
+    </MotherContext.Provider>
+  )
+}
 
-          <Card title={t.checkInQuestion}>
-            <AnswerTileGroup label={t.checkInQuestion} hideLabel>
-              {CHECK_IN_ANSWERS.map((answer) => (
-                <AnswerTile
-                  key={answer}
-                  label={strings.checkIn[answer]}
-                  icon={checkInIcons[answer]}
-                  tone={toneForCheckIn(answer)}
-                  selected={todays?.status === answer}
-                  onClick={() => void store.submitCheckIn({ motherId: mother.id, answer })}
-                />
-              ))}
-            </AnswerTileGroup>
-            {todays && todays.status !== 'missed' && (
-              <p className="mt-4 text-body text-muted" role="status">
-                {t.checkInSaved}
-              </p>
-            )}
-          </Card>
-
-          <div className="flex flex-col gap-3">
-            <Button variant="secondary" icon={Droplet} fullWidth disabled>
-              {t.checkBleeding}
-            </Button>
-            <Button variant="secondary" icon={Brain} fullWidth disabled>
-              {t.headache}
-            </Button>
-          </div>
-          <p className="text-body text-muted">{t.comingSoon}</p>
-
-          {note?.noteToMother && (
-            <Card title={t.fromYourNurse}>
-              <p className="text-body">{note.noteToMother}</p>
-            </Card>
-          )}
-        </main>
-        <CareTeamSheet title={t.careTeamTitle} people={team} />
-      </div>
-    </div>
+function MotherNotFound() {
+  const nav = useAppNav()
+  return (
+    <MotherFrame>
+      <main className="flex flex-1 flex-col gap-6 px-4 pt-10 pb-8">
+        <h1 className="font-heading text-heading">{t.pageNotFound}</h1>
+        <Button icon={House} fullWidth onClick={() => nav.forward('/mother')} className="mt-auto">
+          {t.goHome}
+        </Button>
+      </main>
+    </MotherFrame>
   )
 }

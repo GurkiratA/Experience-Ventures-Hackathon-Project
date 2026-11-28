@@ -28,7 +28,7 @@ One feature area per folder. A feature area changes only its own folder. A chang
 | `src/ui/` | Foundation | Theme tokens and the shared components from `DESIGN.md`. |
 | `src/lib/` | Foundation | Date and time formatting helpers. |
 | `src/app/` | Foundation | Routes, presenter page (`/`), projector page (`/demo`), product name. |
-| `src/mother/` | Mother feature area | `/mother`: check-in, bleeding and headache flows, urgent screen, ER summary. |
+| `src/mother/` | Mother feature area | `/mother`: check-in, bleeding and headache flows, urgent screen, ER summary, opening splash. |
 | `src/nurse/` | Nurse feature area | `/nurse`: urgency list, her report and history, actions. |
 | `src/circle/` | Circle feature area | `/circle`: texts and tasks for one circle member. `/mother/circle`: her circle and her choices for each person. The nudge rules and the one text sender. |
 | `brand/` | Shared with the card | Vela logo files. The card worker commits the same files; do not edit them. |

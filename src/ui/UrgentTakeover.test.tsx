@@ -48,3 +48,18 @@ describe('UrgentTakeover', () => {
     expect(text).not.toMatch(/hemorrhage|haemorrhage|detect|you have/i)
   })
 })
+
+describe('UrgentTakeover: optional intro, extra lines and back label', () => {
+  it('shows a custom intro, extra lines under the source and a custom back label', () => {
+    render(
+      <UrgentTakeover {...base} intro="Call 911 now if:" onBack={() => {}} backLabel="Back to my check">
+        <p>Your nurse has your report.</p>
+      </UrgentTakeover>,
+    )
+    const dialog = screen.getByRole('alertdialog', { name: base.heading })
+    expect(within(dialog).getByText('Call 911 now if:')).toBeInTheDocument()
+    expect(within(dialog).queryByText(/match a published warning sign/)).not.toBeInTheDocument()
+    expect(dialog).toHaveAccessibleDescription(/Your nurse has your report/)
+    expect(within(dialog).getByRole('button', { name: 'Back to my check' })).toBeInTheDocument()
+  })
+})
