@@ -5,6 +5,11 @@ import { Navigate, Route, Routes } from 'react-router'
 import { useStore } from '@/data'
 import type { RightNow } from '@/domain'
 import { CLOT_SIZES, PAD_FILLS, RIGHT_NOW, TIMES_ON_PAD } from '@/domain'
+import { PhotoThumb } from '@/scan/phone/controls'
+import { MeasuredStep, MeasuringStep, ScanFailedStep, TakePhotoStep, type StepFrame } from '@/scan/phone/screens'
+import { previewOf, releasePreview, useScan } from '@/scan/phone/useScan'
+import type { ScanSample } from '@/scan/samples'
+import { scanStrings } from '@/scan/strings'
 import { AnswerTile, rightNowIcons, strings } from '@/ui'
 import {
   BLEEDING_STEP_SEGMENT,
@@ -12,9 +17,16 @@ import {
   bleedingSteps,
   canShowBleedingStep,
   choosePath,
+  confirmMeasured,
+  countedAs,
   firstOpenBleedingStep,
+  measuredAnswer,
   nextBleedingStep,
+  previousBleedingStep,
+  stepAfterScan,
   toBleedingAnswers,
+  toBleedingMeasurement,
+  withScan,
   type BleedingDraft,
   type BleedingStep,
 } from './bleedingFlow'
@@ -42,7 +54,11 @@ function stepPath(step: BleedingStep): string {
   return seg ? `${BASE}/${seg}` : BASE
 }
 
-/** /mother/bleeding: clot or pad, matched to the printed card, then how she is right now. */
+/**
+ * /mother/bleeding: a photo of the clot or pad beside the printed card, measured on
+ * the phone, then only what a photo cannot answer. "No card?" answers by hand,
+ * matching it to the card as before. Then how she is right now, which sends.
+ */
 export function BleedingCheck() {
   const { mother, to } = useMother()
   const store = useStore()
@@ -50,10 +66,13 @@ export function BleedingCheck() {
   const [draft, update, clear] = useSessionDraft<BleedingDraft>(`vela.mother.${mother.id}.bleeding`)
   const [error, setError] = useState<string>()
   const [sending, setSending] = useState(false)
+  const scanner = useScan()
 
-  const steps = bleedingSteps(draft.path)
+  const steps = bleedingSteps(draft)
   const total = steps.length
-  const numberOf = (step: BleedingStep) => steps.indexOf(step) + 1
+  const numberOf = (step: BleedingStep) => steps.indexOf(countedAs(step, draft)) + 1
+  const photoMode = draft.mode !== 'hand'
+  const scan = photoMode ? draft.scan : undefined
 
   function answer(step: BleedingStep, patch: (d: BleedingDraft) => BleedingDraft) {
     const next = patch(draft)
@@ -63,17 +82,39 @@ export function BleedingCheck() {
   }
 
   function backFrom(step: BleedingStep) {
-    const prev = steps[steps.indexOf(step) - 1]
+    const prev = previousBleedingStep(step, draft)
     nav.back(prev ? stepPath(prev) : '/mother')
   }
 
+  /** Measure her photo or a sample, then open what it measured. A retake replaces the screen it was taken from. */
+  async function measure(source: Blob | string, preview: string | undefined, retake: boolean) {
+    setError(undefined)
+    try {
+      const result = await scanner.start(source, preview)
+      if (!result) return
+      update(() => withScan(result))
+      const target = stepPath(stepAfterScan(result))
+      if (retake) nav.replace(target)
+      else nav.forward(target)
+    } catch (err) {
+      console.error('mother.bleeding.scan: could not measure the photo', err)
+      setError(scanStrings.openFailed('mother.bleeding.scan'))
+    } finally {
+      releasePreview(preview)
+    }
+  }
+
+  const fromFile = (retake: boolean) => (file: File) => void measure(file, previewOf(file), retake)
+  const fromSample = (retake: boolean) => (sample: ScanSample) => void measure(sample.src, sample.src, retake)
+
   async function send(rightNow: RightNow) {
     const answers = toBleedingAnswers(draft, rightNow)
-    if (!answers || sending) return
+    const measurement = toBleedingMeasurement(draft)
+    if (!answers || !measurement || sending) return
     setSending(true)
     setError(undefined)
     try {
-      const report = await store.submitBleedingReport({ motherId: mother.id, answers })
+      const report = await store.submitBleedingReport({ motherId: mother.id, answers, measurement })
       clear()
       nav.replace(`/mother/result/${report.id}`)
     } catch (err) {
@@ -88,15 +129,46 @@ export function BleedingCheck() {
   }
 
   const common = { flowTitle: t.bleeding.title, total }
+  const frame = (step: BleedingStep): StepFrame => ({ ...common, step: numberOf(step), onBack: () => backFrom(step), error })
+
+  if (scanner.measuring) {
+    return <MeasuringStep frame={{ ...frame('measured'), onBack: scanner.cancel, error: undefined }} preview={scanner.measuring.preview} />
+  }
+
+  /** On the photo path the tiles show her photo beside the question; by hand, the card's picture. */
+  const tilePicture = (byHand: ReactElement) => (scan ? <PhotoThumb photo={scan.photo} /> : byHand)
+  /** The tile shown as chosen: her answer, or on "Change" the value the photo measured. */
+  const chosen = <T,>(value: T | undefined): T | undefined =>
+    value ?? (scan?.status === 'measured' ? (measuredAnswer(scan) as T) : undefined)
+
+  function measuredScreen() {
+    if (!scan) return <Navigate to={to(BASE)} replace />
+    if (scan.status === 'failed') return <ScanFailedStep frame={frame('measured')} scan={scan} onFile={fromFile(true)} onSample={fromSample(true)} />
+    if (scan.status === 'unsure') return <Navigate to={to(stepPath(scan.measure.kind))} replace />
+    return (
+      <MeasuredStep
+        frame={frame('measured')}
+        scan={scan}
+        withPhoto={draft.sendPhoto === true}
+        onWithPhoto={(sendPhoto) => update((d) => ({ ...d, sendPhoto }))}
+        onLooksRight={() => answer('measured', confirmMeasured)}
+        onChange={() => nav.forward(stepPath(scan.measure.kind))}
+      />
+    )
+  }
 
   return (
     <Routes>
+      <Route index element={<TakePhotoStep frame={frame('photo')} onFile={fromFile(false)} onSample={fromSample(false)} />} />
+      <Route path={BLEEDING_STEP_SEGMENT.measured} element={guard('measured', measuredScreen())} />
       <Route
-        index
+        path={BLEEDING_STEP_SEGMENT.what}
         element={
           <CheckStep
             {...common}
+            // The by-hand start: counted on the by-hand path even before she picks a tile.
             step={1}
+            total={bleedingSteps(photoMode ? { mode: 'hand' } : draft).length}
             question={t.bleeding.whatQuestion}
             hint={t.bleeding.whatHint}
             icon={Droplet}
@@ -105,13 +177,13 @@ export function BleedingCheck() {
             <AnswerTile
               label={t.bleeding.clot}
               glyph={<ClotOutline size="egg-or-bigger" width={72} />}
-              selected={draft.path === 'clot'}
+              selected={!photoMode && draft.path === 'clot'}
               onClick={() => answer('what', (d) => choosePath(d, 'clot'))}
             />
             <AnswerTile
               label={t.bleeding.pad}
               glyph={<PadPicture fill="medium" height={64} className="mx-3" />}
-              selected={draft.path === 'pad'}
+              selected={!photoMode && draft.path === 'pad'}
               onClick={() => answer('what', (d) => choosePath(d, 'pad'))}
             />
           </CheckStep>
@@ -126,7 +198,7 @@ export function BleedingCheck() {
             step={numberOf('clot')}
             question={t.bleeding.clotQuestion}
             hint={t.bleeding.clotHint}
-            picture={<ClotOutline size="egg-or-bigger" width={44} />}
+            picture={tilePicture(<ClotOutline size="egg-or-bigger" width={44} />)}
             onBack={() => backFrom('clot')}
           >
             {CLOT_SIZES.map((size) => (
@@ -134,7 +206,7 @@ export function BleedingCheck() {
                 key={size}
                 label={strings.clotSize[size]}
                 glyph={<ClotOutline size={size} />}
-                selected={draft.clot === size}
+                selected={chosen(draft.clot) === size}
                 onClick={() => answer('clot', (d) => ({ ...d, clot: size }))}
               />
             ))}
@@ -150,7 +222,7 @@ export function BleedingCheck() {
             step={numberOf('pad')}
             question={t.bleeding.padQuestion}
             hint={t.bleeding.padHint}
-            picture={<PadPicture fill="medium" height={40} />}
+            picture={tilePicture(<PadPicture fill="medium" height={40} />)}
             onBack={() => backFrom('pad')}
           >
             {PAD_FILLS.map((fill) => (
@@ -158,7 +230,7 @@ export function BleedingCheck() {
                 key={fill}
                 label={strings.padFill[fill]}
                 glyph={<PadPicture fill={fill} className="mx-3" />}
-                selected={draft.padFill === fill}
+                selected={chosen(draft.padFill) === fill}
                 onClick={() => answer('pad', (d) => ({ ...d, padFill: fill }))}
               />
             ))}

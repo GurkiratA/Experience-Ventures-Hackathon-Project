@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { useId } from 'react'
 import type { ClotSize, PadFill, RightNow, TimeOnPad } from '@/domain'
+import { CLOT_OUTLINES_MM, PAD_PICTURE_MM } from '@/scan/cardGeometry'
 import { cx } from '@/ui'
 
 /**
@@ -8,9 +9,11 @@ import { cx } from '@/ui'
  * as one thing. Shapes and proportions come from card/bleeding-card.html (units are
  * millimetres on the card): plain line outlines for the clots with the egg as the
  * heavier line, hatched stains on the pad, clocks for the time on the pad, and the
- * card's fainting and racing-heart pictures. The screen is not real size; the card is.
- * The app never measures a photo: she matches the real thing to the card and taps the
- * same picture here. All pictures are decorative; the word is always next to them.
+ * card's fainting and racing-heart pictures. Clot sizes and the pad come from
+ * src/scan/cardGeometry.ts, the same numbers the card and the photo measuring use.
+ * The screen is not real size; the card is. These are the tiles she taps when she
+ * answers by hand, or changes what a photo measured. All pictures are decorative;
+ * the word is always next to them.
  */
 
 /** Large egg lying on its side, blunt end right, 57 x 44 mm inside the line (card: #egg). */
@@ -18,14 +21,17 @@ const EGG_PATH =
   'M29.1 0C29.1 -1.33 28.98 -2.68 28.74 -3.99C28.5 -5.29 28.14 -6.6 27.68 -7.84C27.21 -9.08 26.62 -10.3 25.93 -11.43C25.24 -12.57 24.43 -13.65 23.54 -14.65C22.65 -15.64 21.65 -16.57 20.58 -17.4C19.5 -18.22 18.33 -18.96 17.1 -19.6C15.88 -20.24 14.56 -20.78 13.21 -21.21C11.86 -21.65 10.44 -21.98 8.99 -22.21C7.55 -22.44 6.05 -22.57 4.55 -22.59C3.05 -22.62 1.52 -22.55 0 -22.39C-1.52 -22.22 -3.05 -21.96 -4.55 -21.63C-6.05 -21.29 -7.55 -20.86 -8.99 -20.37C-10.44 -19.88 -11.86 -19.3 -13.21 -18.68C-14.56 -18.05 -15.88 -17.36 -17.1 -16.62C-18.33 -15.88 -19.5 -15.09 -20.58 -14.26C-21.65 -13.44 -22.65 -12.56 -23.54 -11.67C-24.43 -10.77 -25.24 -9.84 -25.93 -8.9C-26.62 -7.95 -27.21 -6.98 -27.68 -6C-28.14 -5.02 -28.5 -4.02 -28.74 -3.02C-28.98 -2.02 -29.1 -1.01 -29.1 0C-29.1 1.01 -28.98 2.02 -28.74 3.02C-28.5 4.02 -28.14 5.02 -27.68 6C-27.21 6.98 -26.62 7.95 -25.93 8.9C-25.24 9.84 -24.43 10.77 -23.54 11.67C-22.65 12.56 -21.65 13.44 -20.58 14.26C-19.5 15.09 -18.33 15.88 -17.1 16.62C-15.88 17.36 -14.56 18.05 -13.21 18.68C-11.86 19.3 -10.44 19.88 -8.99 20.37C-7.55 20.86 -6.05 21.29 -4.55 21.63C-3.05 21.96 -1.52 22.22 0 22.39C1.52 22.55 3.05 22.62 4.55 22.59C6.05 22.57 7.55 22.44 8.99 22.21C10.44 21.98 11.86 21.65 13.21 21.21C14.56 20.78 15.88 20.24 17.1 19.6C18.33 18.96 19.5 18.22 20.58 17.4C21.65 16.57 22.65 15.64 23.54 14.65C24.43 13.65 25.24 12.57 25.93 11.43C26.62 10.3 27.21 9.08 27.68 7.84C28.14 6.6 28.5 5.29 28.74 3.99C28.98 2.68 29.1 1.33 29.1 0Z'
 
 /** Maxi pad seen from above, 15 x 40 mm (card: #pad). */
-const PAD_PATH =
-  'M0 -20C1.85 -20 4.3 -19.4 5.55 -18C6.8 -16.6 7.38 -14.6 7.5 -11.6C7.62 -8.6 6.25 -3.87 6.25 0C6.25 3.87 7.62 8.6 7.5 11.6C7.38 14.6 6.8 16.6 5.55 18C4.3 19.4 1.85 20 0 20C-1.85 20 -4.3 19.4 -5.55 18C-6.8 16.6 -7.38 14.6 -7.5 11.6C-7.62 8.6 -6.25 3.87 -6.25 0C-6.25 -3.87 -7.62 -8.6 -7.5 -11.6C-7.38 -14.6 -6.8 -16.6 -5.55 -18C-4.3 -19.4 -1.85 -20 0 -20Z'
+const PAD_PATH = PAD_PICTURE_MM.path
+
+/** The card's outline stroke, mm. Sizes in cardGeometry are inside the line; the drawing follows the line's centre. */
+const CARD_STROKE_MM = 0.6
+const toLine = (insideMm: number) => insideMm / 2 + CARD_STROKE_MM / 2
 
 /** Clot outlines in card millimetres, centred on 0,0 (card: #o-pea, #o-grape, #o-loonie). */
 const CLOT_MM = {
-  pea: { r: 4.8 },
-  grape: { rx: 10.3, ry: 12.3 },
-  loonie: { r: 13.55 },
+  pea: { r: toLine(CLOT_OUTLINES_MM.pea.w) },
+  grape: { rx: toLine(CLOT_OUTLINES_MM.grape.w), ry: toLine(CLOT_OUTLINES_MM.grape.h) },
+  loonie: { r: toLine(CLOT_OUTLINES_MM.loonie.w) },
 } as const
 
 /** 45-degree hatching, the card's line-art fill (never a grey tint). */
@@ -120,8 +126,8 @@ export function PadPicture({ fill, height = 76, className }: PadPictureProps) {
           <path d={PAD_PATH} />
         </clipPath>
       </defs>
-      {fill === 'light' && <ellipse rx={2.6} ry={5} fill={`url(#${hatch})`} {...line} strokeWidth={1.5} />}
-      {fill === 'medium' && <ellipse rx={4.5} ry={11.5} fill={`url(#${hatch})`} {...line} strokeWidth={1.5} />}
+      {fill === 'light' && <ellipse {...PAD_PICTURE_MM.stains.light} fill={`url(#${hatch})`} {...line} strokeWidth={1.5} />}
+      {fill === 'medium' && <ellipse {...PAD_PICTURE_MM.stains.medium} fill={`url(#${hatch})`} {...line} strokeWidth={1.5} />}
       {fill === 'soaked' && <rect x={-9} y={-21.5} width={18} height={43} fill={`url(#${hatch})`} stroke="none" clipPath={`url(#${clip})`} />}
       <path d={PAD_PATH} {...line} strokeWidth={fill === 'soaked' ? 3 : 2} />
     </Picture>

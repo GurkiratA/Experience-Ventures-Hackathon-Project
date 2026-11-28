@@ -42,7 +42,7 @@ describe('mother home and daily check-in', () => {
   it('skips the opening screen when a link opens straight into a check', () => {
     renderAt('/mother/bleeding')
     expect(screen.queryByTestId('vela-splash')).not.toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'What do you want to check?' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Put the card beside it. Take a photo.' })).toBeInTheDocument()
   })
 
   it('one tap saves her answer, then says who reads it and who can see it', async () => {
@@ -120,7 +120,7 @@ describe('mother home and daily check-in', () => {
 
 describe('bleeding check', () => {
   it('pad soaked in under an hour shows the urgent banner at once, then heart racing shows Call 911', async () => {
-    const store = renderAt('/mother/bleeding')
+    const store = renderAt('/mother/bleeding/hand')
     await tap(/My pad/)
     await tap(/Soaked/)
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
@@ -142,7 +142,7 @@ describe('bleeding check', () => {
   })
 
   it('a clot the size of the egg with neither sign: contact your care team now, quoting PCMCH', async () => {
-    renderAt('/mother/bleeding')
+    renderAt('/mother/bleeding/hand')
     await tap(/A clot/)
     await tap(/Egg or bigger/)
     await tap(/Neither/)
@@ -152,7 +152,7 @@ describe('bleeding check', () => {
   })
 
   it('a pea clot with neither sign: calm, within the published line, her nurse can see it', async () => {
-    renderAt('/mother/bleeding')
+    renderAt('/mother/bleeding/hand')
     await tap(/A clot/)
     await tap(/Pea/)
     await tap(/Neither/)
@@ -162,7 +162,7 @@ describe('bleeding check', () => {
   })
 
   it('the 911 signs are one tap away, and Back returns to the step with her answers kept', async () => {
-    renderAt('/mother/bleeding')
+    renderAt('/mother/bleeding/hand')
     await tap(/My pad/)
     await tap(/Medium/)
     await userEvent.click(screen.getByRole('link', { name: 'When to call 911' }))
@@ -176,13 +176,13 @@ describe('bleeding check', () => {
 
   it('a link straight to a later step goes to the first unanswered step', () => {
     renderAt('/mother/bleeding/now')
-    expect(screen.getByRole('heading', { name: 'What do you want to check?' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Put the card beside it. Take a photo.' })).toBeInTheDocument()
   })
 })
 
 describe('urgent calls reach her nurse', () => {
   it('tapping Call 911 on the urgent screen records the tap on her report, for her nurse', async () => {
-    const store = renderAt('/mother/bleeding')
+    const store = renderAt('/mother/bleeding/hand')
     await tap(/My pad/)
     await tap(/Soaked/)
     await tap(/Less than 1 hour/)
@@ -204,7 +204,7 @@ describe('urgent calls reach her nurse', () => {
   })
 
   it('the banner call mid-check has no saved report yet, so nothing is recorded', async () => {
-    const store = renderAt('/mother/bleeding')
+    const store = renderAt('/mother/bleeding/hand')
     await tap(/My pad/)
     await tap(/Soaked/)
     await tap(/Less than 1 hour/)
