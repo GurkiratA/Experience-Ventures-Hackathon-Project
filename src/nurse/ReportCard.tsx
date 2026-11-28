@@ -4,6 +4,7 @@ import { useId } from 'react'
 import type { IsoDate, Mother, Nurse, NurseAction, Report } from '@/domain'
 import { dayFor } from '@/data'
 import { toIsoDate } from '@/lib/dates'
+import { BleedingMeasureBlock } from '@/scan/NurseBleedingMeasure'
 import { isUrgent, sourceById, SOURCES, toneForOutcome } from '@/rules'
 import {
   ClotSizeGlyph,
@@ -55,6 +56,7 @@ export function ReportCard({ report, mother, today, answeredBy, nurses }: Report
         <div className="flex flex-col gap-2">
           <h4 className="font-body text-small font-semibold">{t.report.answers}</h4>
           <dl className="flex flex-col gap-2">{report.kind === 'bleeding' ? <BleedingAnswers report={report} /> : <HeadacheAnswers report={report} />}</dl>
+          {report.kind === 'bleeding' && <BleedingMeasureBlock report={report} />}
         </div>
 
         <div className="flex flex-col gap-4">
