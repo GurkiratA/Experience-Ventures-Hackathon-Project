@@ -1,0 +1,401 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bleeding card: print sheet</title>
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>
+  /*
+    Printed bleeding card, 148 x 105 mm (A6 landscape), two cards per US Letter page.
+    Page 1 = fronts (clots), page 2 = backs (pad + time). Print at 100%, double-sided,
+    flip on long edge. Every length below is millimetres: the page SVG and each card
+    symbol use a viewBox of 1 unit = 1 mm, so nothing depends on screen pixels.
+  */
+  :root {
+    --ink: #3B2340;     /* plum: all text and line art */
+    --muted: #6B5D70;
+    --urgent: #D6392F;  /* red, second signal only: "contact your care team now", "call 911" */
+    --sage: #9DBF98;    /* second signal only: "common" */
+    --desk: #E7E2E8;
+  }
+  @page { size: 8.5in 11in; margin: 0; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
+  html, body { margin: 0; background: var(--desk); color: var(--ink); font-family: "Onest", system-ui, sans-serif; }
+
+  .screen-note { max-width: 8.5in; margin: 10mm auto 0; padding: 0 4mm; font-size: 15px; line-height: 1.5; }
+  .screen-note h1 { font-family: "Gabarito", "Onest", sans-serif; font-weight: 600; font-size: 24px; margin: 0 0 4px; }
+  .screen-note p { margin: 0 0 6px; }
+
+  .sheet { position: relative; width: 8.5in; height: 11in; margin: 8mm auto; background: #fff;
+           box-shadow: 0 12px 32px -12px rgba(59, 35, 64, .35); break-after: page; overflow: hidden; }
+  .sheet:last-of-type { break-after: auto; }
+  .sheet > svg { display: block; width: 100%; height: 100%; }
+
+  @media print {
+    html, body { background: #fff; }
+    .screen-note { display: none; }
+    .sheet { margin: 0; box-shadow: none; }
+  }
+
+  /* ---- Card typography (font-size in mm: 1 user unit = 1 mm; 1 pt = 0.3528 mm) ---- */
+  svg text { font-family: "Onest", system-ui, sans-serif; fill: var(--ink); }
+  .h      { font-family: "Gabarito", "Onest", system-ui, sans-serif; font-weight: 600; }
+  .title  { font-size: 4.939px; }   /* 14 pt */
+  .q      { font-size: 4.233px; }   /* 12 pt */
+  .lane-h { font-size: 3.881px; }   /* 11 pt */
+  .label  { font-size: 3.528px; font-weight: 500; }  /* 10 pt */
+  .body   { font-size: 3.351px; }   /* 9.5 pt */
+  .small  { font-size: 3.175px; }   /* 9 pt: the floor, nothing smaller anywhere */
+  .b      { font-weight: 600; }
+  .mid    { text-anchor: middle; }
+  .end    { text-anchor: end; }
+  .rev text, text.rev { fill: #fff; }
+  .sheet-text { fill: #000; }
+
+  /* ---- Line art: everything uses currentColor so a lane can flip it to white ---- */
+  .ink   { color: var(--ink); }
+  .white { color: #fff; }
+  .ln    { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+  .fill  { fill: currentColor; stroke: none; }
+  .hatch { fill: none; stroke: currentColor; stroke-width: .3; }
+  .hatch-s { fill: none; stroke: currentColor; stroke-width: .26; }
+  .w25 { stroke-width: .25; } .w35 { stroke-width: .35; } .w45 { stroke-width: .45; }
+  .w6  { stroke-width: .6; }  .w12 { stroke-width: 1.2; }
+  .badge-ring { fill: #fff; stroke: var(--urgent); stroke-width: .7; }
+  .crop { fill: none; stroke: #000; stroke-width: .25; }
+</style>
+</head>
+<body>
+
+<div class="screen-note">
+  <h1>Bleeding card</h1>
+  <p>Two cards per US Letter page. Page 1 is the fronts (clots), page 2 the backs (pad and time).</p>
+  <p>Print at <strong>100% / Actual size</strong> (never "fit to page"), double-sided, <strong>flip on long edge</strong>, then cut on the crop marks. Check scale with the 100&nbsp;mm bar in the page margin or a real loonie on the front. See <code>README.md</code>.</p>
+</div>
+
+<!-- ===================================================================== -->
+<!-- Shared definitions: shapes, icons and the two card faces (defined once) -->
+<!-- ===================================================================== -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <!-- Maxi pad seen from above, 15 x 40 mm centre line, centred on 0,0 -->
+    <path id="pad" d="M0 -20C1.85 -20 4.3 -19.4 5.55 -18C6.8 -16.6 7.38 -14.6 7.5 -11.6C7.62 -8.6 6.25 -3.87 6.25 0C6.25 3.87 7.62 8.6 7.5 11.6C7.38 14.6 6.8 16.6 5.55 18C4.3 19.4 1.85 20 0 20C-1.85 20 -4.3 19.4 -5.55 18C-6.8 16.6 -7.38 14.6 -7.5 11.6C-7.62 8.6 -6.25 3.87 -6.25 0C-6.25 -3.87 -7.62 -8.6 -7.5 -11.6C-7.38 -14.6 -6.8 -16.6 -5.55 -18C-4.3 -19.4 -1.85 -20 0 -20Z"/>
+    <!-- Small pad for the rule lines, 3.6 x 9 mm, drawn upright (rotated where used) -->
+    <path id="pad-mini" d="M0 -4.5C0.44 -4.5 1.03 -4.37 1.33 -4.05C1.63 -3.73 1.78 -3.28 1.8 -2.61C1.82 -1.94 1.45 -0.87 1.45 0C1.45 0.87 1.82 1.94 1.8 2.61C1.78 3.28 1.63 3.73 1.33 4.05C1.03 4.37 0.44 4.5 0 4.5C-0.44 4.5 -1.03 4.37 -1.33 4.05C-1.63 3.73 -1.78 3.28 -1.8 2.61C-1.82 1.94 -1.45 0.87 -1.45 0C-1.45 -0.87 -1.82 -1.94 -1.8 -2.61C-1.78 -3.28 -1.63 -3.73 -1.33 -4.05C-1.03 -4.37 -0.44 -4.5 0 -4.5Z"/>
+    <!--
+      Large egg lying on its side, blunt end right, centred on 0,0.
+      Inside edge of the 1.2 mm line = 57 x 44 mm (a large egg); the path is the centre
+      line, so it is drawn at 58.2 x 45.2. Curve: x = a cos t, y = b sin t (1 + 0.14 cos t).
+    -->
+    <path id="egg" d="M29.1 0C29.1 -1.33 28.98 -2.68 28.74 -3.99C28.5 -5.29 28.14 -6.6 27.68 -7.84C27.21 -9.08 26.62 -10.3 25.93 -11.43C25.24 -12.57 24.43 -13.65 23.54 -14.65C22.65 -15.64 21.65 -16.57 20.58 -17.4C19.5 -18.22 18.33 -18.96 17.1 -19.6C15.88 -20.24 14.56 -20.78 13.21 -21.21C11.86 -21.65 10.44 -21.98 8.99 -22.21C7.55 -22.44 6.05 -22.57 4.55 -22.59C3.05 -22.62 1.52 -22.55 0 -22.39C-1.52 -22.22 -3.05 -21.96 -4.55 -21.63C-6.05 -21.29 -7.55 -20.86 -8.99 -20.37C-10.44 -19.88 -11.86 -19.3 -13.21 -18.68C-14.56 -18.05 -15.88 -17.36 -17.1 -16.62C-18.33 -15.88 -19.5 -15.09 -20.58 -14.26C-21.65 -13.44 -22.65 -12.56 -23.54 -11.67C-24.43 -10.77 -25.24 -9.84 -25.93 -8.9C-26.62 -7.95 -27.21 -6.98 -27.68 -6C-28.14 -5.02 -28.5 -4.02 -28.74 -3.02C-28.98 -2.02 -29.1 -1.01 -29.1 0C-29.1 1.01 -28.98 2.02 -28.74 3.02C-28.5 4.02 -28.14 5.02 -27.68 6C-27.21 6.98 -26.62 7.95 -25.93 8.9C-25.24 9.84 -24.43 10.77 -23.54 11.67C-22.65 12.56 -21.65 13.44 -20.58 14.26C-19.5 15.09 -18.33 15.88 -17.1 16.62C-15.88 17.36 -14.56 18.05 -13.21 18.68C-11.86 19.3 -10.44 19.88 -8.99 20.37C-7.55 20.86 -6.05 21.29 -4.55 21.63C-3.05 21.96 -1.52 22.22 0 22.39C1.52 22.55 3.05 22.62 4.55 22.59C6.05 22.57 7.55 22.44 8.99 22.21C10.44 21.98 11.86 21.65 13.21 21.21C14.56 20.78 15.88 20.24 17.1 19.6C18.33 18.96 19.5 18.22 20.58 17.4C21.65 16.57 22.65 15.64 23.54 14.65C24.43 13.65 25.24 12.57 25.93 11.43C26.62 10.3 27.21 9.08 27.68 7.84C28.14 6.6 28.5 5.29 28.74 3.99C28.98 2.68 29.1 1.33 29.1 0Z"/>
+    <!-- Small egg for the rule line, 7.4 x 5.7 mm -->
+    <path id="egg-mini" d="M3.7 0C3.7 -0.28 3.66 -0.57 3.57 -0.83C3.49 -1.09 3.36 -1.36 3.2 -1.58C3.04 -1.81 2.84 -2.02 2.62 -2.19C2.39 -2.37 2.13 -2.51 1.85 -2.62C1.57 -2.72 1.27 -2.79 0.96 -2.83C0.65 -2.86 0.32 -2.86 0 -2.82C-0.32 -2.79 -0.65 -2.72 -0.96 -2.63C-1.27 -2.54 -1.57 -2.41 -1.85 -2.27C-2.13 -2.14 -2.39 -1.97 -2.62 -1.8C-2.84 -1.63 -3.04 -1.43 -3.2 -1.24C-3.36 -1.05 -3.49 -0.84 -3.57 -0.63C-3.66 -0.43 -3.7 -0.21 -3.7 0C-3.7 0.21 -3.66 0.43 -3.57 0.63C-3.49 0.84 -3.36 1.05 -3.2 1.24C-3.04 1.43 -2.84 1.63 -2.62 1.8C-2.39 1.97 -2.13 2.14 -1.85 2.27C-1.57 2.41 -1.27 2.54 -0.96 2.63C-0.65 2.72 -0.32 2.79 0 2.82C0.32 2.86 0.65 2.86 0.96 2.83C1.27 2.79 1.57 2.72 1.85 2.62C2.13 2.51 2.39 2.37 2.62 2.19C2.84 2.02 3.04 1.81 3.2 1.58C3.36 1.36 3.49 1.09 3.57 0.83C3.66 0.57 3.7 0.28 3.7 0Z"/>
+
+    <!-- Hatching: parallel 45 degree lines, used inside clip paths (line art, never a grey tint) -->
+    <path id="hatch-l" class="hatch" d="M0 -31.11L31.11 0M-0.71 -30.41L30.41 0.71M-1.41 -29.7L29.7 1.41M-2.12 -28.99L28.99 2.12M-2.83 -28.28L28.28 2.83M-3.54 -27.58L27.58 3.54M-4.24 -26.87L26.87 4.24M-4.95 -26.16L26.16 4.95M-5.66 -25.46L25.46 5.66M-6.36 -24.75L24.75 6.36M-7.07 -24.04L24.04 7.07M-7.78 -23.33L23.33 7.78M-8.49 -22.63L22.63 8.49M-9.19 -21.92L21.92 9.19M-9.9 -21.21L21.21 9.9M-10.61 -20.51L20.51 10.61M-11.31 -19.8L19.8 11.31M-12.02 -19.09L19.09 12.02M-12.73 -18.38L18.38 12.73M-13.44 -17.68L17.68 13.44M-14.14 -16.97L16.97 14.14M-14.85 -16.26L16.26 14.85M-15.56 -15.56L15.56 15.56M-16.26 -14.85L14.85 16.26M-16.97 -14.14L14.14 16.97M-17.68 -13.44L13.44 17.68M-18.38 -12.73L12.73 18.38M-19.09 -12.02L12.02 19.09M-19.8 -11.31L11.31 19.8M-20.51 -10.61L10.61 20.51M-21.21 -9.9L9.9 21.21M-21.92 -9.19L9.19 21.92M-22.63 -8.49L8.49 22.63M-23.33 -7.78L7.78 23.33M-24.04 -7.07L7.07 24.04M-24.75 -6.36L6.36 24.75M-25.46 -5.66L5.66 25.46M-26.16 -4.95L4.95 26.16M-26.87 -4.24L4.24 26.87M-27.58 -3.54L3.54 27.58M-28.28 -2.83L2.83 28.28M-28.99 -2.12L2.12 28.99M-29.7 -1.41L1.41 29.7M-30.41 -0.71L0.71 30.41M-31.11 0L0 31.11"/>
+    <path id="hatch-s" class="hatch-s" d="M0 -8.49L8.49 0M-0.49 -7.99L7.99 0.49M-0.99 -7.5L7.5 0.99M-1.48 -7L7 1.48M-1.98 -6.51L6.51 1.98M-2.47 -6.01L6.01 2.47M-2.97 -5.52L5.52 2.97M-3.46 -5.02L5.02 3.46M-3.96 -4.53L4.53 3.96M-4.45 -4.03L4.03 4.45M-4.95 -3.54L3.54 4.95M-5.44 -3.04L3.04 5.44M-5.94 -2.55L2.55 5.94M-6.43 -2.05L2.05 6.43M-6.93 -1.56L1.56 6.93M-7.42 -1.06L1.06 7.42M-7.92 -0.57L0.57 7.92M-8.41 -0.07L0.07 8.41"/>
+
+    <clipPath id="cp-pad"><use href="#pad"/></clipPath>
+    <clipPath id="cp-pad-mini"><use href="#pad-mini"/></clipPath>
+    <clipPath id="cp-stain-light"><ellipse rx="2.6" ry="5"/></clipPath>
+    <clipPath id="cp-stain-medium"><ellipse rx="4.5" ry="11.5"/></clipPath>
+    <!-- Clock sweeps, radius 3.3, starting at 12 o'clock, clockwise -->
+    <clipPath id="cp-sweep-45"><path d="M0 0V-3.3A3.3 3.3 0 1 1 -3.3 0Z"/></clipPath>
+    <clipPath id="cp-sweep-30"><path d="M0 0V-3.3A3.3 3.3 0 0 1 0 3.3Z"/></clipPath>
+    <clipPath id="cp-sweep-60"><circle r="3.3"/></clipPath>
+    <clipPath id="cp-sweep-45-mini"><path d="M0 0V-1.9A1.9 1.9 0 1 1 -1.9 0Z"/></clipPath>
+
+    <!-- ---------------- Icons (all drawn in currentColor) ---------------- -->
+    <!-- Telephone handset, about 3.7 mm, centred on 0,0 -->
+    <path id="i-handset" class="fill" transform="scale(.18) translate(-12.7 -12.3)" d="M8.6 2.8L10.9 7.9C11.2 8.6 11 9.4 10.4 9.8L8.9 10.9C10.1 13.2 11.8 14.9 14.1 16.1L15.2 14.6C15.6 14 16.4 13.8 17.1 14.1L22.2 16.4C22.8 16.7 23.1 17.4 22.9 18L22 20.8C21.6 21.9 20.6 22.6 19.4 22.5C10.3 21.6 3.4 14.7 2.5 5.6C2.4 4.4 3.1 3.4 4.2 3L7 2.1C7.6 1.9 8.3 2.2 8.6 2.8Z"/>
+    <!-- Clock with a sweep, radius 3.3: elapsed time is hatched -->
+    <g id="clock-face">
+      <circle r="3.3" class="ln w35"/>
+      <path class="ln w25" d="M0 -3.3v.8M3.3 0h-.8M0 3.3v-.8M-3.3 0h.8"/>
+    </g>
+    <g id="i-clock-45">
+      <g clip-path="url(#cp-sweep-45)"><use href="#hatch-s"/></g>
+      <path class="ln w35" d="M0 -3.3V0H-3.3"/>
+      <use href="#clock-face"/>
+    </g>
+    <g id="i-clock-30">
+      <g clip-path="url(#cp-sweep-30)"><use href="#hatch-s"/></g>
+      <path class="ln w35" d="M0 -3.3V3.3"/>
+      <use href="#clock-face"/>
+    </g>
+    <g id="i-clock-60">
+      <g clip-path="url(#cp-sweep-60)"><use href="#hatch-s"/></g>
+      <path class="ln w35" d="M0 -3.3V0"/>
+      <use href="#clock-face"/>
+    </g>
+    <!-- Mini clock for the rule line, radius 1.9, less than an hour gone -->
+    <g id="i-clock-mini">
+      <g clip-path="url(#cp-sweep-45-mini)"><use href="#hatch-s"/></g>
+      <circle r="1.9" class="ln w35"/>
+      <path class="ln w35" d="M0 -1.9V0H-1.9"/>
+    </g>
+    <!-- Soaked pad lying sideways, 7.2 x 2.9 mm -->
+    <g id="i-pad-soaked">
+      <g transform="rotate(90) scale(.8)">
+        <g clip-path="url(#cp-pad-mini)"><use href="#hatch-s"/></g>
+        <use href="#pad-mini" class="ln" style="stroke-width:.4"/>
+      </g>
+    </g>
+    <!-- Fainted: person lying on the ground with a dizzy swirl, about 7 x 4 mm -->
+    <g id="i-faint">
+      <circle cx="-2.35" cy=".35" r=".8" class="fill"/>
+      <path class="ln" style="stroke-width:.75" d="M-1.3 .7H1.1L2.9 .2M1.1 .7L2.9 1.1"/>
+      <path class="ln w25" d="M-3.4 1.75H3.4"/>
+      <path class="ln w35" d="M-3.1 -1.35c.15-.6.85-.8 1.25-.45.35.3.15.9-.3.9-.4 0-.5-.45-.25-.65"/>
+      <path class="ln w35" d="M-.6 -1.9l.3.45M.35 -1.55l.5.2"/>
+    </g>
+    <!-- Heart racing: heart with speed lines, about 6 x 4.4 mm -->
+    <g id="i-heart">
+      <path class="ln w45" d="M1 2.1C-1.4 .55-1.95-.55-1.55-1.4c.4-.8 1.6-.9 2.55.15.95-1.05 2.15-.95 2.55-.15.4.85-.15 1.95-2.55 3.5z"/>
+      <path class="ln w35" d="M-3 -.6h-.9M-2.6 .5h-1.4M-2.1 1.5h-.9"/>
+    </g>
+    <!-- Check (common), sage fill is a second signal only -->
+    <g id="i-check">
+      <circle r="2.6" fill="var(--sage)" stroke="var(--ink)" stroke-width=".35"/>
+      <path class="ln" style="stroke-width:.55; color: var(--ink)" d="M-1.15 .05l.8.85 1.5-1.65"/>
+    </g>
+    <!-- Contact-your-care-team-now badge: handset in a red ring -->
+    <g id="b-contact">
+      <circle r="3.2" class="badge-ring"/>
+      <use href="#i-handset" class="ink"/>
+    </g>
+    <!-- 911 badge -->
+    <g id="b-911">
+      <circle r="3.3" class="badge-ring"/>
+      <text class="h" y="1.13" text-anchor="middle" style="font-size:3.175px; font-weight:700">911</text>
+    </g>
+    <!-- Title icon, front: three sizes on one line -->
+    <g id="i-place">
+      <circle cx="-2.9" cy="1.75" r=".85" class="ln w35"/>
+      <circle cx="-.4" cy="1.05" r="1.55" class="ln w35"/>
+      <circle cx="2.6" cy=".3" r="2.3" class="ln w45"/>
+      <path class="ln w25" d="M-4 2.85H5.1"/>
+    </g>
+    <!-- Title icon, back: a pad -->
+    <clipPath id="cp-stain-mini"><ellipse rx="1" ry="2.4"/></clipPath>
+    <g id="i-pad-title">
+      <g clip-path="url(#cp-stain-mini)"><use href="#hatch-s"/></g>
+      <use href="#pad-mini" class="ln w45"/>
+    </g>
+    <!-- Vela logo (from brand/vela-logo.svg, Logo A "sails"), single-colour print version:
+         plum square with the sails and hull in paper white, wordmark strokes in plum. 296 x 100 units. -->
+    <g id="vela-logo">
+      <rect width="100" height="100" rx="28" fill="var(--ink)"/>
+      <path d="M54 15C54 15 79 41 77 65L54 65Z" fill="#fff"/>
+      <path d="M47 27C47 27 29 45 27 65L47 65Z" fill="#fff"/>
+      <path d="M21 71H79C76 84 65 91 50 91C35 91 24 84 21 71Z" fill="#fff"/>
+      <g fill="none" stroke="var(--ink)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M122 40L138 72L154 40"/>
+        <path d="M170 56H202A16 16 0 1 0 197.3 67.3"/>
+        <path d="M222 22V72"/>
+        <circle cx="254" cy="56" r="16"/>
+        <path d="M270 40V72"/>
+      </g>
+    </g>
+    <!-- Smartphone -->
+    <g id="i-phone">
+      <rect x="-1.9" y="-3.3" width="3.8" height="6.6" rx=".7" class="ln w35"/>
+      <path class="ln w35" d="M-.5 2.45h1"/>
+    </g>
+
+    <!-- Rule lanes: identical on both faces. Origin = card top-left. -->
+    <g id="rule-lanes">
+      <!-- Contact your care team now -->
+      <rect x="5" y="77.4" width="76.5" height="22.2" rx="2.5" fill="#fff" stroke="var(--urgent)" stroke-width=".6"/>
+      <use href="#b-contact" x="9.9" y="81.65"/>
+      <text class="h lane-h" x="15" y="83.05">Contact your care team now</text>
+      <use href="#i-pad-soaked" class="ink" x="11.3" y="87.45"/>
+      <use href="#i-clock-mini" class="ink" x="17.5" y="87.45"/>
+      <text class="body" x="22" y="88.65">A maxi pad soaked within an hour,</text>
+      <use href="#egg-mini" class="ln w35 ink" transform="translate(14.4 91.85) scale(.7)"/>
+      <text class="body" x="22" y="93.05">or a clot larger than an egg.</text>
+      <use href="#i-handset" class="ink" x="14.4" y="96.3"/>
+      <text class="small" x="22" y="97.45">Care team phone</text>
+      <path class="ln w25 ink" d="M47.6 97.75H78.7"/>
+
+      <!-- Call 911 -->
+      <rect x="83.5" y="77.4" width="59.5" height="22.2" rx="2.5" fill="var(--ink)"/>
+      <use href="#b-911" x="88.4" y="81.65"/>
+      <g class="rev">
+        <text class="h lane-h" x="94.4" y="83.05">Call 911</text>
+        <use href="#i-faint" class="white" x="89" y="87.4"/>
+        <text class="body" x="94.4" y="88.65">Fainted, nearly fainted,</text>
+        <use href="#i-heart" class="white" x="89.2" y="91.8"/>
+        <text class="body" x="94.4" y="93.05">or heart racing,</text>
+        <use href="#i-pad-soaked" class="white" x="89" y="96.25"/>
+        <text class="body" x="94.4" y="97.45">with heavy bleeding.</text>
+      </g>
+    </g>
+
+    <!-- ============================ FRONT: clots ============================ -->
+    <symbol id="face-front" viewBox="0 0 148 105">
+      <title>Front: clot sizes</title>
+      <!-- Header -->
+      <use href="#i-place" class="ink" x="10" y="8.3"/>
+      <text class="h title" x="17" y="11.2">Clot size</text>
+      <text class="small end" x="81.5" y="11">Shapes are real size</text>
+      <!-- 50 mm scale ruler: line at y=6, ticks every 1 mm -->
+      <g class="ink">
+        <path class="ln w25" d="M84 6H134"/>
+        <path class="ln w25" d="M84 6v2.4M85 6v.9M86 6v.9M87 6v.9M88 6v.9M89 6v1.5M90 6v.9M91 6v.9M92 6v.9M93 6v.9M94 6v2.4M95 6v.9M96 6v.9M97 6v.9M98 6v.9M99 6v1.5M100 6v.9M101 6v.9M102 6v.9M103 6v.9M104 6v2.4M105 6v.9M106 6v.9M107 6v.9M108 6v.9M109 6v1.5M110 6v.9M111 6v.9M112 6v.9M113 6v.9M114 6v2.4M115 6v.9M116 6v.9M117 6v.9M118 6v.9M119 6v1.5M120 6v.9M121 6v.9M122 6v.9M123 6v.9M124 6v2.4M125 6v.9M126 6v.9M127 6v.9M128 6v.9M129 6v1.5M130 6v.9M131 6v.9M132 6v.9M133 6v.9M134 6v2.4"/>
+      </g>
+      <text class="small mid" x="84" y="11.6">0</text>
+      <text class="small mid" x="94" y="11.6">10</text>
+      <text class="small mid" x="104" y="11.6">20</text>
+      <text class="small mid" x="114" y="11.6">30</text>
+      <text class="small mid" x="124" y="11.6">40</text>
+      <text class="small mid" x="134" y="11.6">50</text>
+      <text class="small" x="137" y="11.6">mm</text>
+
+      <!--
+        Real-size outlines. Each size is the INSIDE edge of the line; the drawn circle or
+        ellipse is the centre line, so its radius = inside radius + half the stroke.
+        Bottoms sit on y = 61.
+      -->
+      <g class="ink">
+        <!-- pea: 9 mm across (stroke .6) -->
+        <circle id="o-pea" cx="13.5" cy="56.5" r="4.8" class="ln w6"/>
+        <!-- grape: 20 x 24 mm (stroke .6) -->
+        <ellipse id="o-grape" cx="36" cy="49" rx="10.3" ry="12.3" class="ln w6"/>
+        <!-- loonie: 26.5 mm across, the scale check (stroke .6) -->
+        <circle id="o-loonie" cx="65.5" cy="47.75" r="13.55" class="ln w6"/>
+        <!-- egg: 57 x 44 mm, the line (stroke 1.2) -->
+        <use id="o-egg" href="#egg" x="113.9" y="39" class="ln w12"/>
+      </g>
+      <text class="label mid" x="13.5" y="66">pea</text>
+      <text class="label mid" x="36" y="66">grape</text>
+      <text class="label mid" x="65.5" y="66">loonie</text>
+      <text class="label mid b" x="113.9" y="66">egg or bigger</text>
+
+      <!-- Notes under the shapes -->
+      <use href="#i-check" x="7.8" y="71.55"/>
+      <text class="body" x="12" y="70.45">Small clots in the</text>
+      <text class="body" x="12" y="74.45">first days are common.</text>
+
+      <text class="small mid" x="65.5" y="70.45">A real loonie</text>
+      <text class="small mid" x="65.5" y="74.45">fits exactly.</text>
+
+      <use href="#b-contact" x="89.4" y="71.8"/>
+      <text class="body b" x="94.4" y="70.45">This size or bigger:</text>
+      <text class="body" x="94.4" y="74.45">contact your care team now.</text>
+
+      <use href="#rule-lanes"/>
+    </symbol>
+
+    <!-- ===================== BACK: bleeding on a pad ======================= -->
+    <symbol id="face-back" viewBox="0 0 148 105">
+      <title>Back: pad and time</title>
+      <use href="#i-pad-title" class="ink" transform="translate(10 8.9) scale(.85)"/>
+      <text class="h title" x="17" y="11.2">Bleeding on a pad</text>
+      <use href="#vela-logo" transform="translate(119.3 4.6) scale(.08)"/>
+
+      <!-- Three pads, 15 x 40 mm, centres at y = 36.5 -->
+      <g class="ink">
+        <g transform="translate(14 36.5)">
+          <g clip-path="url(#cp-stain-light)"><use href="#hatch-l"/></g>
+          <ellipse rx="2.6" ry="5" class="ln w35"/>
+          <use href="#pad" class="ln w45"/>
+        </g>
+        <g transform="translate(36.5 36.5)">
+          <g clip-path="url(#cp-stain-medium)"><use href="#hatch-l"/></g>
+          <ellipse rx="4.5" ry="11.5" class="ln w35"/>
+          <use href="#pad" class="ln w45"/>
+        </g>
+        <g transform="translate(59 36.5)">
+          <g clip-path="url(#cp-pad)"><use href="#hatch-l"/></g>
+          <use href="#pad" class="ln w6"/>
+        </g>
+      </g>
+      <text class="label mid" x="14" y="62">light</text>
+      <text class="label mid" x="36.5" y="62">medium</text>
+      <text class="label mid b" x="59" y="62">soaked</text>
+      <text class="small mid" x="59" y="66">edge to edge</text>
+
+      <!-- One-hour clock and the question -->
+      <g class="ink" transform="translate(81.4 26)">
+        <circle r="7.2" class="ln w45"/>
+        <path class="ln w35" d="M0 -7.2v1.3M3.6 -6.24l-.5.87M6.24 -3.6l-.87.5M7.2 0h-1.3M6.24 3.6l-.87-.5M3.6 6.24l-.5-.87M0 7.2v-1.3M-3.6 6.24l.5-.87M-6.24 3.6l.87-.5M-7.2 0h1.3M-6.24 -3.6l.87.5M-3.6 -6.24l.5.87"/>
+        <path class="ln w45" d="M0 0V-4.6"/>
+        <circle r=".55" class="fill"/>
+        <!-- one full turn of the minute hand = 1 hour -->
+        <path class="ln w45" d="M1.6 -8.95A9.1 9.1 0 1 1 -1.6 -8.95"/>
+        <path class="fill" d="M-1.6 -8.95l1.75 -1.1-.1 2.15z" transform="rotate(-4 -1.6 -8.95)"/>
+      </g>
+      <text class="small mid" x="81.4" y="29.4">1 hour</text>
+      <text class="h q" x="94.5" y="23.4">When did you</text>
+      <text class="h q" x="94.5" y="28.6">put it on?</text>
+
+      <!-- Time on pad: three answers -->
+      <g class="ink">
+        <rect x="72" y="37.5" width="23" height="21" rx="2.2" class="ln w35"/>
+        <rect x="96" y="37.5" width="23" height="21" rx="2.2" class="ln w35"/>
+        <rect x="120" y="37.5" width="23" height="21" rx="2.2" class="ln w35"/>
+        <use href="#i-clock-45" transform="translate(83.5 44.2) scale(1.1)"/>
+        <use href="#i-clock-60" x="103.6" y="44.2"/>
+        <use href="#i-clock-30" x="111.4" y="44.2"/>
+        <use href="#i-clock-60" x="125.2" y="44.2"/>
+        <use href="#i-clock-60" x="132.6" y="44.2"/>
+        <path class="ln w45" d="M139.3 42.9v2.6M138 44.2h2.6"/>
+      </g>
+      <text class="label mid" x="83.5" y="52.6">less than</text>
+      <text class="label mid" x="83.5" y="56.6">1 hour</text>
+      <text class="label mid" x="107.5" y="52.6">1 to 2</text>
+      <text class="label mid" x="107.5" y="56.6">hours</text>
+      <text class="label mid" x="131.5" y="54.6">longer</text>
+
+      <!-- App link: QR placeholder -->
+      <use href="#i-phone" class="ink" x="96" y="67.8"/>
+      <text class="small end" x="124.6" y="66.6">Scan to check in</text>
+      <text class="small end" x="124.6" y="70.6">on the Vela app</text>
+      <g class="ink">
+        <rect x="127" y="59.8" width="16" height="16" class="ln w35" stroke-dasharray="1 .8"/>
+      </g>
+      <text class="small mid" x="135" y="66.6" style="fill:var(--muted)">QR code</text>
+      <text class="small mid" x="135" y="70.6" style="fill:var(--muted)">here</text>
+
+      <use href="#rule-lanes"/>
+    </symbol>
+
+    <!-- Crop marks for two cards at (33.95, 26.7) and (33.95, 147.7); 2 mm gap, 5 mm long -->
+    <path id="crop-marks" class="crop" d="
+      M26.95 26.7H31.95 M183.95 26.7H188.95 M33.95 19.7V24.7 M181.95 19.7V24.7
+      M26.95 131.7H31.95 M183.95 131.7H188.95 M33.95 133.7V138.7 M181.95 133.7V138.7
+      M26.95 147.7H31.95 M183.95 147.7H188.95 M33.95 140.7V145.7 M181.95 140.7V145.7
+      M26.95 252.7H31.95 M183.95 252.7H188.95 M33.95 254.7V259.7 M181.95 254.7V259.7"/>
+    <!-- 100 mm scale bar for the printer -->
+    <g id="scale-bar">
+      <path class="crop" d="M33.95 15.5H133.95M33.95 14V17M43.95 15.5V16.6M53.95 15.5V16.6M63.95 15.5V16.6M73.95 15.5V16.6M83.95 14.6V16.6M93.95 15.5V16.6M103.95 15.5V16.6M113.95 15.5V16.6M123.95 15.5V16.6M133.95 14V17"/>
+      <text class="small sheet-text" x="136.5" y="16.6">This bar is 100 mm. If not, reprint at 100%.</text>
+    </g>
+  </defs>
+</svg>
+
+<!-- ============================ Page 1: fronts ============================ -->
+<section class="sheet" aria-label="Page 1, card fronts">
+  <svg viewBox="0 0 215.9 279.4" xmlns="http://www.w3.org/2000/svg">
+    <text class="small sheet-text" x="33.95" y="10.8">Bleeding card, fronts (page 1 of 2). Print at 100% / Actual size, double-sided, flip on long edge. Cut on the marks.</text>
+    <use href="#scale-bar"/>
+    <use href="#crop-marks"/>
+    <use href="#face-front" x="33.95" y="26.7" width="148" height="105"/>
+    <use href="#face-front" x="33.95" y="147.7" width="148" height="105"/>
+  </svg>
+</section>
+
+<!-- ============================ Page 2: backs ============================= -->
+<section class="sheet" aria-label="Page 2, card backs">
+  <svg viewBox="0 0 215.9 279.4" xmlns="http://www.w3.org/2000/svg">
+    <text class="small sheet-text" x="33.95" y="10.8">Bleeding card, backs (page 2 of 2). Prints on the reverse of page 1.</text>
+    <use href="#crop-marks"/>
+    <use href="#face-back" x="33.95" y="26.7" width="148" height="105"/>
+    <use href="#face-back" x="33.95" y="147.7" width="148" height="105"/>
+  </svg>
+</section>
+
+</body>
+</html>

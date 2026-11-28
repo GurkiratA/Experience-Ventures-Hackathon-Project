@@ -6,6 +6,7 @@ Experience Ventures Hackathon entry: a postpartum check-in web app plus a printe
 - The look (plum and apricot): [DESIGN.md](DESIGN.md)
 - The demo story: [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md)
 - How the app is built: [ARCHITECTURE.md](ARCHITECTURE.md)
+- The printed bleeding card: [card/README.md](card/README.md)
 
 ## Run it
 
