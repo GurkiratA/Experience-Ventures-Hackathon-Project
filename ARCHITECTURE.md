@@ -75,7 +75,7 @@ All time goes through `now()` in `src/data/clock.ts`: the real time plus a whole
 `DemoControls` (only on the on-device store, `useDemoControls()`):
 
 - `advanceDay()` closes today. If Maya did not check in, the day is recorded as missed and her circle is texted if her consent allows. The other mothers give a fixed daily answer from the seed, so the nurse list stays on Maya's story. Then the clock moves forward one day.
-- `reset()` restores the seed and sets the clock back to day 9.
+- `reset()` restores the seed and sets the clock back to day 9. Every open view, in any tab or `/demo` frame, then goes back to its first screen with fresh screen state and no answers in progress (`src/app/followReset.ts`).
 
 Both are on `/` and `/demo`.
 
