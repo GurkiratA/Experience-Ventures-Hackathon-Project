@@ -75,10 +75,10 @@ function SelectedMother({ data, ready = false }: { data: NurseQueue; ready?: boo
 function EmptyPanel() {
   return (
     <section className="flex h-full items-center justify-center p-10">
-      <p className="flex items-center gap-3 font-heading text-heading text-muted">
+      <h2 className="flex items-center gap-3 font-heading text-heading text-muted">
         <MousePointerClick aria-hidden="true" size={28} />
         {t.empty}
-      </p>
+      </h2>
     </section>
   )
 }
