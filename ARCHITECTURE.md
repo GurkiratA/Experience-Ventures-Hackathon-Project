@@ -76,8 +76,9 @@ All time goes through `now()` in `src/data/clock.ts`: the real time plus a whole
 
 - `advanceDay()` closes today. If Maya did not check in, the day is recorded as missed and her circle is texted if her consent allows. The other mothers give a fixed daily answer from the seed, so the nurse list stays on Maya's story. Then the clock moves forward one day.
 - `reset()` restores the seed and sets the clock back to day 9. Every open view, in any tab or `/demo` frame, then goes back to its first screen with fresh screen state and no answers in progress (`src/app/followReset.ts`).
+- `loadScene(id)` loads the start of one beat of the live demo (`src/data/scenes.ts`). A scene is the story so far replayed through the real store calls on a private in-memory copy of the app's store (`src/app/appStore.ts`), then saved in one write and stamped `snapshot.scene`. Every open view then opens the screen that beat starts on (`src/app/beats.ts`), the same way it follows a reset.
 
-Both are on `/` and `/demo`.
+All three are on `/` and `/demo`. On `/demo` the six numbered beats sit at the bottom edge with the other controls; the keys are the arrows or a clicker's Page Up and Page Down for previous and next beat, 1 to 6 for a beat, F to enlarge the beat's view, Esc for all three, R twice to reset. Keys work while a frame has focus. In the frames, call buttons record the tap without opening the laptop's dialler (`src/app/stageFrame.ts`).
 
 ### Seed data
 
