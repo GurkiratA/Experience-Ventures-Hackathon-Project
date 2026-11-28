@@ -114,6 +114,12 @@ interface ReportBase {
   submittedAt: IsoDateTime
   /** What the rules returned when she submitted, kept so the nurse sees exactly what she was shown. */
   result: RuleResult
+  /**
+   * When she first tapped the call button on the screen this report showed her
+   * ("Call your care team" or "Call 911"). Absent until she taps it. The app knows
+   * only the tap; the call itself happens on her phone.
+   */
+  callTappedAt?: IsoDateTime
 }
 
 export interface BleedingReport extends ReportBase {

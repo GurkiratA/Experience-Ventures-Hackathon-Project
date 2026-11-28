@@ -6,6 +6,7 @@ import type {
   CircleTask,
   HeadacheReport,
   NurseAction,
+  Report,
 } from '@/domain'
 import { addDays } from '@/lib/dates'
 import { circleNudges, evaluateBleeding, evaluateHeadache } from '@/rules'
@@ -207,6 +208,17 @@ export function createLocalStore(options: LocalStoreOptions = {}): DemoStore {
         requireMother(d, motherId)
         saved = { id: newId(), motherId, kind: 'headache', submittedAt: nowIso(d), answers, result: evaluateHeadache(answers) }
         d.reports.push(saved)
+      })
+      return saved!
+    },
+
+    async recordCallTapped({ reportId }) {
+      let saved: Report | undefined
+      commit((d) => {
+        const report = d.reports.find((r) => r.id === reportId)
+        if (!report) throw new Error(`localStore: report "${reportId}" not found for call tap`)
+        report.callTappedAt ??= nowIso(d)
+        saved = { ...report }
       })
       return saved!
     },
