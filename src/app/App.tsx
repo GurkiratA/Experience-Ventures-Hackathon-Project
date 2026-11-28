@@ -1,5 +1,6 @@
 import { BrowserRouter, Route, Routes } from 'react-router'
 import { CircleHome } from '@/circle/CircleHome'
+import { MyCircle } from '@/circle/MyCircle'
 import { StoreProvider, type DemoStore } from '@/data'
 import { MotherHome } from '@/mother/MotherHome'
 import { NurseHome } from '@/nurse/NurseHome'
@@ -13,6 +14,7 @@ export function AppRoutes() {
   return (
     <Routes>
       <Route path="/" element={<PresenterHome />} />
+      <Route path="/mother/circle/*" element={<MyCircle />} />
       <Route path="/mother/*" element={<MotherHome />} />
       <Route path="/nurse/*" element={<NurseHome />} />
       <Route path="/circle/*" element={<CircleHome />} />

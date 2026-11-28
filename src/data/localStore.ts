@@ -25,6 +25,12 @@ export interface LocalStoreOptions {
   /** Real wall-clock time; the demo clock is added on top. */
   realNow?: () => Date
   newId?: () => string
+  /**
+   * Write circle texts (nudges, task texts, welcome texts) inside the store. Default true.
+   * The app passes false and wraps the store with the circle area's sender
+   * (src/circle/withCircleTexts.ts), so every text goes through one sending interface.
+   */
+  writesCircleTexts?: boolean
 }
 
 type Mutator = (draft: Draft) => void
@@ -39,6 +45,7 @@ export function createLocalStore(options: LocalStoreOptions = {}): DemoStore {
   const storage = options.storage === undefined ? safeLocalStorage() : options.storage
   const realNow = options.realNow ?? (() => new Date())
   const newId = options.newId ?? (() => crypto.randomUUID())
+  const writesCircleTexts = options.writesCircleTexts ?? true
   const channel =
     options.channel === undefined
       ? typeof BroadcastChannel === 'undefined'
@@ -124,6 +131,7 @@ export function createLocalStore(options: LocalStoreOptions = {}): DemoStore {
 
   /** Send the circle nudges her consent allows for her current check-in pattern. */
   function sendNudges(draft: Draft, motherId: string, at: string) {
+    if (!writesCircleTexts) return
     const mother = requireMother(draft, motherId)
     const history = draft.checkIns.filter((c) => c.motherId === motherId)
     const members = draft.circle.filter((c) => c.motherId === motherId)
@@ -230,6 +238,7 @@ export function createLocalStore(options: LocalStoreOptions = {}): DemoStore {
         const at = nowIso(d)
         saved = { id: newId(), createdAt: at, updatedAt: at, status: 'open', ...input }
         d.circleTasks.push(saved)
+        if (!writesCircleTexts) return
         const nurse = d.nurses.find((n) => n.id === input.createdBy)
         const message: CircleMessage = {
           id: newId(),
@@ -278,6 +287,43 @@ export function createLocalStore(options: LocalStoreOptions = {}): DemoStore {
       return saved!
     },
 
+    async addCircleMember({ motherId, name, relationship, phone, consent }) {
+      let saved: CircleMember | undefined
+      commit((d) => {
+        const mother = requireMother(d, motherId)
+        const trimmed = name.trim()
+        if (!trimmed) throw new Error(`localStore: a new circle member for ${mother.id} needs a name`)
+        saved = { id: newId(), motherId, name: trimmed, relationship, phone: phone.trim(), consent: { ...MOST_PRIVATE, ...consent } }
+        d.circle.push(saved)
+        if (!writesCircleTexts) return
+        d.messages.push({
+          id: newId(),
+          motherId,
+          memberId: saved.id,
+          at: nowIso(d),
+          reason: 'welcome',
+          text: CIRCLE_MESSAGE_TEMPLATES.welcome({ mother, member: saved }),
+        })
+      })
+      return saved!
+    },
+
+    async removeCircleMember({ memberId }) {
+      let removed: CircleMember | undefined
+      commit((d) => {
+        removed = { ...requireMember(d, memberId) }
+        d.circle = d.circle.filter((c) => c.id !== memberId)
+        const at = nowIso(d)
+        for (const task of d.circleTasks) {
+          if (task.memberId === memberId && (task.status === 'open' || task.status === 'accepted')) {
+            task.status = 'returned'
+            task.updatedAt = at
+          }
+        }
+      })
+      return removed!
+    },
+
     async reset() {
       commit((d) => {
         Object.assign(d, structuredClone(createSeed(realNow())))
@@ -309,6 +355,14 @@ export function createLocalStore(options: LocalStoreOptions = {}): DemoStore {
   }
 
   return store
+}
+
+/** A new person in her circle starts with nothing shared and nobody nudged. */
+const MOST_PRIVATE: CircleMember['consent'] = {
+  nudgeIfQuiet: false,
+  seesCheckInStatus: false,
+  shareMood: false,
+  canBeAskedToHelp: false,
 }
 
 function safeLocalStorage(): Storage | null {
