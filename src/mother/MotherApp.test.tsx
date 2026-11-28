@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { AppRoutes } from '@/app/App'
@@ -100,6 +100,13 @@ describe('mother home and daily check-in', () => {
     expect(question().compareDocumentPosition(note()) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy()
   })
 
+  it('My circle on home opens the circle screen', async () => {
+    renderAt('/mother')
+    fireEvent.pointerDown(screen.getByTestId('vela-splash'))
+    await userEvent.click(screen.getByRole('link', { name: 'My circle' }))
+    expect(await screen.findByRole('heading', { name: 'My circle' })).toBeInTheDocument()
+  })
+
   it('night mode switch sets the theme by hand', async () => {
     renderAt('/mother')
     fireEvent.pointerDown(screen.getByTestId('vela-splash'))
@@ -170,6 +177,50 @@ describe('bleeding check', () => {
   it('a link straight to a later step goes to the first unanswered step', () => {
     renderAt('/mother/bleeding/now')
     expect(screen.getByRole('heading', { name: 'What do you want to check?' })).toBeInTheDocument()
+  })
+})
+
+describe('urgent calls reach her nurse', () => {
+  it('tapping Call 911 on the urgent screen records the tap on her report, for her nurse', async () => {
+    const store = renderAt('/mother/bleeding')
+    await tap(/My pad/)
+    await tap(/Soaked/)
+    await tap(/Less than 1 hour/)
+    await tap(/Heart racing/)
+    const dialog = await screen.findByRole('alertdialog', { name: 'Call 911' })
+    expect(latestReportFor(store.getSnapshot(), DEMO_IDS.maya)?.callTappedAt).toBeUndefined()
+    fireEvent.click(within(dialog).getByRole('link', { name: 'Call 911' }))
+    await waitFor(() => expect(latestReportFor(store.getSnapshot(), DEMO_IDS.maya)?.callTappedAt).toBeDefined())
+  })
+
+  it('tapping Call your care team on the contact screen records the tap too', async () => {
+    const store = renderAt('/mother/headache')
+    await tap('No')
+    await tap('No')
+    await tap(/Didn.t help/)
+    const dialog = await screen.findByRole('alertdialog', { name: 'Contact your care team now' })
+    fireEvent.click(within(dialog).getByRole('link', { name: 'Call your care team' }))
+    await waitFor(() => expect(latestReportFor(store.getSnapshot(), DEMO_IDS.maya)?.callTappedAt).toBeDefined())
+  })
+
+  it('the banner call mid-check has no saved report yet, so nothing is recorded', async () => {
+    const store = renderAt('/mother/bleeding')
+    await tap(/My pad/)
+    await tap(/Soaked/)
+    await tap(/Less than 1 hour/)
+    fireEvent.click(within(screen.getByRole('alert')).getByRole('link', { name: 'Call your care team' }))
+    expect(store.getSnapshot().reports.filter((r) => r.motherId === DEMO_IDS.maya)).toHaveLength(0)
+  })
+
+  it('the ER summary call records the tap on tonight’s report', async () => {
+    const store = createLocalStore({ storage: localStorage, channel: null, realNow })
+    const report = await store.submitBleedingReport({
+      motherId: DEMO_IDS.maya,
+      answers: { clot: 'egg-or-bigger', pad: null, rightNow: 'neither' },
+    })
+    renderAt('/mother/er', store)
+    fireEvent.click(screen.getByRole('link', { name: 'Call 519-555-0100' }))
+    await waitFor(() => expect(store.getSnapshot().reports.find((r) => r.id === report.id)?.callTappedAt).toBeDefined())
   })
 })
 

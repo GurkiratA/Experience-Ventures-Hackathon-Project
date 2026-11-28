@@ -116,7 +116,7 @@ export function RecentBirth() {
           {nurse && <p className="text-heading">{t.er.nurse(nurse.name)}</p>}
           <a
             href={CARE_TEAM_LINE.href}
-            onClick={() => onCall({ line: 'care-team', ...(report ? { reportId: report.id } : {}) })}
+            onClick={() => onCall({ line: 'care-team', ...(report && recent ? { reportId: report.id } : {}) })}
             className="inline-flex min-h-tap items-center justify-center gap-3 rounded-button bg-card px-5 font-heading text-heading text-ink no-underline"
           >
             <Phone aria-hidden="true" size={26} className="shrink-0" />
