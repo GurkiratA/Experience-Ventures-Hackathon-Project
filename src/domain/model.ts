@@ -12,6 +12,7 @@ import type {
   RightNow,
   RuleOutcome,
   TimeOnPad,
+  WatchItem,
   YesNoNotSure,
 } from './vocabulary'
 
@@ -35,6 +36,14 @@ export interface Mother {
   birthType: BirthType
   dischargeDate: IsoDate
   nurseId: NurseId
+  /** Things her nurse asked to watch, ticked at set-up ("Blood pressure"). Shown to the nurse only. */
+  watch?: WatchItem[]
+  /** Her nurse's set-up note. Shown to the nurse only. */
+  note?: string
+  /** When her nurse set her up in Vela (absent for seed mothers). */
+  setUpAt?: IsoDateTime
+  /** Her nurse ticked that she was handed the printed bleeding card. */
+  cardHandedOver?: boolean
 }
 
 export interface Nurse {
@@ -49,7 +58,7 @@ export type CircleRelationship = 'partner' | 'parent' | 'friend' | 'volunteer' |
 
 /**
  * The mother's choices for one person in her circle. She can change them at any time.
- * Helpers never see her answers, reports or outcomes; tasks and messages carry no health details.
+ * Helpers never see her answers, reports or outcomes; texts to them carry no health details.
  */
 export interface CircleConsent {
   /** Gets a text when she misses check-ins ("Sam, if you go quiet"). */
@@ -58,7 +67,7 @@ export interface CircleConsent {
   seesCheckInStatus: boolean
   /** Gets a gentle note after a run of low check-ins. Off unless she turns it on. Never worded as a diagnosis. */
   shareMood: boolean
-  /** The nurse may send this person practical tasks. */
+  /** Her nurse may text this person a short nudge ("Can you look in on Maya today?"). No health details. */
   canBeAskedToHelp: boolean
 }
 
@@ -236,7 +245,7 @@ export interface IncisionReport extends ReportBase {
 export type Report = BleedingReport | HeadacheReport | IncisionReport
 export type ReportKind = Report['kind']
 
-export type NurseActionKind = 'reviewed' | 'called' | 'booked-visit' | 'sent-in' | 'asked-circle'
+export type NurseActionKind = 'reviewed' | 'called' | 'messaged' | 'booked-visit' | 'sent-in' | 'nudged-circle'
 
 export interface NurseAction {
   id: string
@@ -252,23 +261,7 @@ export interface NurseAction {
   noteToMother?: string
 }
 
-export type CircleTaskStatus = 'open' | 'accepted' | 'done' | 'returned'
-
-/** A practical task the nurse hands to someone in her circle. No health details in the text. */
-export interface CircleTask {
-  id: string
-  motherId: MotherId
-  memberId: CircleMemberId
-  createdBy: NurseId
-  createdAt: IsoDateTime
-  /** "Drop off dinner today." */
-  text: string
-  dueAt?: IsoDateTime
-  status: CircleTaskStatus
-  updatedAt: IsoDateTime
-}
-
-export type CircleMessageReason = 'missed-check-ins' | 'low-mood-run' | 'task' | 'welcome'
+export type CircleMessageReason = 'missed-check-ins' | 'low-mood-run' | 'nurse-nudge' | 'welcome'
 
 /** A text to someone in her circle. In this prototype it is shown on screen, never sent. */
 export interface CircleMessage {
@@ -278,5 +271,17 @@ export interface CircleMessage {
   at: IsoDateTime
   reason: CircleMessageReason
   text: string
-  taskId?: string
+  /** When the person tapped "I've checked on her" for this text. Her nurse sees it. */
+  acknowledgedAt?: IsoDateTime
+}
+
+/** One message between a mother and her nurse ("Ask your nurse"). A person writes every one; nothing is generated. */
+export interface NurseMessage {
+  id: string
+  motherId: MotherId
+  from: 'mother' | 'nurse'
+  /** The nurse who wrote it, when `from` is "nurse". */
+  nurseId?: NurseId
+  text: string
+  at: IsoDateTime
 }

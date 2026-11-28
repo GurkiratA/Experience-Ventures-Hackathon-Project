@@ -78,3 +78,17 @@ export type RuleOutcome = (typeof RULE_OUTCOMES)[number]
  */
 export const STATUS_TONES = ['okay', 'not-sure', 'not-okay', 'missed', 'urgent'] as const
 export type StatusTone = (typeof STATUS_TONES)[number]
+
+/**
+ * What her nurse can tick at set-up as "anything to watch". A short team-draft list,
+ * not clinical categories: it reminds the nurse, it never changes an outcome.
+ */
+export const WATCH_ITEMS = ['blood-pressure', 'bleeding', 'mood', 'wound', 'feeding'] as const
+export type WatchItem = (typeof WATCH_ITEMS)[number]
+
+/**
+ * The three fixed texts a nurse can send her circle ("Nudge her circle"). No health
+ * details. Wording lives in src/data/messageTemplates.ts.
+ */
+export const NURSE_NUDGE_WORDINGS = ['check-in', 'look-in', 'remind'] as const
+export type NurseNudgeWording = (typeof NURSE_NUDGE_WORDINGS)[number]

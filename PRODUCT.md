@@ -14,7 +14,7 @@ delegated: Vite + React web app. Mother view designed at phone width, nurse view
 
 - **The mother (primary).** Days 1–42 after hospital discharge, at home, one hand holding a newborn, sleep-deprived, often checking in at night. Job: say how she is, measure a hard-to-judge sign (bleeding, headache) against a published rule, and reach the right person.
 - **The postpartum nurse.** Follows many discharged mothers at once. Job: see who needs attention first, with history, and act (call, book a visit, send her in).
-- **Her circle.** Partner, parents, friends, volunteers she chooses. Job: notice when she goes quiet and take a practical task off her.
+- **Her circle.** Partner, parents, friends, volunteers she chooses. Job: notice when she goes quiet and check on her when Vela or her nurse sends a short nudge.
 
 ## Product Purpose
 
@@ -38,7 +38,7 @@ The mother measures, she does not guess: a printed card with a real-size egg out
 - Thresholds from Ontario PCMCH postpartum warning-sign sheet (March 2026): pad soaked within an hour, or a clot larger than an egg, means contact the care team now. Fainting or racing heart with heavy bleeding means call 911, shown immediately.
 - No AI talks to the mother or triages her. Copy says "measure the published rule", never "detect hemorrhage".
 - The app measures a photo of the clot or pad taken beside the card, on the phone with no upload; she confirms or changes the value, and can always match by hand instead. Measuring from a photo would likely need a medical-device licence in Canada before real use: Health Canada's software guidance excludes only software "not intended to acquire, process or analyze a medical image", and the team's earlier research reads this as likely Class II (an inference, not a ruling), so the prototype says so honestly.
-- Helpers get a task, not health details. Mood is never described as a diagnosis.
+- Helpers get a short nudge, not health details. Mood is never described as a diagnosis.
 - Stand-ins acceptable for real SMS, hospital record integration, and discharge enrolment.
 - Undecided: team name, card print cost, share of check-ins flagged.
 

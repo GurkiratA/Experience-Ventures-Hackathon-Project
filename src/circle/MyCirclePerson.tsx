@@ -164,6 +164,6 @@ function previewFor(key: ConsentKey, mother: Mother, member: CircleMember, nurse
     case 'seesCheckInStatus':
       return circleStrings.helper.checkedIn(firstName(mother))
     case 'canBeAskedToHelp':
-      return CIRCLE_MESSAGE_TEMPLATES.task({ mother, member, nurse, text: t.sampleTask })
+      return CIRCLE_MESSAGE_TEMPLATES['nurse-nudge']({ mother, member, nurse, wording: 'check-in' })
   }
 }

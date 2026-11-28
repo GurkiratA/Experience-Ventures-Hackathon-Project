@@ -16,7 +16,7 @@ Three moves, one per person in the problem:
 
 1. **The mother measures, she does not guess.** A short guided daily check-in, one tap per question, so she never has to judge "is this normal?" herself. For signs that are hard to judge she uses a printed card: a real-size egg outline for clots, pad pictures, and "when did you put it on?". This bleeding card is the headline feature. Headache and incision (after a C-section) are three-tap checks; fever is a check-in question.
 2. **The nurse sees the whole picture.** A nurse screen sorted by urgency, with the mother's check-in history and tonight's report. The nurse can call, book a visit, or send her in.
-3. **Her circle catches what she misses.** People she chooses (partner, parents, friends, volunteers) are nudged when she misses check-ins or keeps reporting low mood. The nurse can delegate practical tasks to them.
+3. **Her circle catches what she misses.** People she chooses (partner, parents, friends, volunteers) are nudged when she misses check-ins or keeps reporting low mood. The nurse can nudge them with a short fixed text ("Can you look in on Maya today?"), never a task.
 
 Also: a "recent birth" summary she can show ER triage.
 
@@ -25,7 +25,7 @@ Also: a "recent birth" summary she can show ER triage.
 - Software measures and routes. A nurse makes every clinical decision. No AI talks to the mother or triages her.
 - Thresholds come from Ontario's PCMCH postpartum warning-sign sheet (March 2026): a maxi pad soaked within an hour, or a clot larger than an egg, means contact the care team now. Fainting or a racing heart with heavy bleeding means call 911, shown immediately.
 - The app measures a photo of the clot or pad taken beside the card, on the phone with no upload, and falls back to matching by hand against the printed card. Measuring from a photo would likely need a medical-device licence in Canada before real use: Health Canada's software guidance excludes only software "not intended to acquire, process or analyze a medical image", and the team's earlier research reads this as likely Class II (an inference, not a ruling), so the prototype says so honestly.
-- She chooses her circle and what it sees. Helpers get a task, not her health details. Mood is shared with her circle only if she allows it, and is never described as a diagnosis.
+- She chooses her circle and what it sees. Helpers get a short nudge, not her health details. Mood is shared with her circle only if she allows it, and is never described as a diagnosis.
 - Say "measure the published rule", never "detect hemorrhage".
 - Fictional data only. The patient in the demo is "Maya", day 9 after a C-section.
 

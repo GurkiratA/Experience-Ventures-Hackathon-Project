@@ -1,7 +1,15 @@
 import { toIsoDate } from '@/lib/dates'
 import { CHANNEL_NAME, MAX_KEPT_PHOTOS, STORAGE_KEY, createLocalStore } from './localStore'
 import { DEMO_IDS } from './seed'
-import { dayFor, latestNurseActionForMother, messagesForMember, motherById, tasksForMember } from './selectors'
+import {
+  dayFor,
+  latestNudgeForMember,
+  latestNurseActionForMother,
+  messagesForMember,
+  motherById,
+  nurseThreadFor,
+  unansweredMessageFor,
+} from './selectors'
 
 const realNow = () => new Date(2026, 10, 28, 20, 0)
 const channels: BroadcastChannel[] = []
@@ -104,30 +112,74 @@ describe('local store: writes', () => {
     expect(latest?.kind).toBe('booked-visit')
   })
 
-  it('a nurse task reaches only that circle member, as a task and a text with no health details', async () => {
-    const store = makeStore()
-    const task = await store.addCircleTask({
-      motherId: DEMO_IDS.maya,
-      memberId: DEMO_IDS.sam,
-      createdBy: DEMO_IDS.priya,
-      text: 'Drop off dinner today.',
-    })
-    const s = store.getSnapshot()
-    expect(tasksForMember(s, DEMO_IDS.sam).map((t) => t.id)).toEqual([task.id])
-    expect(tasksForMember(s, DEMO_IDS.nadia)).toEqual([])
-    const text = messagesForMember(s, DEMO_IDS.sam)[0]
-    expect(text?.reason).toBe('task')
-    expect(text?.text).toContain('Drop off dinner today.')
-    await store.setCircleTaskStatus({ taskId: task.id, status: 'done' })
-    expect(tasksForMember(store.getSnapshot(), DEMO_IDS.sam)[0]?.status).toBe('done')
-  })
-
-  it('refuses a task for someone she has not allowed to be asked', async () => {
+  it("her nurse's nudge texts only the people she allowed, one fixed line with no health details", async () => {
     const store = makeStore()
     await store.updateCircleConsent({ memberId: DEMO_IDS.nadia, consent: { canBeAskedToHelp: false } })
-    await expect(
-      store.addCircleTask({ motherId: DEMO_IDS.maya, memberId: DEMO_IDS.nadia, createdBy: DEMO_IDS.priya, text: 'x' }),
-    ).rejects.toThrow(/has not allowed tasks/)
+    const { action, recipients } = await store.nudgeCircle({ motherId: DEMO_IDS.maya, nurseId: DEMO_IDS.priya, wording: 'look-in' })
+    expect(recipients.map((r) => r.id)).toEqual([DEMO_IDS.sam])
+    expect(action).toMatchObject({ kind: 'nudged-circle', nurseId: DEMO_IDS.priya, note: 'Sam' })
+    const s = store.getSnapshot()
+    expect(latestNudgeForMember(s, DEMO_IDS.sam)).toMatchObject({
+      reason: 'nurse-nudge',
+      text: 'Hi Sam, Nurse Priya here. Can you look in on Maya today?',
+    })
+    expect(latestNudgeForMember(s, DEMO_IDS.nadia)).toBeUndefined()
+  })
+
+  it('refuses a nudge when she has allowed her nurse to text nobody', async () => {
+    const store = makeStore()
+    for (const memberId of [DEMO_IDS.sam, DEMO_IDS.nadia]) await store.updateCircleConsent({ memberId, consent: { canBeAskedToHelp: false } })
+    await expect(store.nudgeCircle({ motherId: DEMO_IDS.maya, nurseId: DEMO_IDS.priya, wording: 'remind' })).rejects.toThrow(
+      /has not allowed her nurse to text anyone/,
+    )
+  })
+
+  it('"I\'ve checked on her" is saved on the text once, with the first time', async () => {
+    const store = makeStore()
+    await store.nudgeCircle({ motherId: DEMO_IDS.maya, nurseId: DEMO_IDS.priya, wording: 'check-in' })
+    const nudge = latestNudgeForMember(store.getSnapshot(), DEMO_IDS.sam)!
+    const first = await store.acknowledgeCircleMessage({ messageId: nudge.id })
+    expect(first.acknowledgedAt).toBeDefined()
+    await store.advanceDay()
+    const again = await store.acknowledgeCircleMessage({ messageId: nudge.id })
+    expect(again.acknowledgedAt).toBe(first.acknowledgedAt)
+    await expect(store.acknowledgeCircleMessage({ messageId: 'nope' })).rejects.toThrow(/circle text "nope" not found/)
+  })
+
+  it('ask your nurse: messages are their own thread, and her newest one is unanswered until the nurse writes', async () => {
+    const store = makeStore()
+    const circleTexts = store.getSnapshot().messages.length
+    await store.sendNurseMessage({ motherId: DEMO_IDS.maya, from: 'mother', text: '  I feel dizzy when I stand up.  ' })
+    let s = store.getSnapshot()
+    expect(nurseThreadFor(s, DEMO_IDS.maya).at(-1)).toMatchObject({ from: 'mother', text: 'I feel dizzy when I stand up.' })
+    expect(unansweredMessageFor(s, DEMO_IDS.maya)?.text).toBe('I feel dizzy when I stand up.')
+    expect(s.messages).toHaveLength(circleTexts)
+    await store.sendNurseMessage({ motherId: DEMO_IDS.maya, from: 'nurse', nurseId: DEMO_IDS.priya, text: "I'll call you shortly." })
+    s = store.getSnapshot()
+    expect(unansweredMessageFor(s, DEMO_IDS.maya)).toBeUndefined()
+    expect(nurseThreadFor(s, DEMO_IDS.maya).at(-1)).toMatchObject({ from: 'nurse', nurseId: DEMO_IDS.priya })
+    await expect(store.sendNurseMessage({ motherId: DEMO_IDS.maya, from: 'mother', text: '   ' })).rejects.toThrow(/empty message/)
+    await expect(store.sendNurseMessage({ motherId: DEMO_IDS.maya, from: 'nurse', text: 'Hi' })).rejects.toThrow(/nurse "" not found/)
+  })
+
+  it('her nurse sets up a new mother: on the list at once, home from today, short id for her link', async () => {
+    const store = createLocalStore({ storage: localStorage, channel: null, realNow, newId: () => 'a1b2c3d4-e5f6' })
+    const today = toIsoDate(store.now())
+    const ana = await store.addMother({
+      name: '  Ana P. ',
+      birthDate: '2026-11-26',
+      birthType: 'vaginal',
+      nurseId: DEMO_IDS.priya,
+      watch: ['mood', 'mood'],
+      note: '  ',
+    })
+    expect(ana).toMatchObject({ id: 'mother-a1b2c3', name: 'Ana P.', dischargeDate: today, watch: ['mood'], nurseId: DEMO_IDS.priya })
+    expect(ana.note).toBeUndefined()
+    expect(motherById(store.getSnapshot(), ana.id)?.setUpAt).toBe(store.now().toISOString())
+    const ticked = await store.setCardHandedOver({ motherId: ana.id, handedOver: true })
+    expect(ticked.cardHandedOver).toBe(true)
+    await expect(store.addMother({ name: ' ', birthDate: today, birthType: 'vaginal', nurseId: DEMO_IDS.priya })).rejects.toThrow(/needs a name/)
+    await expect(store.addMother({ name: 'X', birthDate: today, birthType: 'vaginal', nurseId: 'nobody' })).rejects.toThrow(/nurse "nobody"/)
   })
 
   it('she adds someone: nothing shared until she turns it on, and they get a welcome text', async () => {
@@ -142,17 +194,12 @@ describe('local store: writes', () => {
     )
   })
 
-  it('she removes someone: their open tasks go back to the nurse, done tasks and sent texts stay', async () => {
+  it('she removes someone: sent texts stay', async () => {
     const store = makeStore()
-    const open = await store.addCircleTask({ motherId: DEMO_IDS.maya, memberId: DEMO_IDS.sam, createdBy: DEMO_IDS.priya, text: 'Dinner.' })
-    const done = await store.addCircleTask({ motherId: DEMO_IDS.maya, memberId: DEMO_IDS.sam, createdBy: DEMO_IDS.priya, text: 'Groceries.' })
-    await store.setCircleTaskStatus({ taskId: done.id, status: 'done' })
     const removed = await store.removeCircleMember({ memberId: DEMO_IDS.sam })
     const s = store.getSnapshot()
     expect(removed.name).toBe('Sam')
     expect(s.circle.some((c) => c.id === DEMO_IDS.sam)).toBe(false)
-    expect(s.circleTasks.find((t) => t.id === open.id)?.status).toBe('returned')
-    expect(s.circleTasks.find((t) => t.id === done.id)?.status).toBe('done')
     expect(messagesForMember(s, DEMO_IDS.sam).length).toBeGreaterThan(0)
     await expect(store.removeCircleMember({ memberId: DEMO_IDS.sam })).rejects.toThrow(/circle member "circle-sam" not found/)
   })
@@ -162,10 +209,10 @@ describe('local store: writes', () => {
     const before = store.getSnapshot().messages.length
     await store.advanceDay()
     await store.advanceDay()
-    await store.addCircleTask({ motherId: DEMO_IDS.maya, memberId: DEMO_IDS.sam, createdBy: DEMO_IDS.priya, text: 'Dinner.' })
+    await store.nudgeCircle({ motherId: DEMO_IDS.maya, nurseId: DEMO_IDS.priya, wording: 'check-in' })
     await store.addCircleMember({ motherId: DEMO_IDS.maya, name: 'Lee', relationship: 'friend', phone: '' })
     expect(store.getSnapshot().messages).toHaveLength(before)
-    expect(store.getSnapshot().circleTasks).toHaveLength(1)
+    expect(store.getSnapshot().nurseActions.at(-1)?.kind).toBe('nudged-circle')
   })
 
   it('names the missing row when a write refers to something unknown', async () => {

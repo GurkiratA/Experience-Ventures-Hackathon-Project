@@ -1,6 +1,6 @@
 export { now, today } from './clock'
 export { CHANNEL_NAME, STORAGE_KEY, createLocalStore, type LocalStoreOptions } from './localStore'
-export { CIRCLE_MESSAGE_TEMPLATES, firstName } from './messageTemplates'
+export { CIRCLE_MESSAGE_TEMPLATES, NURSE_NUDGE_LINES, firstName, nurseNudgeLine } from './messageTemplates'
 export { StoreProvider } from './StoreProvider'
 export { useDemoControls, useNow, useSnapshot, useStore, useToday } from './hooks'
 export { DEMO_IDS, DEMO_LEAD_MOTHER_ID, STORE_VERSION, createSeed, steadyAnswerFor } from './seed'
@@ -11,8 +11,10 @@ export type {
   NewCheckIn,
   NewCircleMember,
   NewCircleMessage,
-  NewCircleTask,
+  NewCircleNudge,
+  NewMother,
   NewNurseAction,
+  NewNurseMessage,
   Store,
   StoreSnapshot,
 } from './store'

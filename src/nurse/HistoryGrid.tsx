@@ -1,7 +1,7 @@
 import { useId } from 'react'
 import type { CheckIn, IsoDate, Mother, Report } from '@/domain'
 import { toneForCheckIn, toneForOutcome } from '@/rules'
-import { StatusDot, cx, strings } from '@/ui'
+import { StatusDot, cx } from '@/ui'
 import { historyCellLabel, historySinceBirth } from './nurseView'
 import { nurseStrings as t } from './strings'
 
@@ -15,16 +15,16 @@ export interface HistoryGridProps {
 /**
  * Her check-ins since birth as the shared status dots, one row per week (week 1 is
  * days 1 to 7, as on her week bar). A small dot under a day marks a report, in the
- * tone of what she was shown. Screen readers get one sentence per day.
+ * tone of what she was shown. Screen readers get one sentence per day. Opened from "All days".
  */
 export function HistoryGrid({ mother, today, checkIns, reports }: HistoryGridProps) {
   const headingId = useId()
   const weeks = historySinceBirth(mother, today, checkIns, reports)
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-3 rounded-card bg-card p-5 shadow-soft">
-      <h3 id={headingId} className="font-heading text-lead">
+    <section aria-labelledby={headingId} className="flex flex-col gap-3">
+      <h4 id={headingId} className="font-body text-small font-semibold text-muted">
         {t.history.heading}
-      </h3>
+      </h4>
       <ol className="flex flex-col gap-1.5">
         {weeks.map((week, w) => (
           <li key={w} className="grid grid-cols-[4rem_minmax(0,1fr)] items-start gap-2">
@@ -61,18 +61,14 @@ export function HistoryGrid({ mother, today, checkIns, reports }: HistoryGridPro
           </li>
         ))}
       </ol>
-      <div className="flex flex-col gap-1 border-t border-line pt-3 text-small text-muted">
-        <ul aria-label={t.history.legend} className="flex flex-wrap gap-x-3 gap-y-1">
-          {(['okay', 'not-sure', 'not-okay', 'missed', 'urgent'] as const).map((tone) => (
-            <li key={tone} className="inline-flex items-center gap-1.5">
-              <StatusDot tone={tone} size="sm" label="" />
-              {strings.tone[tone]}
-            </li>
-          ))}
-        </ul>
-        <p>{t.history.legendReport}</p>
-        <p>{t.history.legendHospital}</p>
-      </div>
+      <ul aria-label={t.history.legend} className="flex flex-wrap gap-x-3 gap-y-1 text-small text-muted">
+        {(['okay', 'not-sure', 'not-okay', 'missed', 'urgent'] as const).map((tone) => (
+          <li key={tone} className="inline-flex items-center gap-1.5">
+            <StatusDot tone={tone} size="sm" label="" />
+            {t.word[tone]}
+          </li>
+        ))}
+      </ul>
     </section>
   )
 }
