@@ -8,6 +8,7 @@ import { IN_APP } from './flowNav'
 import { MotherFrame } from './MotherFrame'
 import { useMother } from './motherContext'
 import { motherStrings as t } from './strings'
+import { useUrgentCall } from './urgentCall'
 
 export interface CheckStepProps {
   /** Name of the check, e.g. "Check bleeding". */
@@ -97,6 +98,7 @@ export function CheckStep({ flowTitle, step, total, question, hint, icon: Icon, 
 
 /** Red appears here because her answers already meet "contact your care team now". */
 function MetBanner() {
+  const onCall = useUrgentCall()
   return (
     <div role="alert" className="mx-4 mt-4 flex flex-col gap-3 rounded-tile bg-urgent p-4 text-on-urgent">
       <div className="flex items-start gap-3">
@@ -108,6 +110,7 @@ function MetBanner() {
       </div>
       <a
         href={CARE_TEAM_LINE.href}
+        onClick={() => onCall({ line: 'care-team' })}
         className="inline-flex min-h-tap items-center justify-center gap-2 rounded-button bg-urgent-button px-5 font-heading text-lead text-on-urgent-button no-underline focus-visible:outline-on-urgent"
       >
         <Phone aria-hidden="true" size={22} />

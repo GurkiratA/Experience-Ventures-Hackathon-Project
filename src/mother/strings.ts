@@ -39,7 +39,7 @@ export const motherStrings = {
   lowRun: {
     title: 'A few hard days in a row',
     body: 'Thank you for telling us.',
-    circleNote: (names: string) => `${names} will get a gentle note, as you chose. No details.`,
+    circleNote: (names: string) => `${names} gets a gentle note, as you chose. No details.`,
     nurseSees: (nurse: string) => `Nurse ${nurse} can see this too.`,
   },
 

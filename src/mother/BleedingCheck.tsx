@@ -18,7 +18,7 @@ import {
   type BleedingDraft,
   type BleedingStep,
 } from './bleedingFlow'
-import { ClotOutline, PadPicture, TimeMark } from './cardArt'
+import { ClotOutline, PadPicture, RightNowPicture, TimeClocks } from './cardArt'
 import { CheckStep } from './CheckStep'
 import { useAppNav } from './flowNav'
 import { useMother } from './motherContext'
@@ -26,6 +26,16 @@ import { motherStrings as t } from './strings'
 import { useSessionDraft } from './useSessionDraft'
 
 const BASE = '/mother/bleeding'
+
+/** The shared "neither" icon, boxed to the card pictures' width so every word lines up. */
+function NeitherMark() {
+  const Icon = rightNowIcons.neither
+  return (
+    <span aria-hidden="true" className="flex w-[52px] shrink-0 justify-center">
+      <Icon size={28} className="text-ink" />
+    </span>
+  )
+}
 
 function stepPath(step: BleedingStep): string {
   const seg = BLEEDING_STEP_SEGMENT[step]
@@ -171,7 +181,7 @@ export function BleedingCheck() {
               <AnswerTile
                 key={time}
                 label={strings.timeOnPad[time]}
-                glyph={<TimeMark time={time} />}
+                glyph={<TimeClocks time={time} />}
                 selected={draft.timeOnPad === time}
                 onClick={() => answer('time', (d) => ({ ...d, timeOnPad: time }))}
               />
@@ -197,7 +207,7 @@ export function BleedingCheck() {
               <AnswerTile
                 key={now}
                 label={strings.rightNow[now]}
-                icon={rightNowIcons[now]}
+                glyph={now === 'neither' ? <NeitherMark /> : <RightNowPicture now={now} />}
                 disabled={sending}
                 onClick={() => void send(now)}
               />

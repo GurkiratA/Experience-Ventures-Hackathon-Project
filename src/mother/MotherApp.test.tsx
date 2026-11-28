@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { AppRoutes } from '@/app/App'
@@ -70,7 +70,7 @@ describe('mother home and daily check-in', () => {
     fireEvent.pointerDown(screen.getByTestId('vela-splash'))
     await tap(/Not fine/)
     expect(screen.getByText('A few hard days in a row')).toBeInTheDocument()
-    expect(screen.getByText('Sam will get a gentle note, as you chose. No details.')).toBeInTheDocument()
+    expect(screen.getByText('Sam gets a gentle note, as you chose. No details.')).toBeInTheDocument()
     expect(store.getSnapshot().messages.some((m) => m.memberId === DEMO_IDS.sam && m.reason === 'low-mood-run')).toBe(true)
   })
 
@@ -79,6 +79,25 @@ describe('mother home and daily check-in', () => {
     expect(screen.getByRole('region', { name: 'From Nurse Priya' })).toHaveTextContent('Priya called you on day 5.')
     expect(screen.getByRole('link', { name: 'My circle' })).toHaveAttribute('href', '/mother/circle')
     expect(screen.getByRole('link', { name: 'Recent birth, for the ER' })).toHaveAttribute('href', '/mother/er')
+  })
+
+  it('a fresh word from her nurse sits above the check-in; an old one below it', async () => {
+    const store = createLocalStore({ storage: localStorage, channel: null, realNow })
+    renderAt('/mother', store)
+    const question = () => screen.getByRole('heading', { name: 'How are you feeling today?' })
+    const note = () => screen.getByRole('region', { name: 'From Nurse Priya' })
+    expect(question().compareDocumentPosition(note()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+
+    await act(() =>
+      store.addNurseAction({
+        motherId: DEMO_IDS.maya,
+        nurseId: DEMO_IDS.priya,
+        kind: 'called',
+        noteToMother: 'Priya will call you before 10 p.m.',
+      }),
+    )
+    expect(note()).toHaveTextContent('Priya will call you before 10 p.m.')
+    expect(question().compareDocumentPosition(note()) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy()
   })
 
   it('night mode switch sets the theme by hand', async () => {
@@ -105,7 +124,7 @@ describe('bleeding check', () => {
     expect(within(banner).getByRole('link', { name: 'Call your care team' })).toHaveAttribute('href', 'tel:+15195550100')
 
     await tap(/Heart racing/)
-    const dialog = screen.getByRole('alertdialog', { name: 'Call 911' })
+    const dialog = await screen.findByRole('alertdialog', { name: 'Call 911' })
     expect(within(dialog).getByRole('link', { name: 'Call 911' })).toHaveAttribute('href', 'tel:911')
     expect(dialog).toHaveTextContent('Nurse Priya has your report.')
     expect(within(dialog).getByRole('link', { name: /recent birth/ })).toHaveAttribute('href', '/mother/er')
@@ -120,7 +139,7 @@ describe('bleeding check', () => {
     await tap(/A clot/)
     await tap(/Egg or bigger/)
     await tap(/Neither/)
-    const dialog = screen.getByRole('alertdialog', { name: 'Contact your care team now' })
+    const dialog = await screen.findByRole('alertdialog', { name: 'Contact your care team now' })
     expect(dialog).toHaveTextContent('passing blood clots larger than an egg')
     expect(within(dialog).getByRole('link', { name: 'Call your care team' })).toHaveAttribute('href', 'tel:+15195550100')
   })
@@ -131,7 +150,7 @@ describe('bleeding check', () => {
     await tap(/Pea/)
     await tap(/Neither/)
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Within the published line' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Within the published line' })).toBeInTheDocument()
     expect(screen.getByText('Nurse Priya can see this.')).toBeInTheDocument()
   })
 
@@ -140,10 +159,10 @@ describe('bleeding check', () => {
     await tap(/My pad/)
     await tap(/Medium/)
     await userEvent.click(screen.getByRole('link', { name: 'When to call 911' }))
-    const dialog = screen.getByRole('alertdialog', { name: 'When to call 911' })
+    const dialog = await screen.findByRole('alertdialog', { name: 'When to call 911' })
     expect(within(dialog).getByRole('link', { name: 'Call 911' })).toHaveAttribute('href', 'tel:911')
     await tap('Back to my check')
-    expect(screen.getByRole('heading', { name: 'When did you put this pad on?' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'When did you put this pad on?' })).toBeInTheDocument()
     await tap('Back')
     expect(screen.getByRole('button', { name: /Medium/ })).toHaveAttribute('aria-pressed', 'true')
   })
@@ -160,7 +179,7 @@ describe('headache check', () => {
     await tap('No')
     await tap('No')
     await tap(/Didn.t help/)
-    const dialog = screen.getByRole('alertdialog', { name: 'Contact your care team now' })
+    const dialog = await screen.findByRole('alertdialog', { name: 'Contact your care team now' })
     expect(dialog).toHaveTextContent('Tylenol or Advil')
     expect(latestReportFor(store.getSnapshot(), DEMO_IDS.maya)?.result.outcome).toBe('contact-care-team')
   })
@@ -177,7 +196,7 @@ describe('headache check', () => {
     await tap('No')
     await tap(/Helped/)
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Your nurse will look at this' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Your nurse will look at this' })).toBeInTheDocument()
   })
 })
 

@@ -10,6 +10,7 @@ import { MotherFrame } from './MotherFrame'
 import { useMother } from './motherContext'
 import { reportHeading, reportTitle, summarizeReport } from './reportSummary'
 import { motherStrings as t } from './strings'
+import { useUrgentCall } from './urgentCall'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -31,6 +32,7 @@ export function RecentBirth() {
   const today = useToday()
   const now = useNow()
   const nav = useAppNav()
+  const onCall = useUrgentCall()
   const nurse = nurseById(snapshot, mother.nurseId)
   const day = dayFor(mother, today)
   const report = latestReportFor(snapshot, mother.id)
@@ -114,6 +116,7 @@ export function RecentBirth() {
           {nurse && <p className="text-heading">{t.er.nurse(nurse.name)}</p>}
           <a
             href={CARE_TEAM_LINE.href}
+            onClick={() => onCall({ line: 'care-team', ...(report ? { reportId: report.id } : {}) })}
             className="inline-flex min-h-tap items-center justify-center gap-3 rounded-button bg-card px-5 font-heading text-heading text-ink no-underline"
           >
             <Phone aria-hidden="true" size={26} className="shrink-0" />
