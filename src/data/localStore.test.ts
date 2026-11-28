@@ -112,9 +112,9 @@ describe('local store: writes', () => {
     expect(latest?.kind).toBe('booked-visit')
   })
 
-  it("her nurse's nudge texts only the people she allowed, one fixed line with no health details", async () => {
+  it("her nurse's nudge texts only people who agreed to go-quiet texts, one fixed line with no health details", async () => {
     const store = makeStore()
-    await store.updateCircleConsent({ memberId: DEMO_IDS.nadia, consent: { canBeAskedToHelp: false } })
+    await store.updateCircleConsent({ memberId: DEMO_IDS.nadia, consent: { canBeAskedToHelp: true } })
     const { action, recipients } = await store.nudgeCircle({ motherId: DEMO_IDS.maya, nurseId: DEMO_IDS.priya, wording: 'look-in' })
     expect(recipients.map((r) => r.id)).toEqual([DEMO_IDS.sam])
     expect(action).toMatchObject({ kind: 'nudged-circle', nurseId: DEMO_IDS.priya, note: 'Sam' })
@@ -126,11 +126,11 @@ describe('local store: writes', () => {
     expect(latestNudgeForMember(s, DEMO_IDS.nadia)).toBeUndefined()
   })
 
-  it('refuses a nudge when she has allowed her nurse to text nobody', async () => {
+  it('refuses a nudge when nobody agreed to go-quiet texts', async () => {
     const store = makeStore()
-    for (const memberId of [DEMO_IDS.sam, DEMO_IDS.nadia]) await store.updateCircleConsent({ memberId, consent: { canBeAskedToHelp: false } })
+    for (const memberId of [DEMO_IDS.sam, DEMO_IDS.nadia]) await store.updateCircleConsent({ memberId, consent: { nudgeIfQuiet: false, canBeAskedToHelp: true } })
     await expect(store.nudgeCircle({ motherId: DEMO_IDS.maya, nurseId: DEMO_IDS.priya, wording: 'remind' })).rejects.toThrow(
-      /has not allowed her nurse to text anyone/,
+      /nobody in her circle who agreed to be texted when she goes quiet/,
     )
   })
 

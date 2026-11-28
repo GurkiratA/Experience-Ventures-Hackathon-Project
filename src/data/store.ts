@@ -88,6 +88,8 @@ export interface NewCircleMember {
   phone: string
   /** Defaults to the most private choice: nobody nudged, nothing shared, the nurse texts nobody. */
   consent?: Partial<CircleConsent>
+  /** Who added them; the welcome text says so. Defaults to her. */
+  addedBy?: 'mother' | 'nurse'
 }
 
 /** What her nurse fills in at set-up. Under a minute: no hospital record is connected yet. */

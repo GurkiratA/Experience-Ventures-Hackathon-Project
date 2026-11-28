@@ -54,7 +54,7 @@ export const circleStrings = {
         short: 'Texts',
         row: (name: string) => `Text ${name} if I go quiet`,
         question: (name: string) => `Text ${name} if you go quiet?`,
-        detail: (days: number) => `After ${days} days with no check-in.`,
+        detail: (days: number) => `After ${days} days with no check-in. Your nurse can also text them a short note.`,
       },
       canBeAskedToHelp: {
         short: 'Nurse',

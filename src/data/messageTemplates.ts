@@ -13,8 +13,10 @@ export const CIRCLE_MESSAGE_TEMPLATES = {
     `Hi ${p.member.name}, ${firstName(p.mother)} has had a few hard days. Could you take one thing off her plate today? A meal, the dishes or an hour with the baby so she can rest.`,
   'nurse-nudge': (p: { mother: Mother; member: CircleMember; nurse?: Nurse; wording: NurseNudgeWording }) =>
     `Hi ${p.member.name}, ${p.nurse ? `Nurse ${p.nurse.name}` : 'her nurse'} here. ${nurseNudgeLine(p.wording, p.mother)}`,
-  welcome: (p: { mother: Mother; member: CircleMember }) =>
-    `Hi ${p.member.name}, ${firstName(p.mother)} added you to her circle for the six weeks after her baby's birth. If she could use a hand, you'll get a text here.`,
+  welcome: (p: { mother: Mother; member: CircleMember; addedBy?: 'mother' | 'nurse' }) =>
+    p.addedBy === 'nurse'
+      ? `Hi ${p.member.name}, you're ${firstName(p.mother)}'s contact for the six weeks after her baby's birth. If she could use a hand, you'll get a text here.`
+      : `Hi ${p.member.name}, ${firstName(p.mother)} added you to her circle for the six weeks after her baby's birth. If she could use a hand, you'll get a text here.`,
 } satisfies Record<CircleMessage['reason'], (p: never) => string>
 
 /**

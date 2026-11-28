@@ -346,9 +346,9 @@ export function createLocalStore(options: LocalStoreOptions = {}): DemoStore {
       let recipients: CircleMember[] = []
       commit((d) => {
         const mother = requireMother(d, motherId)
-        recipients = d.circle.filter((c) => c.motherId === motherId && c.consent.canBeAskedToHelp).map((c) => ({ ...c }))
+        recipients = d.circle.filter((c) => c.motherId === motherId && c.consent.nudgeIfQuiet).map((c) => ({ ...c }))
         if (recipients.length === 0) {
-          throw new Error(`localStore: ${mother.id} has not allowed her nurse to text anyone in her circle`)
+          throw new Error(`localStore: ${mother.id} has nobody in her circle who agreed to be texted when she goes quiet`)
         }
         const at = nowIso(d)
         action = {
@@ -409,7 +409,7 @@ export function createLocalStore(options: LocalStoreOptions = {}): DemoStore {
       return saved!
     },
 
-    async addCircleMember({ motherId, name, relationship, phone, consent }) {
+    async addCircleMember({ motherId, name, relationship, phone, consent, addedBy }) {
       let saved: CircleMember | undefined
       commit((d) => {
         const mother = requireMother(d, motherId)
@@ -424,7 +424,7 @@ export function createLocalStore(options: LocalStoreOptions = {}): DemoStore {
           memberId: saved.id,
           at: nowIso(d),
           reason: 'welcome',
-          text: CIRCLE_MESSAGE_TEMPLATES.welcome({ mother, member: saved }),
+          text: CIRCLE_MESSAGE_TEMPLATES.welcome({ mother, member: saved, addedBy }),
         })
       })
       return saved!

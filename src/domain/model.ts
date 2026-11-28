@@ -67,7 +67,7 @@ export interface CircleConsent {
   seesCheckInStatus: boolean
   /** Gets a gentle note after a run of low check-ins. Off unless she turns it on. Never worded as a diagnosis. */
   shareMood: boolean
-  /** Her nurse may text this person a short nudge ("Can you look in on Maya today?"). No health details. */
+  /** Asked to help when she needs it. Her nurse's nudge goes to people with nudgeIfQuiet. */
   canBeAskedToHelp: boolean
 }
 

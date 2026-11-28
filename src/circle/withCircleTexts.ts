@@ -86,7 +86,7 @@ export function withCircleTexts(store: DemoStore, sender: TextSender = createSto
           motherId: mother.id,
           memberId: member.id,
           reason: 'welcome',
-          text: CIRCLE_MESSAGE_TEMPLATES.welcome({ mother, member }),
+          text: CIRCLE_MESSAGE_TEMPLATES.welcome({ mother, member, addedBy: input.addedBy }),
         })
       }
       return member

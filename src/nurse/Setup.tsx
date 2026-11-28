@@ -1,7 +1,7 @@
 import { Check, UserPlus } from 'lucide-react'
 import { type FormEvent, type ReactNode, useId, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
-import type { BirthType, WatchItem } from '@/domain'
+import type { BirthType, Mother, WatchItem } from '@/domain'
 import { WATCH_ITEMS } from '@/domain'
 import { useStore, useToday } from '@/data'
 import { addDays } from '@/lib/dates'
@@ -33,6 +33,7 @@ export function Setup() {
   const [errors, setErrors] = useState<Errors>({})
   const [busy, setBusy] = useState(false)
   const nameRef = useRef<HTMLInputElement>(null)
+  const created = useRef<Mother | null>(null)
   const ids = { name: useId(), date: useId(), type: useId(), note: useId(), cName: useId(), cPhone: useId(), err: useId() }
 
   const toggle = (item: WatchItem) =>
@@ -56,21 +57,24 @@ export function Setup() {
     }
     setBusy(true)
     try {
-      const mother = await store.addMother({
-        name,
-        birthDate,
-        birthType: birthType!,
-        nurseId: NURSE_ID,
-        watch: watch === 'none' ? [] : watch,
-        note,
-      })
+      const mother =
+        created.current ??
+        (created.current = await store.addMother({
+          name,
+          birthDate,
+          birthType: birthType!,
+          nurseId: NURSE_ID,
+          watch: watch === 'none' ? [] : watch,
+          note,
+        }))
       if (contactName.trim()) {
         await store.addCircleMember({
           motherId: mother.id,
           name: contactName,
           relationship: 'other',
           phone: contactPhone,
-          consent: { nudgeIfQuiet: true, canBeAskedToHelp: true },
+          consent: { nudgeIfQuiet: true },
+          addedBy: 'nurse',
         })
       }
       await navigate(`/nurse/mother/${mother.id}/ready`)

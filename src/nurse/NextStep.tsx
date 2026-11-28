@@ -130,8 +130,9 @@ function StepForm({ kind, mother, nurse, openReports, members, onCancel, onSaved
   const [text, setText] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const messageSent = useRef(false)
   const name = firstName(mother)
-  const recipients = members.filter((m) => m.consent.canBeAskedToHelp)
+  const recipients = members.filter((m) => m.consent.nudgeIfQuiet)
   const names = recipients.map((m) => m.name).join(', ')
   const reportIds = openReports.map((r) => r.id)
 
@@ -153,7 +154,10 @@ function StepForm({ kind, mother, nurse, openReports, members, onCancel, onSaved
           })
           break
         case 'message':
-          await store.sendNurseMessage({ ...base, from: 'nurse', text })
+          if (!messageSent.current) {
+            await store.sendNurseMessage({ ...base, from: 'nurse', text })
+            messageSent.current = true
+          }
           await recordNurseAction(store, { ...base, kind: 'messaged', reportIds })
           break
         case 'nudge':

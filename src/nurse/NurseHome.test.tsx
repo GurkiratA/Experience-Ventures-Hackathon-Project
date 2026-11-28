@@ -248,7 +248,7 @@ describe('nurse screen: set up a mother', () => {
     expect(store.getSnapshot().circle.find((c) => c.motherId === ana.id)).toMatchObject({
       name: 'Leo',
       phone: '555-0123',
-      consent: { nudgeIfQuiet: true, canBeAskedToHelp: true, seesCheckInStatus: false, shareMood: false },
+      consent: { nudgeIfQuiet: true, canBeAskedToHelp: false, seesCheckInStatus: false, shareMood: false },
     })
     expect(within(list()).getByText('Ana P.')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Her link/ })).toHaveAttribute('href', motherLinkPath(ana.id))
