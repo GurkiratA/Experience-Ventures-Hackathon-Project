@@ -1,5 +1,5 @@
 import { toIsoDate } from '@/lib/dates'
-import { CHANNEL_NAME, STORAGE_KEY, createLocalStore } from './localStore'
+import { CHANNEL_NAME, MAX_KEPT_PHOTOS, STORAGE_KEY, createLocalStore } from './localStore'
 import { DEMO_IDS } from './seed'
 import { dayFor, latestNurseActionForMother, messagesForMember, motherById, tasksForMember } from './selectors'
 
@@ -272,5 +272,36 @@ describe('local store: the nurse list stays on the story', () => {
     const q = buildNurseQueue({ ...store.getSnapshot(), today: toIsoDate(store.now()) })
     expect(q[0]?.mother.name).toBe('Maya R.')
     expect(q[0]?.tone).toBe('urgent')
+  })
+})
+
+describe('local store: photo measurements', () => {
+  const answers = { clot: 'loonie', pad: null, rightNow: 'neither' } as const
+  const photo = { dataUrl: 'data:image/jpeg;base64,AAAA', width: 4, height: 3, outlines: [[{ x: 1, y: 1 }]] }
+
+  it('keeps how each answer was found, and her photo when she sent it', async () => {
+    const store = createLocalStore({ storage: null, channel: null, realNow })
+    const report = await store.submitBleedingReport({
+      motherId: DEMO_IDS.maya,
+      answers,
+      measurement: { checked: 'clot', origin: { clot: 'photo', rightNow: 'hand' }, photo },
+    })
+    expect(report.measurement?.origin.clot).toBe('photo')
+    expect(report.measurement?.photo?.dataUrl).toBe(photo.dataUrl)
+  })
+
+  it(`keeps photos on the latest ${MAX_KEPT_PHOTOS} reports only`, async () => {
+    const store = createLocalStore({ storage: null, channel: null, realNow })
+    for (let i = 0; i <= MAX_KEPT_PHOTOS; i++) {
+      await store.submitBleedingReport({
+        motherId: DEMO_IDS.maya,
+        answers,
+        measurement: { checked: 'clot', origin: { clot: 'photo', rightNow: 'hand' }, photo },
+      })
+    }
+    const withPhoto = store.getSnapshot().reports.filter((r) => r.kind === 'bleeding' && r.measurement?.photo)
+    const measured = store.getSnapshot().reports.filter((r) => r.kind === 'bleeding' && r.measurement)
+    expect(withPhoto).toHaveLength(MAX_KEPT_PHOTOS)
+    expect(measured).toHaveLength(MAX_KEPT_PHOTOS + 1)
   })
 })

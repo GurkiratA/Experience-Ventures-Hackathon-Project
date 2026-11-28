@@ -122,9 +122,67 @@ interface ReportBase {
   callTappedAt?: IsoDateTime
 }
 
+/** Where one bleeding answer came from: measured from a photo (kept or changed by her), or picked by hand. */
+export type AnswerOrigin = 'photo' | 'photo-changed' | 'hand'
+
+export interface PhotoPoint {
+  x: number
+  y: number
+}
+
+/**
+ * Her photo of the clot or pad beside the card, shrunk to about 100 KB or less.
+ * Kept only when she chose "Send with photo".
+ */
+export interface BleedingPhoto {
+  /** JPEG data URL. */
+  dataUrl: string
+  width: number
+  height: number
+  /** The measured outlines drawn on it, in this photo's pixels: the clot, or the pad then its stain. */
+  outlines: PhotoPoint[][]
+  /** The clot's longest width as a line, in this photo's pixels. */
+  widthLine?: [PhotoPoint, PhotoPoint]
+}
+
+/** What a photo beside the card measured, before she confirmed or changed it. */
+export type PhotoMeasure =
+  | {
+      kind: 'clot'
+      size: ClotSize
+      /** Longest width on the table, mm. */
+      longestMm: number
+      /** The clot's outline in mm, centred on 0,0, for drawing beside the card's outlines. */
+      outlineMm: PhotoPoint[]
+    }
+  | {
+      kind: 'pad'
+      fill: PadFill
+      /** Stained share of the pad, 0 to 1. */
+      share: number
+    }
+
+/** How the bleeding answers were found. Absent on reports from before photo measuring. */
+export interface BleedingMeasurement {
+  /** What she checked: a clot or her pad. */
+  checked: 'clot' | 'pad'
+  /** Per answer: from the photo or by hand, and whether she changed a measured value. */
+  origin: {
+    clot?: AnswerOrigin
+    padFill?: AnswerOrigin
+    timeOnPad?: AnswerOrigin
+    rightNow: AnswerOrigin
+  }
+  /** What the photo measured. Absent when she answered by hand. */
+  measured?: PhotoMeasure
+  /** Her photo with the outline. Present only when she chose "Send with photo". */
+  photo?: BleedingPhoto
+}
+
 export interface BleedingReport extends ReportBase {
   kind: 'bleeding'
   answers: BleedingAnswers
+  measurement?: BleedingMeasurement
 }
 
 export interface HeadacheReport extends ReportBase {

@@ -1,0 +1,439 @@
+import type { PadFill } from '@/domain'
+import { CARD_MM, type ClotStep } from './cardGeometry'
+import { type CardFix, findCard } from './findCard'
+import { type Point, applyHomography, areaScale } from './homography'
+import { clotNearEdge, clotStepFor, padFillFor, padNearEdge } from './steps'
+import { type RgbaImage, diameter, labelComponents, polygonArea, regionStats, simplifyClosed, smoothRgb, traceOuter } from './vision'
+
+/**
+ * Measuring a clot or a pad from one photo taken beside the printed card. Plain
+ * image processing, entirely on the phone: find the card's four marks, map the
+ * table onto the card's millimetres, then measure the red region beside the card.
+ * Never a guess: when the card is not clearly in view, or the picture does not
+ * measure cleanly, the result says so and she answers by hand.
+ */
+
+/** Why a photo gave no measurement. */
+export type ScanProblem =
+  /** The card's four marks are not all clearly in view. */
+  | 'no-card'
+  /** Nothing red beside the card. */
+  | 'nothing'
+  /** The clot or pad runs off the edge of the photo. */
+  | 'cut-off'
+  /** Something is there but it does not measure cleanly (touching the card, on a white surface, odd shape). */
+  | 'unclear'
+
+export interface ClotReading {
+  kind: 'clot'
+  /** Longest width in millimetres. */
+  longestMm: number
+  step: ClotStep
+  /** The clot's outline, in image pixels. */
+  outline: Point[]
+  /** The longest width as a line, in image pixels. */
+  widthLine: [Point, Point]
+  /** The outline in millimetres, centred on 0,0, for drawing beside the card's outlines. */
+  outlineMm: Point[]
+}
+
+export interface PadReading {
+  kind: 'pad'
+  /** Stained share of the pad, 0 to 1. */
+  share: number
+  fill: PadFill
+  /** The pad's outline, in image pixels. */
+  padOutline: Point[]
+  /** The stain's outlines, largest first, in image pixels. */
+  stainOutlines: Point[][]
+}
+
+export type Reading = ClotReading | PadReading
+
+export type ScanResult =
+  /** Measured, and clear of every step edge. */
+  | { status: 'measured'; reading: Reading; card: Point[] }
+  /** Measured, but too close to the edge between two steps to call: she chooses. */
+  | { status: 'unsure'; reading: Reading; card: Point[] }
+  | { status: 'failed'; problem: ScanProblem; card?: Point[] }
+
+/** Smallest red region that counts, in mm² (smaller specks are noise). */
+const MIN_RED_MM2 = 3
+/** The card plus this margin is never searched, in mm. */
+const CARD_MARGIN_MM = 4
+/** A pad's plausible area, in mm² (a liner to an overnight pad). */
+const PAD_AREA_MM2 = { min: 2500, max: 90_000 }
+/** A pad is long and narrow: longest width² / area at least this (a square is 2). */
+const PAD_ELONGATION = 2.3
+/** A clot's area at least this share of a circle as wide as its longest width. */
+const CLOT_FILL = 0.25
+const CLOT_MAX_MM = 150
+/** Beyond this distance from the card's centre the map stretches too far to trust, in mm. */
+const MAX_REACH_MM = 300
+
+export function measurePhoto(img: RgbaImage): ScanResult {
+  const fix = findCard(img)
+  if (!fix) return { status: 'failed', problem: 'no-card' }
+  const card = fix.corners
+  const fail = (problem: ScanProblem): ScanResult => ({ status: 'failed', problem, card })
+
+  const { width: w, height: h } = img
+  const px = pixelClasses(img, fix)
+
+  // The biggest red region beside the card.
+  const reds = labelComponents(px.red, w, h, true)
+  if (reds.count === 0) return fail('nothing')
+  const rs = regionStats(reds, w, h)
+  let main = 0
+  let mainMm2 = 0
+  for (let l = 1; l <= reds.count; l++) {
+    const mm2 = rs.area[l]! * areaScale(fix.toCard, rs.cx[l]!, rs.cy[l]!)
+    if (mm2 > mainMm2) {
+      mainMm2 = mm2
+      main = l
+    }
+  }
+  if (mainMm2 < MIN_RED_MM2) return fail('nothing')
+  if (rs.border[main]) return fail('cut-off')
+  const centre = applyHomography(fix.toCard, { x: rs.cx[main]!, y: rs.cy[main]! })
+  if (Math.hypot(centre.x - CARD_MM.width / 2, centre.y - CARD_MM.height / 2) > MAX_REACH_MM) return fail('unclear')
+
+  const inMain = (x: number, y: number) => x >= 0 && y >= 0 && x < w && y < h && reds.labels[y * w + x] === main
+  if (touches(inMain, rs, main, (x, y) => px.blocked[y * w + x] === 1)) return fail('unclear')
+
+  const pad = findPad(img, fix, px, reds.labels, main, rs)
+  if (pad.kind === 'pad') {
+    const status = padNearEdge(pad.reading.share) ? 'unsure' : 'measured'
+    return { status, reading: pad.reading, card }
+  }
+  if (pad.kind === 'on-white') return fail('unclear')
+
+  const clot = measureClot(fix, inMain, rs, main)
+  if (!clot) return fail('unclear')
+  return { status: clotNearEdge(clot.longestMm) ? 'unsure' : 'measured', reading: clot, card }
+}
+
+interface PixelClasses {
+  /** Blood-red beside the card. */
+  red: Uint8Array
+  /** Pale red: where a stain fades into the pad's white. */
+  pink: Uint8Array
+  /** Near-colourless and not dark, like paper or a pad. */
+  neutral: Uint8Array
+  /** Brightness against the card's paper: 0 to 1.7 stored as 0 to 255. */
+  value: Uint8Array
+  /** On the card or its margin: never searched. */
+  blocked: Uint8Array
+}
+
+/** `value` units: the card's paper is VALUE_WHITE. */
+const VALUE_WHITE = 150
+
+/**
+ * Colours are read against the card's own paper, so warm lamps, cool daylight and
+ * dim rooms all look the same to the rules below.
+ */
+export function pixelClasses(img: RgbaImage, fix: CardFix): PixelClasses {
+  const { width: w, height: h } = img
+  // A 3 x 3 average first: camera noise in dim light would otherwise scatter dark red into other hues.
+  const data = smoothRgb(img)
+  const n = w * h
+  const red = new Uint8Array(n)
+  const pink = new Uint8Array(n)
+  const neutral = new Uint8Array(n)
+  const value = new Uint8Array(n)
+  const blocked = new Uint8Array(n)
+  const m = CARD_MARGIN_MM
+  const zone = [
+    { x: -m, y: -m },
+    { x: CARD_MM.width + m, y: -m },
+    { x: CARD_MM.width + m, y: CARD_MM.height + m },
+    { x: -m, y: CARD_MM.height + m },
+  ].map((p) => applyHomography(fix.toImage, p))
+  const edges = zone.map((a, i) => {
+    const b = zone[(i + 1) % 4]!
+    return { ax: a.x, ay: a.y, dx: b.x - a.x, dy: b.y - a.y }
+  })
+  const zx0 = Math.max(0, Math.floor(Math.min(...zone.map((p) => p.x))))
+  const zx1 = Math.min(w - 1, Math.ceil(Math.max(...zone.map((p) => p.x))))
+  const zy0 = Math.max(0, Math.floor(Math.min(...zone.map((p) => p.y))))
+  const zy1 = Math.min(h - 1, Math.ceil(Math.max(...zone.map((p) => p.y))))
+  const [wr, wg, wb] = fix.white
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x
+      if (x >= zx0 && x <= zx1 && y >= zy0 && y <= zy1 && insideEdges(edges, x, y)) {
+        blocked[i] = 1
+        continue
+      }
+      const o = i * 3
+      const r = data[o]! / wr
+      const g = data[o + 1]! / wg
+      const b = data[o + 2]! / wb
+      const max = Math.max(r, g, b)
+      const min = Math.min(r, g, b)
+      const c = max - min
+      const s = max > 0 ? c / max : 0
+      value[i] = Math.min(255, Math.round(max * VALUE_WHITE))
+      if (max === r && c > 0) {
+        const hue = (60 * (g - b)) / c
+        if (hue >= -25 && hue <= 15) {
+          if (c >= 0.1 && s >= 0.45 && max >= 0.07) {
+            red[i] = 1
+            continue
+          }
+          if (s > 0.12 && max >= 0.45) {
+            pink[i] = 1
+            continue
+          }
+        }
+      }
+      // Clipped to white by the camera: its true colour is lost, but it is white.
+      const clipped = data[o]! >= 248 && data[o + 1]! >= 248 && data[o + 2]! >= 248
+      if ((s <= 0.12 || clipped) && max >= 0.4) neutral[i] = 1
+    }
+  }
+  return { red, pink, neutral, value, blocked }
+}
+
+function insideEdges(edges: { ax: number; ay: number; dx: number; dy: number }[], x: number, y: number): boolean {
+  let sign = 0
+  for (const e of edges) {
+    const c = e.dx * (y - e.ay) - e.dy * (x - e.ax)
+    const s = c > 0 ? 1 : c < 0 ? -1 : 0
+    if (s === 0) continue
+    if (sign === 0) sign = s
+    else if (s !== sign) return false
+  }
+  return true
+}
+
+/** Whether a region has a pixel next to one that passes `other`. */
+function touches(
+  inside: (x: number, y: number) => boolean,
+  rs: ReturnType<typeof regionStats>,
+  l: number,
+  other: (x: number, y: number) => boolean,
+): boolean {
+  for (let y = rs.minY[l]!; y <= rs.maxY[l]!; y++) {
+    for (let x = rs.minX[l]!; x <= rs.maxX[l]!; x++) {
+      if (!inside(x, y)) continue
+      if (other(x - 1, y) || other(x + 1, y) || other(x, y - 1) || other(x, y + 1)) return true
+    }
+  }
+  return false
+}
+
+type PadSearch = { kind: 'pad'; reading: PadReading } | { kind: 'not-a-pad' } | { kind: 'on-white' }
+
+/** Brightest share of the white that touches the stain, taken as the pad's own white. */
+const PAD_LEVEL_QUANTILE = 0.8
+/** White touching the stain counts as pad when at least this bright against the pad's white. */
+const PAD_ENTRY = 0.7
+/** No pad pixel darker than this share of the pad's white, however gently the light fades. */
+const PAD_FLOOR = 0.62
+/** Between two pad pixels, brightness may change by at most this share (soft light passes, a pad's edge does not). */
+const PAD_STEP = 0.1
+
+/**
+ * A pad is the white, colourless region that holds the stain. It grows out from
+ * the stain across white whose brightness changes smoothly, so uneven light
+ * passes but the pad's edge stops it. It must close before the photo's edge
+ * (else the surface is as white as the pad and the pad's size is unknown) and be
+ * long and narrow.
+ */
+function findPad(img: RgbaImage, fix: CardFix, px: PixelClasses, redLabels: Int32Array, main: number, rs: ReturnType<typeof regionStats>): PadSearch {
+  const { width: w, height: h } = img
+  // The pad's white: the brightest of the colourless pixels just outside the stain's faded edge.
+  const reach = 4
+  const touching: number[] = []
+  for (let y = Math.max(reach, rs.minY[main]! - reach); y <= Math.min(h - 1 - reach, rs.maxY[main]! + reach); y++)
+    for (let x = Math.max(reach, rs.minX[main]! - reach); x <= Math.min(w - 1 - reach, rs.maxX[main]! + reach); x++) {
+      const i = y * w + x
+      if (!px.neutral[i]) continue
+      let near = false
+      for (let d = 1; d <= reach && !near; d++)
+        near = redLabels[i - d] === main || redLabels[i + d] === main || redLabels[i - d * w] === main || redLabels[i + d * w] === main
+      if (near) touching.push(px.value[i]!)
+    }
+  if (touching.length < 12) return { kind: 'not-a-pad' }
+  touching.sort((a, b) => a - b)
+  const padLevel = touching[Math.floor(touching.length * PAD_LEVEL_QUANTILE)]!
+  const entry = padLevel * PAD_ENTRY
+
+  // Grow from the stain across pad white.
+  const region = new Uint8Array(w * h)
+  const queue = new Int32Array(w * h)
+  let head = 0
+  let tail = 0
+  for (let y = rs.minY[main]!; y <= rs.maxY[main]!; y++)
+    for (let x = rs.minX[main]!; x <= rs.maxX[main]!; x++) {
+      const i = y * w + x
+      if (redLabels[i] === main) {
+        region[i] = 1
+        queue[tail++] = i
+      }
+    }
+  const stainPixels = tail
+  let leaked = false
+  let minX = w
+  let maxX = 0
+  let minY = h
+  let maxY = 0
+  while (head < tail) {
+    const i = queue[head++]!
+    const x = i % w
+    const y = (i - x) / w
+    if (x < minX) minX = x
+    if (x > maxX) maxX = x
+    if (y < minY) minY = y
+    if (y > maxY) maxY = y
+    if (x === 0 || y === 0 || x === w - 1 || y === h - 1) {
+      leaked = true
+      break
+    }
+    const fromStain = px.red[i] === 1 || px.pink[i] === 1
+    const v = px.value[i]!
+    for (const j of [i - 1, i + 1, i - w, i + w]) {
+      if (region[j] || px.blocked[j]) continue
+      let ok = px.red[j] === 1 || px.pink[j] === 1
+      if (!ok && px.neutral[j]) {
+        const vj = px.value[j]!
+        ok = fromStain ? vj >= entry : Math.abs(vj - v) <= v * PAD_STEP && vj >= padLevel * PAD_FLOOR
+      }
+      if (ok) {
+        region[j] = 1
+        queue[tail++] = j
+      }
+    }
+  }
+  // No closed pad around a stain on white: a white surface, or a pad running off the photo.
+  if (leaked) return padLevel >= VALUE_WHITE * 0.75 ? { kind: 'on-white' } : { kind: 'not-a-pad' }
+  if (tail - stainPixels < 12) return { kind: 'not-a-pad' } // nothing white around it
+
+  fillHoles(region, w, minX, maxX, minY, maxY)
+  let padMm2 = 0
+  let stainMm2 = 0
+  for (let y = minY; y <= maxY; y++)
+    for (let x = minX; x <= maxX; x++) {
+      const i = y * w + x
+      if (!region[i]) continue
+      const a = areaScale(fix.toCard, x, y)
+      padMm2 += a
+      if (px.red[i]) stainMm2 += a
+      else if (px.pink[i]) stainMm2 += a / 2
+    }
+  if (padMm2 < PAD_AREA_MM2.min || padMm2 > PAD_AREA_MM2.max) return { kind: 'not-a-pad' }
+
+  const inRegion = (x: number, y: number) => x >= 0 && y >= 0 && x < w && y < h && region[y * w + x] === 1
+  const start = firstIn(region, w, minX, maxX, minY, maxY)
+  const outline = traceOuter(inRegion, start)
+  const longest = diameter(outline.map((p) => applyHomography(fix.toCard, p))).length
+  if ((longest * longest) / padMm2 < PAD_ELONGATION) return { kind: 'not-a-pad' }
+
+  const share = Math.min(1, stainMm2 / padMm2)
+  return {
+    kind: 'pad',
+    reading: {
+      kind: 'pad',
+      share,
+      fill: padFillFor(share),
+      padOutline: simplifyClosed(outline, 1.2),
+      stainOutlines: stainOutlines(redLabels, rs, region, w, h, fix),
+    },
+  }
+}
+
+/** Marks every pixel enclosed by the region as part of it. */
+function fillHoles(region: Uint8Array, w: number, minX: number, maxX: number, minY: number, maxY: number) {
+  const bw = maxX - minX + 1
+  const bh = maxY - minY + 1
+  const outside = new Uint8Array(bw * bh)
+  const queue = new Int32Array(bw * bh)
+  let tail = 0
+  const seed = (bx: number, by: number) => {
+    const k = by * bw + bx
+    if (outside[k] || region[(by + minY) * w + bx + minX]) return
+    outside[k] = 1
+    queue[tail++] = k
+  }
+  for (let bx = 0; bx < bw; bx++) {
+    seed(bx, 0)
+    seed(bx, bh - 1)
+  }
+  for (let by = 0; by < bh; by++) {
+    seed(0, by)
+    seed(bw - 1, by)
+  }
+  for (let head = 0; head < tail; head++) {
+    const k = queue[head]!
+    const bx = k % bw
+    const by = (k - bx) / bw
+    if (bx > 0) seed(bx - 1, by)
+    if (bx < bw - 1) seed(bx + 1, by)
+    if (by > 0) seed(bx, by - 1)
+    if (by < bh - 1) seed(bx, by + 1)
+  }
+  for (let by = 0; by < bh; by++)
+    for (let bx = 0; bx < bw; bx++) if (!outside[by * bw + bx]) region[(by + minY) * w + bx + minX] = 1
+}
+
+function firstIn(mask: Uint8Array, w: number, minX: number, maxX: number, minY: number, maxY: number): Point {
+  for (let y = minY; y <= maxY; y++) for (let x = minX; x <= maxX; x++) if (mask[y * w + x]) return { x, y }
+  return { x: minX, y: minY }
+}
+
+/** Outlines of the red regions inside the pad, largest first (at most six). */
+function stainOutlines(labels: Int32Array, rs: ReturnType<typeof regionStats>, region: Uint8Array, w: number, h: number, fix: CardFix): Point[][] {
+  const inside: number[] = []
+  for (let l = 1; l < rs.area.length; l++) {
+    if (!rs.area[l] || rs.first[l]! < 0 || !region[rs.first[l]!]) continue
+    if (rs.area[l]! * areaScale(fix.toCard, rs.cx[l]!, rs.cy[l]!) >= MIN_RED_MM2) inside.push(l)
+  }
+  inside.sort((a, b) => rs.area[b]! - rs.area[a]!)
+  return inside.slice(0, 6).map((l) => {
+    const first = rs.first[l]!
+    const start = { x: first % w, y: Math.floor(first / w) }
+    const inL = (x: number, y: number) => x >= 0 && y >= 0 && x < w && y < h && labels[y * w + x] === l
+    return simplifyClosed(traceOuter(inL, start), 1)
+  })
+}
+
+/** The clot's longest width, measured on the table in millimetres. */
+function measureClot(
+  fix: CardFix,
+  inMain: (x: number, y: number) => boolean,
+  rs: ReturnType<typeof regionStats>,
+  main: number,
+): ClotReading | null {
+  const start = firstPixel(rs, main, inMain)
+  const outline = traceOuter(inMain, start)
+  const toMm = new Map<Point, Point>()
+  const mmPoints = outline.map((p) => {
+    const q = applyHomography(fix.toCard, p)
+    toMm.set(q, p)
+    return q
+  })
+  const d = diameter(mmPoints)
+  // Outline points are pixel centres: the true edge lies about half a pixel further out at each end.
+  const mmPerPx = Math.sqrt(areaScale(fix.toCard, rs.cx[main]!, rs.cy[main]!))
+  const longestMm = d.length + mmPerPx
+  const areaMm = polygonArea(mmPoints) + (d.length * mmPerPx) / 2
+  if (longestMm > CLOT_MAX_MM || areaMm < CLOT_FILL * (Math.PI / 4) * longestMm * longestMm) return null
+  const cx = mmPoints.reduce((s, p) => s + p.x, 0) / mmPoints.length
+  const cy = mmPoints.reduce((s, p) => s + p.y, 0) / mmPoints.length
+  const simple = simplifyClosed(outline, 1)
+  return {
+    kind: 'clot',
+    longestMm,
+    step: clotStepFor(longestMm),
+    outline: simple,
+    widthLine: [toMm.get(d.a) ?? outline[0]!, toMm.get(d.b) ?? outline[0]!],
+    outlineMm: simplifyClosed(mmPoints, 0.3).map((p) => ({ x: p.x - cx, y: p.y - cy })),
+  }
+}
+
+function firstPixel(rs: ReturnType<typeof regionStats>, l: number, inside: (x: number, y: number) => boolean): Point {
+  for (let y = rs.minY[l]!; y <= rs.maxY[l]!; y++) for (let x = rs.minX[l]!; x <= rs.maxX[l]!; x++) if (inside(x, y)) return { x, y }
+  return { x: rs.minX[l]!, y: rs.minY[l]! }
+}
