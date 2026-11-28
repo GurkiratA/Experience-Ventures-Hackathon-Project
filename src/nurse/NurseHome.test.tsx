@@ -8,6 +8,7 @@ import type { DemoStore } from '@/data'
 import { ThemeProvider } from '@/ui'
 import { motherIdFromCode, motherLinkPath, motherPhonePath } from './motherLink'
 import { NurseHome } from './NurseHome'
+import { circleRows } from './nurseView'
 import { WhatHappened } from './WhatHappened'
 
 const realNow = () => new Date(2026, 10, 28, 20, 0)
@@ -190,7 +191,7 @@ describe('nurse screen: next step', () => {
     const sentTexts = () => nurseThreadFor(store.getSnapshot(), 'mother-rosa').filter((m) => m.from === 'nurse' && m.text === 'On my way.')
     await user.click(screen.getByRole('button', { name: 'Message her' }))
     await user.type(screen.getByRole('textbox', { name: 'Message to Rosa' }), 'On my way.')
-    await user.click(screen.getByRole('button', { name: 'Send' }))
+    await user.click(within(screen.getByRole('form', { name: 'Message her' })).getByRole('button', { name: 'Send' }))
     await screen.findByRole('alert')
     expect(sentTexts()).toHaveLength(1)
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
@@ -198,7 +199,7 @@ describe('nurse screen: next step', () => {
     const box = screen.getByRole('textbox', { name: 'Message to Rosa' })
     expect(box).toHaveValue('On my way.')
     expect(box).toHaveAttribute('readonly')
-    await user.click(screen.getByRole('button', { name: 'Send' }))
+    await user.click(within(screen.getByRole('form', { name: 'Message her' })).getByRole('button', { name: 'Send' }))
     await waitFor(() => expect(screen.getByRole('region', { name: 'Next step' })).toHaveTextContent(/Messaged her/))
     expect(sentTexts()).toHaveLength(1)
     expect(record).toHaveBeenCalled()
@@ -279,10 +280,8 @@ describe('nurse screen: set up a mother', () => {
     await waitFor(() => expect(store.getSnapshot().mothers.find((m) => m.id === ana.id)?.cardHandedOver).toBe(true))
     await user.click(screen.getByRole('link', { name: 'Done' }))
     expect(await screen.findByRole('heading', { level: 2, name: 'Ana P.' })).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Nudge her circle' }))
-    const step = screen.getByRole('form', { name: 'Nudge her circle' })
-    expect(within(step).getByText('She chose no one for nurse texts')).toBeInTheDocument()
-    expect(within(step).getByRole('button', { name: 'Send' })).toBeDisabled()
+    // A set-up contact is not on her nurse-text list until she picks them: there is no one to nudge yet.
+    expect(circleRows(store.getSnapshot().circle, store.getSnapshot().messages, ana.id).map((r) => r.canNudge)).toEqual([false])
   })
 
   it('her link is short and lands on her own phone view', () => {
