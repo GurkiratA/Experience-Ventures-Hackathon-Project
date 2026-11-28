@@ -75,3 +75,33 @@ describe('reset follows into every view', () => {
     expect(screen.getByRole('heading', { name: 'Recent birth' })).toBeInTheDocument()
   })
 })
+
+describe('demo scenes follow into every view', () => {
+  it("opens the bleeding check on the mother's phone for the bleeding beat", async () => {
+    const store = renderAt('/mother')
+    expect(await screen.findByRole('heading', { name: 'Hi Maya' })).toBeInTheDocument()
+
+    await act(() => store.loadScene('bleeding'))
+
+    expect(await screen.findByRole('heading', { name: 'What do you want to check?' })).toBeInTheDocument()
+  })
+
+  it('sends the mother home from another screen when a beat starts there', async () => {
+    const store = renderAt('/mother/er')
+    expect(await screen.findByRole('heading', { name: 'Recent birth' })).toBeInTheDocument()
+
+    await act(() => store.loadScene('quiet'))
+
+    expect(await screen.findByRole('heading', { name: 'Hi Maya' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Recent birth' })).not.toBeInTheDocument()
+  })
+
+  it("closes the open mother on the nurse screen for the nurse's beat", async () => {
+    const store = renderAt(`/nurse/mother/${DEMO_IDS.maya}`)
+    expect(await screen.findByRole('heading', { name: 'Maya R.' })).toBeInTheDocument()
+
+    await act(() => store.loadScene('nurse'))
+
+    expect(await screen.findByRole('heading', { name: 'Pick someone from the list' })).toBeInTheDocument()
+  })
+})
