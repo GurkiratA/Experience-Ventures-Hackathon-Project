@@ -1,6 +1,7 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
+import { vi } from 'vitest'
 import type { Mother, Report } from '@/domain'
 import { DEMO_IDS, StoreProvider, createLocalStore, latestNudgeForMember, latestNurseActionForMother, nurseThreadFor } from '@/data'
 import type { DemoStore } from '@/data'
@@ -181,6 +182,26 @@ describe('nurse screen: next step', () => {
     const s = store.getSnapshot()
     expect(nurseThreadFor(s, 'mother-rosa').at(-1)).toMatchObject({ from: 'nurse', nurseId: DEMO_IDS.priya, text: "I'll call you shortly." })
     expect(s.nurseActions.at(-1)).toMatchObject({ kind: 'messaged', reportId: 'report-rosa-headache' })
+  })
+
+  it('message her: when recording fails after sending, cancel and reopen does not send the message again', async () => {
+    const { store, user } = setup('/nurse/mother/mother-rosa')
+    const record = vi.spyOn(store, 'addNurseAction').mockRejectedValueOnce(new Error('offline'))
+    const sentTexts = () => nurseThreadFor(store.getSnapshot(), 'mother-rosa').filter((m) => m.from === 'nurse' && m.text === 'On my way.')
+    await user.click(screen.getByRole('button', { name: 'Message her' }))
+    await user.type(screen.getByRole('textbox', { name: 'Message to Rosa' }), 'On my way.')
+    await user.click(screen.getByRole('button', { name: 'Send' }))
+    await screen.findByRole('alert')
+    expect(sentTexts()).toHaveLength(1)
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    await user.click(screen.getByRole('button', { name: 'Message her' }))
+    const box = screen.getByRole('textbox', { name: 'Message to Rosa' })
+    expect(box).toHaveValue('On my way.')
+    expect(box).toHaveAttribute('readonly')
+    await user.click(screen.getByRole('button', { name: 'Send' }))
+    await waitFor(() => expect(screen.getByRole('region', { name: 'Next step' })).toHaveTextContent(/Messaged her/))
+    expect(sentTexts()).toHaveLength(1)
+    expect(record).toHaveBeenCalled()
   })
 
   it('books a visit and sends her in, each with one Done', async () => {

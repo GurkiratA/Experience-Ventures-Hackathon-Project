@@ -39,6 +39,7 @@ export interface NextStepProps {
  */
 export function NextStep({ mother, nurse, step, openReports, members, latest }: NextStepProps) {
   const [open, setOpen] = useState<StepKind | null>(null)
+  const [sent, setSent] = useState<{ motherId: string; text: string } | null>(null)
   const baseId = useId()
   const doneRef = useRef<HTMLParagraphElement>(null)
   const buttonId = (kind: StepKind) => `${baseId}-${kind}`
@@ -71,8 +72,13 @@ export function NextStep({ mother, nurse, step, openReports, members, latest }: 
           nurse={nurse}
           openReports={openReports}
           members={members}
+          sentText={sent?.motherId === mother.id ? sent.text : null}
+          onSent={(text) => setSent({ motherId: mother.id, text })}
           onCancel={() => close(open)}
-          onSaved={() => close(open, true)}
+          onSaved={() => {
+            setSent(null)
+            close(open, true)
+          }}
         />
       ) : (
         <div className="flex flex-wrap items-center gap-3">
@@ -114,11 +120,13 @@ interface StepFormProps {
   nurse: Nurse
   openReports: readonly Report[]
   members: readonly CircleMember[]
+  sentText: string | null
+  onSent: (text: string) => void
   onCancel: () => void
   onSaved: () => void
 }
 
-function StepForm({ kind, mother, nurse, openReports, members, onCancel, onSaved }: StepFormProps) {
+function StepForm({ kind, mother, nurse, openReports, members, sentText, onSent, onCancel, onSaved }: StepFormProps) {
   const store = useStore()
   const now = useNow()
   const [slots] = useState(() => visitSlots(now))
@@ -127,10 +135,10 @@ function StepForm({ kind, mother, nurse, openReports, members, onCancel, onSaved
   const [visitPlace, setVisitPlace] = useState<VisitPlace>('home')
   const [sendPlace, setSendPlace] = useState<SendInPlace>('obstetrical-triage')
   const [wording, setWording] = useState<NurseNudgeWording>(NURSE_NUDGE_WORDINGS[0])
-  const [text, setText] = useState('')
+  const [text, setText] = useState(sentText ?? '')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const [messageSent, setMessageSent] = useState(false)
+  const messageSent = sentText !== null
   const name = firstName(mother)
   const recipients = members.filter((m) => m.consent.canBeAskedToHelp)
   const names = recipients.map((m) => m.name).join(', ')
@@ -156,7 +164,7 @@ function StepForm({ kind, mother, nurse, openReports, members, onCancel, onSaved
         case 'message':
           if (!messageSent) {
             await store.sendNurseMessage({ ...base, from: 'nurse', text })
-            setMessageSent(true)
+            onSent(text)
           }
           await recordNurseAction(store, { ...base, kind: 'messaged', reportIds })
           break
@@ -207,7 +215,7 @@ function StepForm({ kind, mother, nurse, openReports, members, onCancel, onSaved
       )}
       {kind === 'message' && (
         <div className="flex flex-col gap-2">
-          <Chips label={t.messages.quick} options={t.messages.quickReplies} onPick={setText} />
+          <Chips label={t.messages.quick} options={t.messages.quickReplies} onPick={(quick) => !messageSent && setText(quick)} />
           <textarea
             aria-label={s.messageLabel(name)}
             value={text}
