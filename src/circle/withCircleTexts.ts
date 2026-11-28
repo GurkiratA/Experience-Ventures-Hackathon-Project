@@ -17,7 +17,7 @@ export function nudgeInputFor(s: StoreSnapshot, motherId: string): NudgeInput | 
 
 /**
  * Wraps the store so every circle text goes through one sender: nudges after a
- * check-in or a missed day, a nurse's task, and a welcome text when she adds someone.
+ * check-in or a missed day, her nurse's nudge, and a welcome text when she adds someone.
  *
  * Pass a store created with `writesCircleTexts: false`, so the store itself writes none.
  * The texts are sent from the tab that made the change, after the change is saved:
@@ -60,22 +60,22 @@ export function withCircleTexts(store: DemoStore, sender: TextSender = createSto
       await sendDueNudges(store.getSnapshot().mothers.map((m) => m.id))
     },
 
-    async addCircleTask(input) {
-      const task = await store.addCircleTask(input)
+    async nudgeCircle(input) {
+      const result = await store.nudgeCircle(input)
       const s = store.getSnapshot()
-      const mother = motherById(s, task.motherId)
-      const member = s.circle.find((c) => c.id === task.memberId)
-      if (mother && member) {
-        const nurse = s.nurses.find((n) => n.id === task.createdBy)
-        await deliver({
-          motherId: mother.id,
-          memberId: member.id,
-          reason: 'task',
-          taskId: task.id,
-          text: CIRCLE_MESSAGE_TEMPLATES.task({ mother, member, nurse, text: task.text }),
-        })
+      const mother = motherById(s, input.motherId)
+      const nurse = s.nurses.find((n) => n.id === input.nurseId)
+      if (mother) {
+        for (const member of result.recipients) {
+          await deliver({
+            motherId: mother.id,
+            memberId: member.id,
+            reason: 'nurse-nudge',
+            text: CIRCLE_MESSAGE_TEMPLATES['nurse-nudge']({ mother, member, nurse, wording: input.wording }),
+          })
+        }
       }
-      return task
+      return result
     },
 
     async addCircleMember(input) {
@@ -86,7 +86,7 @@ export function withCircleTexts(store: DemoStore, sender: TextSender = createSto
           motherId: mother.id,
           memberId: member.id,
           reason: 'welcome',
-          text: CIRCLE_MESSAGE_TEMPLATES.welcome({ mother, member }),
+          text: CIRCLE_MESSAGE_TEMPLATES.welcome({ mother, member, addedBy: input.addedBy }),
         })
       }
       return member

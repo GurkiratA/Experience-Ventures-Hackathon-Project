@@ -65,7 +65,7 @@ describe('reset follows into every view', () => {
 
     await act(() => store.reset())
 
-    expect(await screen.findByRole('heading', { name: 'Pick someone from the list' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Pick a mother' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Maya R.' })).not.toBeInTheDocument()
   })
 
@@ -102,6 +102,6 @@ describe('demo scenes follow into every view', () => {
 
     await act(() => store.loadScene('nurse'))
 
-    expect(await screen.findByRole('heading', { name: 'Pick someone from the list' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Pick a mother' })).toBeInTheDocument()
   })
 })

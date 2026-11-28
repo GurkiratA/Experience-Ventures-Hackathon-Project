@@ -7,8 +7,6 @@ import type {
   CircleMember,
   CircleMessage,
   CircleRelationship,
-  CircleTask,
-  CircleTaskStatus,
   DailyCheckInAnswers,
   HeadacheAnswers,
   HeadacheReport,
@@ -16,10 +14,14 @@ import type {
   IncisionReport,
   IsoDate,
   IsoDateTime,
+  BirthType,
   Mother,
   Nurse,
   NurseAction,
+  NurseMessage,
+  NurseNudgeWording,
   Report,
+  WatchItem,
 } from '@/domain'
 import type { SceneId, SceneMarker } from './scenes'
 
@@ -48,8 +50,10 @@ export interface StoreSnapshot {
   checkIns: readonly CheckIn[]
   reports: readonly Report[]
   nurseActions: readonly NurseAction[]
-  circleTasks: readonly CircleTask[]
+  /** Texts to her circle (stand-in for real text messages). */
   messages: readonly CircleMessage[]
+  /** "Ask your nurse": messages between each mother and her nurse, separate from circle texts. */
+  nurseMessages: readonly NurseMessage[]
   /** Presenter only: the demo scene this data was loaded from (src/data/scenes.ts). Absent after a reset. */
   scene?: SceneMarker
 }
@@ -72,21 +76,11 @@ export interface NewNurseAction {
   noteToMother?: string
 }
 
-export interface NewCircleTask {
-  motherId: string
-  memberId: string
-  createdBy: string
-  /** Practical, no health details: "Drop off dinner today." */
-  text: string
-  dueAt?: IsoDateTime
-}
-
 export interface NewCircleMessage {
   motherId: string
   memberId: string
   reason: CircleMessage['reason']
   text: string
-  taskId?: string
 }
 
 export interface NewCircleMember {
@@ -95,8 +89,36 @@ export interface NewCircleMember {
   relationship: CircleRelationship
   /** Fictional, display only. */
   phone: string
-  /** Defaults to the most private choice: nobody nudged, nothing shared, no tasks. */
+  /** Defaults to the most private choice: nobody nudged, nothing shared, the nurse texts nobody. */
   consent?: Partial<CircleConsent>
+  /** Who added them; the welcome text says so. Defaults to her. */
+  addedBy?: 'mother' | 'nurse'
+}
+
+/** What her nurse fills in at set-up. Under a minute: no hospital record is connected yet. */
+export interface NewMother {
+  name: string
+  birthDate: IsoDate
+  birthType: BirthType
+  nurseId: string
+  watch?: WatchItem[]
+  note?: string
+}
+
+export interface NewNurseMessage {
+  motherId: string
+  from: NurseMessage['from']
+  /** Required when `from` is "nurse". */
+  nurseId?: string
+  text: string
+}
+
+export interface NewCircleNudge {
+  motherId: string
+  nurseId: string
+  wording: NurseNudgeWording
+  /** Words on her phone about this nudge. Absent keeps it off her screen. */
+  noteToMother?: string
 }
 
 export interface Store {
@@ -120,16 +142,28 @@ export interface Store {
 
   addNurseAction(input: NewNurseAction): Promise<NurseAction>
 
-  /** Nurse hands a practical task to someone she allowed to be asked. Also texts them the task. */
-  addCircleTask(input: NewCircleTask): Promise<CircleTask>
-  setCircleTaskStatus(input: { taskId: string; status: CircleTaskStatus }): Promise<CircleTask>
+  /** Her nurse sets her up at discharge. She is on the nurse's list at once; her phone opens from her link. */
+  addMother(input: NewMother): Promise<Mother>
+  /** Her nurse ticks (or unticks) that she was handed the printed card. */
+  setCardHandedOver(input: { motherId: string; handedOver: boolean }): Promise<Mother>
+
+  /** "Ask your nurse": one message from her or from her nurse. A person writes every message. */
+  sendNurseMessage(input: NewNurseMessage): Promise<NurseMessage>
+
+  /**
+   * "Nudge her circle": records the nurse's action and texts each person she allowed her
+   * nurse to text one fixed line with no health details. Returns the action and who was texted.
+   */
+  nudgeCircle(input: NewCircleNudge): Promise<{ action: NurseAction; recipients: CircleMember[] }>
   sendCircleMessage(input: NewCircleMessage): Promise<CircleMessage>
+  /** Someone in her circle tapped "I've checked on her" on a text. Keeps the first tap. */
+  acknowledgeCircleMessage(input: { messageId: string }): Promise<CircleMessage>
 
   /** Her choices for one person in her circle. */
   updateCircleConsent(input: { memberId: string; consent: Partial<CircleConsent> }): Promise<CircleMember>
   /** She adds someone to her circle. Nothing is shared with them until she turns it on. */
   addCircleMember(input: NewCircleMember): Promise<CircleMember>
-  /** She takes someone out of her circle. Their open tasks go back to the nurse; texts already sent stay. */
+  /** She takes someone out of her circle. Texts already sent stay. */
   removeCircleMember(input: { memberId: string }): Promise<CircleMember>
 }
 

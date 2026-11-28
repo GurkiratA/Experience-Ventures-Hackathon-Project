@@ -1,4 +1,16 @@
-import type { CheckIn, CheckInAnswer, CheckInStatus, CircleMember, CircleMessage, Mother, Nurse, NurseAction, Report } from '@/domain'
+import type {
+  CheckIn,
+  CheckInAnswer,
+  CheckInStatus,
+  CircleMember,
+  CircleMessage,
+  Mother,
+  Nurse,
+  NurseAction,
+  NurseMessage,
+  Report,
+  WatchItem,
+} from '@/domain'
 import { addDays, toIsoDate } from '@/lib/dates'
 import { evaluateBleeding, evaluateHeadache } from '@/rules'
 import { CIRCLE_MESSAGE_TEMPLATES } from './messageTemplates'
@@ -8,12 +20,13 @@ import type { StoreSnapshot } from './store'
  * Fictional demo data. Every person here is made up.
  * Dates are relative to the moment of reset so Maya is always on day 9.
  */
-export const STORE_VERSION = 1
+export const STORE_VERSION = 2
 
 export const DEMO_IDS = {
   maya: 'mother-maya',
   sam: 'circle-sam',
   nadia: 'circle-nadia',
+  omar: 'circle-omar',
   priya: 'nurse-priya',
 } as const
 
@@ -30,13 +43,16 @@ interface SeedMother {
   history: CheckInStatus[]
   /** Background mothers give this answer each day the presenter moves the clock, so the nurse list stays steady. */
   steady?: CheckInAnswer
+  /** What her nurse ticked to watch at set-up. */
+  watch?: WatchItem[]
+  note?: string
 }
 
 const SEED_MOTHERS: SeedMother[] = [
   // Day 9 after a C-section, checked in from discharge (day 3) to yesterday; today is open for the demo.
-  { id: DEMO_IDS.maya, name: 'Maya R.', day: 9, birthType: 'c-section', dischargeDay: 3, history: ['fine', 'fine', 'not-sure', 'fine', 'fine', 'fine'] },
-  { id: 'mother-rosa', name: 'Rosa D.', day: 6, birthType: 'vaginal', dischargeDay: 2, history: ['fine', 'fine', 'not-sure', 'not-fine', 'not-fine'], steady: 'not-fine' },
-  { id: 'mother-lena', name: 'Lena M.', day: 16, birthType: 'c-section', dischargeDay: 4, history: ['fine', 'fine', 'fine', 'fine', 'fine', 'not-sure', 'fine', 'fine', 'fine', 'fine', 'missed', 'missed', 'missed'], steady: 'fine' },
+  { id: DEMO_IDS.maya, name: 'Maya R.', day: 9, birthType: 'c-section', dischargeDay: 3, history: ['fine', 'fine', 'not-sure', 'fine', 'fine', 'fine'], watch: ['blood-pressure'], note: 'First baby' },
+  { id: 'mother-rosa', name: 'Rosa D.', day: 6, birthType: 'vaginal', dischargeDay: 2, history: ['fine', 'fine', 'not-sure', 'not-fine', 'not-fine'], steady: 'not-fine', watch: ['mood'] },
+  { id: 'mother-lena', name: 'Lena M.', day: 16, birthType: 'c-section', dischargeDay: 4, history: ['fine', 'fine', 'fine', 'fine', 'fine', 'not-sure', 'fine', 'fine', 'fine', 'fine', 'missed', 'missed', 'missed'], steady: 'fine', watch: ['wound'] },
   { id: 'mother-aisha', name: 'Aisha K.', day: 4, birthType: 'vaginal', dischargeDay: 2, history: ['fine', 'fine', 'not-sure'], steady: 'fine' },
   { id: 'mother-jo', name: 'Jo T.', day: 12, birthType: 'c-section', dischargeDay: 3, history: ['fine', 'not-sure', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine'], steady: 'fine' },
   { id: 'mother-grace', name: 'Grace O.', day: 23, birthType: 'vaginal', dischargeDay: 2, history: ['fine', 'fine', 'fine', 'not-sure', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine', 'fine'], steady: 'fine' },
@@ -74,6 +90,8 @@ export function createSeed(realNow: Date = new Date()): StoreSnapshot {
     birthType: m.birthType,
     dischargeDate: addDays(today, -(m.day - m.dischargeDay)),
     nurseId: DEMO_IDS.priya,
+    ...(m.watch ? { watch: m.watch } : {}),
+    ...(m.note ? { note: m.note } : {}),
   }))
 
   const checkIns: CheckIn[] = SEED_MOTHERS.flatMap((m) => {
@@ -109,6 +127,18 @@ export function createSeed(realNow: Date = new Date()): StoreSnapshot {
       consent: { nudgeIfQuiet: false, seesCheckInStatus: false, shareMood: false, canBeAskedToHelp: true },
     },
   ]
+
+  // Lena has gone quiet: her partner Omar was texted automatically yesterday; her nurse can nudge him again.
+  const lena = mothers.find((m) => m.id === 'mother-lena')!
+  const omar: CircleMember = {
+    id: DEMO_IDS.omar,
+    motherId: lena.id,
+    name: 'Omar',
+    relationship: 'partner',
+    phone: '555-0164',
+    consent: { nudgeIfQuiet: true, seesCheckInStatus: true, shareMood: false, canBeAskedToHelp: true },
+  }
+  circle.push(omar)
 
   const rosaHeadache = { worseThanUsual: 'not-sure', visionChanged: 'no', painRelief: 'helped' } as const
   const fatima = mothers.find((m) => m.id === FATIMA.id)!
@@ -165,14 +195,34 @@ export function createSeed(realNow: Date = new Date()): StoreSnapshot {
     },
   ]
 
-  const messages: CircleMessage[] = circle.map((member) => ({
-    id: `message-welcome-${member.id}`,
-    motherId: maya.id,
-    memberId: member.id,
-    at: at(maya.dischargeDate, 15, 0),
-    reason: 'welcome',
-    text: CIRCLE_MESSAGE_TEMPLATES.welcome({ mother: maya, member }),
-  }))
+  const messages: CircleMessage[] = [
+    ...circle.map((member) => {
+      const mother = mothers.find((m) => m.id === member.motherId)!
+      return {
+        id: `message-welcome-${member.id}`,
+        motherId: mother.id,
+        memberId: member.id,
+        at: at(mother.dischargeDate, 15, 0),
+        reason: 'welcome' as const,
+        text: CIRCLE_MESSAGE_TEMPLATES.welcome({ mother, member }),
+      }
+    }),
+    {
+      id: 'message-omar-quiet',
+      motherId: lena.id,
+      memberId: omar.id,
+      at: at(addDays(today, -1), 0, 5),
+      reason: 'missed-check-ins',
+      text: CIRCLE_MESSAGE_TEMPLATES['missed-check-ins']({ mother: lena, member: omar }),
+    },
+  ]
+
+  // "Ask your nurse": a past exchange with Maya, and a question from Jo still waiting for an answer.
+  const nurseMessages: NurseMessage[] = [
+    { id: 'message-maya-1', motherId: maya.id, from: 'mother', text: 'Thanks for the call the other day. Feeling better.', at: at(addDays(today, -2), 19, 5) },
+    { id: 'message-maya-2', motherId: maya.id, from: 'nurse', nurseId: DEMO_IDS.priya, text: 'Glad to hear it, Maya. Message me any time.', at: at(addDays(today, -1), 8, 40) },
+    { id: 'message-jo-1', motherId: 'mother-jo', from: 'mother', text: 'Is it okay to drive yet?', at: at(addDays(today, -1), 21, 30) },
+  ]
 
   return {
     version: STORE_VERSION,
@@ -184,7 +234,7 @@ export function createSeed(realNow: Date = new Date()): StoreSnapshot {
     checkIns,
     reports,
     nurseActions,
-    circleTasks: [],
     messages,
+    nurseMessages,
   }
 }

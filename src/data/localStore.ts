@@ -3,10 +3,11 @@ import type {
   CheckIn,
   CircleMember,
   CircleMessage,
-  CircleTask,
   HeadacheReport,
   IncisionReport,
+  Mother,
   NurseAction,
+  NurseMessage,
   Report,
 } from '@/domain'
 import { addDays } from '@/lib/dates'
@@ -29,7 +30,7 @@ export interface LocalStoreOptions {
   realNow?: () => Date
   newId?: () => string
   /**
-   * Write circle texts (nudges, task texts, welcome texts) inside the store. Default true.
+   * Write circle texts (nudges, the nurse's nudges, welcome texts) inside the store. Default true.
    * The app passes false and wraps the store with the circle area's sender
    * (src/circle/withCircleTexts.ts), so every text goes through one sending interface.
    */
@@ -122,6 +123,18 @@ export function createLocalStore(options: LocalStoreOptions = {}): DemoStore {
   }
 
   const nowIso = (d: Pick<StoreSnapshot, 'clock'>) => clockNow(d, realNow()).toISOString()
+
+  /** A short id, so her link stays short (/m/<code>). Never reuses an id on the list. */
+  function newMotherId(draft: Draft): string {
+    const taken = (id: string) => draft.mothers.some((m) => m.id === id)
+    for (let attempt = 0; attempt < 20; attempt++) {
+      const code = newId().replace(/[^a-z0-9]/gi, '').slice(0, 6).toLowerCase()
+      if (code && !taken(`mother-${code}`)) return `mother-${code}`
+    }
+    const fallback = `mother-${newId().replace(/[^a-z0-9]/gi, '').toLowerCase()}`
+    if (taken(fallback)) throw new Error(`localStore: could not make a new id for a mother ("${fallback}" is taken)`)
+    return fallback
+  }
 
   function requireMother(draft: Draft, motherId: string) {
     const mother = draft.mothers.find((m) => m.id === motherId)
@@ -280,46 +293,97 @@ export function createLocalStore(options: LocalStoreOptions = {}): DemoStore {
       return saved!
     },
 
-    async addCircleTask(input) {
-      let saved: CircleTask | undefined
+    async addMother(input) {
+      let saved: Mother | undefined
       commit((d) => {
-        const mother = requireMother(d, input.motherId)
-        const member = requireMember(d, input.memberId)
-        if (member.motherId !== mother.id) {
-          throw new Error(`localStore: circle member "${member.id}" is not in ${mother.id}'s circle`)
-        }
-        if (!member.consent.canBeAskedToHelp) {
-          throw new Error(`localStore: ${mother.id} has not allowed tasks for circle member "${member.id}"`)
-        }
+        const name = input.name.trim()
+        if (!name) throw new Error('localStore: a new mother needs a name')
+        if (!d.nurses.some((n) => n.id === input.nurseId)) throw new Error(`localStore: nurse "${input.nurseId}" not found for new mother`)
         const at = nowIso(d)
-        saved = { id: newId(), createdAt: at, updatedAt: at, status: 'open', ...input }
-        d.circleTasks.push(saved)
-        if (!writesCircleTexts) return
-        const nurse = d.nurses.find((n) => n.id === input.createdBy)
-        const message: CircleMessage = {
-          id: newId(),
-          motherId: mother.id,
-          memberId: member.id,
-          at,
-          reason: 'task',
-          taskId: saved.id,
-          text: CIRCLE_MESSAGE_TEMPLATES.task({ mother, member, nurse, text: input.text }),
+        const note = input.note?.trim()
+        saved = {
+          id: newMotherId(d),
+          name,
+          birthDate: input.birthDate,
+          birthType: input.birthType,
+          // Set up at discharge: today is her first day home.
+          dischargeDate: clockToday(d, realNow()),
+          nurseId: input.nurseId,
+          watch: [...new Set(input.watch ?? [])],
+          ...(note ? { note } : {}),
+          setUpAt: at,
         }
-        d.messages.push(message)
+        d.mothers.push(saved)
       })
       return saved!
     },
 
-    async setCircleTaskStatus({ taskId, status }) {
-      let saved: CircleTask | undefined
+    async setCardHandedOver({ motherId, handedOver }) {
+      let saved: Mother | undefined
       commit((d) => {
-        const task = d.circleTasks.find((t) => t.id === taskId)
-        if (!task) throw new Error(`localStore: circle task "${taskId}" not found`)
-        task.status = status
-        task.updatedAt = nowIso(d)
-        saved = { ...task }
+        const mother = requireMother(d, motherId)
+        mother.cardHandedOver = handedOver
+        saved = { ...mother }
       })
       return saved!
+    },
+
+    async sendNurseMessage(input) {
+      let saved: NurseMessage | undefined
+      commit((d) => {
+        requireMother(d, input.motherId)
+        const text = input.text.trim()
+        if (!text) throw new Error(`localStore: an empty message for ${input.motherId} was not sent`)
+        if (input.from === 'nurse' && !d.nurses.some((n) => n.id === input.nurseId)) {
+          throw new Error(`localStore: nurse "${input.nurseId ?? ''}" not found for a message to ${input.motherId}`)
+        }
+        saved = {
+          id: newId(),
+          motherId: input.motherId,
+          from: input.from,
+          ...(input.from === 'nurse' ? { nurseId: input.nurseId } : {}),
+          text,
+          at: nowIso(d),
+        }
+        d.nurseMessages.push(saved)
+      })
+      return saved!
+    },
+
+    async nudgeCircle({ motherId, nurseId, wording, noteToMother }) {
+      let action: NurseAction | undefined
+      let recipients: CircleMember[] = []
+      commit((d) => {
+        const mother = requireMother(d, motherId)
+        recipients = d.circle.filter((c) => c.motherId === motherId && c.consent.canBeAskedToHelp).map((c) => ({ ...c }))
+        if (recipients.length === 0) {
+          throw new Error(`localStore: ${mother.id} has not allowed her nurse to text anyone in her circle`)
+        }
+        const at = nowIso(d)
+        action = {
+          id: newId(),
+          motherId,
+          nurseId,
+          kind: 'nudged-circle',
+          at,
+          note: recipients.map((r) => r.name).join(', '),
+          ...(noteToMother ? { noteToMother } : {}),
+        }
+        d.nurseActions.push(action)
+        if (!writesCircleTexts) return
+        const nurse = d.nurses.find((n) => n.id === nurseId)
+        for (const member of recipients) {
+          d.messages.push({
+            id: newId(),
+            motherId,
+            memberId: member.id,
+            at,
+            reason: 'nurse-nudge',
+            text: CIRCLE_MESSAGE_TEMPLATES['nurse-nudge']({ mother, member, nurse, wording }),
+          })
+        }
+      })
+      return { action: action!, recipients }
     },
 
     async sendCircleMessage(input) {
@@ -329,6 +393,17 @@ export function createLocalStore(options: LocalStoreOptions = {}): DemoStore {
         requireMember(d, input.memberId)
         saved = { id: newId(), at: nowIso(d), ...input }
         d.messages.push(saved)
+      })
+      return saved!
+    },
+
+    async acknowledgeCircleMessage({ messageId }) {
+      let saved: CircleMessage | undefined
+      commit((d) => {
+        const message = d.messages.find((m) => m.id === messageId)
+        if (!message) throw new Error(`localStore: circle text "${messageId}" not found to acknowledge`)
+        message.acknowledgedAt ??= nowIso(d)
+        saved = { ...message }
       })
       return saved!
     },
@@ -343,7 +418,7 @@ export function createLocalStore(options: LocalStoreOptions = {}): DemoStore {
       return saved!
     },
 
-    async addCircleMember({ motherId, name, relationship, phone, consent }) {
+    async addCircleMember({ motherId, name, relationship, phone, consent, addedBy }) {
       let saved: CircleMember | undefined
       commit((d) => {
         const mother = requireMother(d, motherId)
@@ -358,7 +433,7 @@ export function createLocalStore(options: LocalStoreOptions = {}): DemoStore {
           memberId: saved.id,
           at: nowIso(d),
           reason: 'welcome',
-          text: CIRCLE_MESSAGE_TEMPLATES.welcome({ mother, member: saved }),
+          text: CIRCLE_MESSAGE_TEMPLATES.welcome({ mother, member: saved, addedBy }),
         })
       })
       return saved!
@@ -369,13 +444,6 @@ export function createLocalStore(options: LocalStoreOptions = {}): DemoStore {
       commit((d) => {
         removed = { ...requireMember(d, memberId) }
         d.circle = d.circle.filter((c) => c.id !== memberId)
-        const at = nowIso(d)
-        for (const task of d.circleTasks) {
-          if (task.memberId === memberId && (task.status === 'open' || task.status === 'accepted')) {
-            task.status = 'returned'
-            task.updatedAt = at
-          }
-        }
       })
       return removed!
     },
@@ -423,7 +491,7 @@ export function createLocalStore(options: LocalStoreOptions = {}): DemoStore {
   return store
 }
 
-/** A new person in her circle starts with nothing shared and nobody nudged. */
+/** A new person in her circle starts with nothing shared, nobody nudged, and the nurse texting nobody. */
 const MOST_PRIVATE: CircleMember['consent'] = {
   nudgeIfQuiet: false,
   seesCheckInStatus: false,

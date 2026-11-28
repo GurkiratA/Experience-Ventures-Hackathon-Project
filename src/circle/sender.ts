@@ -7,12 +7,11 @@ export interface OutgoingText {
   memberId: string
   reason: CircleMessageReason
   text: string
-  taskId?: string
 }
 
 /**
  * The one way a text leaves Vela for her circle. Every circle text goes through
- * a sender: nudges, task texts and welcome texts (see ./withCircleTexts.ts).
+ * a sender: nudges, her nurse's nudges and welcome texts (see ./withCircleTexts.ts).
  * A real text-message provider implements this same interface later.
  */
 export interface TextSender {

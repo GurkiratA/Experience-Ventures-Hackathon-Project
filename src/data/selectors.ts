@@ -2,11 +2,11 @@ import type {
   CheckIn,
   CircleMember,
   CircleMessage,
-  CircleTask,
   IsoDate,
   Mother,
   Nurse,
   NurseAction,
+  NurseMessage,
   Report,
 } from '@/domain'
 import { dayAfterBirth } from '@/lib/dates'
@@ -59,18 +59,30 @@ export function latestNurseActionForMother(s: StoreSnapshot, motherId: string): 
   return nurseActionsFor(s, motherId).find((a) => a.noteToMother)
 }
 
-/** Tasks addressed to one circle member, newest first. */
-export function tasksForMember(s: StoreSnapshot, memberId: string): CircleTask[] {
-  return s.circleTasks.filter((t) => t.memberId === memberId).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-}
-
-export function tasksForMother(s: StoreSnapshot, motherId: string): CircleTask[] {
-  return s.circleTasks.filter((t) => t.motherId === motherId).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-}
-
 /** Texts addressed to one circle member, newest first. */
 export function messagesForMember(s: StoreSnapshot, memberId: string): CircleMessage[] {
   return s.messages.filter((m) => m.memberId === memberId).sort((a, b) => b.at.localeCompare(a.at))
+}
+
+/** Texts that ask someone to look in on her (after missed check-ins, hard days, or from her nurse). Not welcome texts. */
+export function isNudge(m: CircleMessage): boolean {
+  return m.reason === 'missed-check-ins' || m.reason === 'low-mood-run' || m.reason === 'nurse-nudge'
+}
+
+/** The newest nudge sent to one circle member, if any. */
+export function latestNudgeForMember(s: StoreSnapshot, memberId: string): CircleMessage | undefined {
+  return messagesForMember(s, memberId).find(isNudge)
+}
+
+/** "Ask your nurse": her messages with her nurse, oldest first (a thread). */
+export function nurseThreadFor(s: Pick<StoreSnapshot, 'nurseMessages'>, motherId: string): NurseMessage[] {
+  return s.nurseMessages.filter((m) => m.motherId === motherId).sort((a, b) => a.at.localeCompare(b.at))
+}
+
+/** Her newest message, if her nurse has not written since. */
+export function unansweredMessageFor(s: Pick<StoreSnapshot, 'nurseMessages'>, motherId: string): NurseMessage | undefined {
+  const last = nurseThreadFor(s, motherId).at(-1)
+  return last?.from === 'mother' ? last : undefined
 }
 
 /** "Day 9" on the demo clock. */

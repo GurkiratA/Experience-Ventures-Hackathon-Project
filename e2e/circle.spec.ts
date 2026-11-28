@@ -30,12 +30,11 @@ test("her choice on her phone changes what Sam's phone shows", async ({ context 
   await expect(sam.getByText(/checked in/)).toHaveCount(0)
 })
 
-test('a helper marks a task done', async ({ page }) => {
+test('a helper acknowledges a nudge', async ({ page }) => {
   await page.goto('/circle')
   await page.keyboard.press('p')
-  await page.getByRole('button', { name: 'Nurse asks Sam to help' }).click()
-  await page.getByRole('link', { name: 'Open task' }).click()
-  await page.getByRole('button', { name: "I'll do it" }).click()
-  await page.getByRole('button', { name: 'Mark done' }).click()
-  await expect(page.getByText('Done. Thank you.')).toBeVisible()
+  await page.getByRole('button', { name: 'Nurse nudges her circle' }).click()
+  await page.getByRole('link', { name: /Help/ }).click()
+  await page.getByRole('button', { name: "I've checked on her" }).click()
+  await expect(page.getByText('You checked on her')).toBeVisible()
 })

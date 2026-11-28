@@ -1,4 +1,4 @@
-import { CalendarPlus, Frown, HandHeart, Heart, RotateCcw, Smartphone, X } from 'lucide-react'
+import { CalendarPlus, Frown, Heart, MessageSquareText, RotateCcw, Smartphone, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import {
@@ -85,7 +85,7 @@ function Panel({ onClose }: { onClose: () => void }) {
   const plan = planNudges(input)
   const members = circleOf(snapshot, mother.id)
   const names = (list: { name: string }[]) => (list.length ? list.map((m) => m.name).join(', ') : t.nobody)
-  const helper = members.find((m) => m.consent.canBeAskedToHelp)
+  const canNudge = members.some((m) => m.consent.canBeAskedToHelp)
   const theme = searchParams.get('theme')
   const linkSearch = theme ? `?theme=${theme}` : ''
 
@@ -132,16 +132,14 @@ function Panel({ onClose }: { onClose: () => void }) {
         >
           {t.lowToday}
         </Button>
-        {helper && (
+        {canNudge && (
           <Button
             variant="secondary"
             size="compact"
-            icon={HandHeart}
-            onClick={() =>
-              void store.addCircleTask({ motherId: mother.id, memberId: helper.id, createdBy: mother.nurseId, text: t.sampleTask })
-            }
+            icon={MessageSquareText}
+            onClick={() => void store.nudgeCircle({ motherId: mother.id, nurseId: mother.nurseId, wording: 'check-in' })}
           >
-            {t.askHelp(helper.name)}
+            {t.nudgeCircle}
           </Button>
         )}
         <Button variant="secondary" size="compact" icon={RotateCcw} onClick={() => void onReset()} aria-live="polite">
