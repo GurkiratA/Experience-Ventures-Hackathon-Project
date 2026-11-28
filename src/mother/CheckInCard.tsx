@@ -1,146 +1,100 @@
-import { EyeOff } from 'lucide-react'
-import type { RefObject } from 'react'
-import { useRef, useState } from 'react'
-import { checkInOn, useSnapshot, useStore, useToday } from '@/data'
-import type { CheckInAnswer, CheckInStatus, Mother } from '@/domain'
-import { CHECK_IN_ANSWERS } from '@/domain'
-import { formatClockTime } from '@/lib/format'
-import { toneForCheckIn } from '@/rules'
-import { AnswerTile, AnswerTileGroup, Avatar, Button, StatusChip, checkInIcons, strings } from '@/ui'
-import { audienceFor, joinNames } from './audience'
-import { SEVERE_OR_UNSAFE_QUOTE } from './ruleQuotes'
+import { ArrowRight, CircleCheckBig, Clock, Phone } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { Link } from 'react-router'
+import type { CheckIn, Nurse } from '@/domain'
+import { isUrgent } from '@/rules'
+import { cx } from '@/ui'
+import { CARE_TEAM_LINE, EMERGENCY_LINE } from './careTeam'
+import type { CheckInDue } from './checkInDue'
+import { CHECK_IN_BASE } from './checkInFlow'
+import { IN_APP } from './flowNav'
+import { useMother } from './motherContext'
 import { motherStrings as t } from './strings'
+import { useUrgentCall } from './urgentCall'
 
 /**
- * The daily one-tap check-in. It is also her mood answer: "How are you feeling
- * today?" covers body and mood, and a run of low answers is what tells her circle
- * (only people she allowed) and her nurse. After she answers she always sees who
- * can see it and what happens next.
+ * Today's check-in on her home: the biggest thing on the screen, in one of three
+ * states. To do: one big Start button. Overdue: says so plainly, in apricot, still one
+ * button. Done: a calm tick and who has it; nothing more to do, unless today's answers
+ * met contact-now or 911 and she has not tapped Call yet: then the call button stays.
+ * `children` is her week.
  */
-export function CheckInCard({ mother }: { mother: Mother }) {
-  const snapshot = useSnapshot()
-  const store = useStore()
-  const today = useToday()
-  const todays = checkInOn(snapshot, mother.id, today)
-  const answered = todays && todays.status !== 'missed' ? todays.status : undefined
-  const [editing, setEditing] = useState(false)
-  const [error, setError] = useState<string>()
-  const nextRef = useRef<HTMLHeadingElement>(null)
-  const showTiles = !answered || editing
-
-  async function answer(a: CheckInAnswer) {
-    setError(undefined)
-    try {
-      await store.submitCheckIn({ motherId: mother.id, answer: a })
-      setEditing(false)
-      requestAnimationFrame(() => nextRef.current?.focus())
-    } catch (err) {
-      console.error('mother.checkin.save: could not save the check-in', err)
-      setError(t.checkIn.saveFailed('mother.checkin.save'))
-    }
-  }
-
-  return (
-    <section aria-labelledby="checkin-question" className="rounded-card bg-card p-5 text-ink shadow-soft">
-      {showTiles ? (
-        <>
-          <h2 id="checkin-question" className="font-heading text-heading">
-            {t.checkIn.question}
-          </h2>
-          <p className="mt-1 mb-4 text-body text-muted">{t.checkIn.hint}</p>
-          <AnswerTileGroup label={t.checkIn.question} hideLabel>
-            {CHECK_IN_ANSWERS.map((a) => (
-              <AnswerTile
-                key={a}
-                label={strings.checkIn[a]}
-                icon={checkInIcons[a]}
-                tone={toneForCheckIn(a)}
-                selected={answered === a}
-                onClick={() => void answer(a)}
-              />
-            ))}
-          </AnswerTileGroup>
-        </>
-      ) : (
-        <>
-          <h2 id="checkin-question" className="sr-only">
-            {t.checkIn.question}
-          </h2>
-          <div className="flex items-center justify-between gap-3">
-            <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span className="text-lead text-muted">{t.checkIn.today}</span>
-              <StatusChip tone={toneForCheckIn(answered)} label={strings.checkIn[answered]} size="lg" className="text-lead font-semibold" />
-            </p>
-            <Button variant="secondary" onClick={() => setEditing(true)}>
-              {t.checkIn.change}
-            </Button>
-          </div>
-          <WhatHappensNext mother={mother} answer={answered} headingRef={nextRef} />
-        </>
-      )}
-      {error && (
-        <p role="alert" className="mt-4 rounded-tile border-2 border-ink p-4 text-body font-semibold">
-          {error}
-        </p>
-      )}
-    </section>
-  )
-}
-
-function WhatHappensNext({
-  mother,
-  answer,
-  headingRef,
+export function CheckInCard({
+  due,
+  nurse,
+  today,
+  children,
 }: {
-  mother: Mother
-  answer: Exclude<CheckInStatus, 'missed'>
-  headingRef: RefObject<HTMLHeadingElement | null>
+  due: CheckInDue
+  nurse: Nurse | undefined
+  today: CheckIn | undefined
+  children: ReactNode
 }) {
-  const snapshot = useSnapshot()
-  const who = audienceFor(snapshot, mother.id)
-  const low = answer !== 'fine'
-  return (
-    <div className="mt-5 flex flex-col gap-4 border-t border-line pt-5">
-      <h3 ref={headingRef} tabIndex={-1} className="font-heading text-lead focus:outline-none">
-        {t.next.title}
-      </h3>
-      <ul className="flex flex-col gap-3">
-        {who.nurse && (
-          <li className="flex items-center gap-3">
-            <Avatar name={who.nurse.name} tone="apricot" />
-            <span className="text-body">{t.next.nurseReads(who.nurse.name, formatClockTime(who.nurse.readsBy))}</span>
-          </li>
-        )}
-        {who.seeCheckIn.length > 0 ? (
-          <li className="flex items-center gap-3">
-            <Avatar name={who.seeCheckIn[0]!.name} tone="sage" />
-            <span className="text-body">{t.next.circleSees(joinNames(who.seeCheckIn))}</span>
-          </li>
-        ) : (
-          <li className="flex items-center gap-3">
-            <span aria-hidden="true" className="flex size-11 shrink-0 items-center justify-center rounded-full border-2 border-line">
-              <EyeOff size={20} />
-            </span>
-            <span className="text-body">{t.next.nobodyElse}</span>
-          </li>
-        )}
-      </ul>
-
-      {low && who.lowRunMet && (
-        <div className="flex flex-col gap-1 rounded-tile border-2 border-apricot p-4">
-          <p className="font-heading text-lead">{t.lowRun.title}</p>
-          <p className="text-body">{t.lowRun.body}</p>
-          {who.shareMood.length > 0 && <p className="text-body">{t.lowRun.circleNote(joinNames(who.shareMood))}</p>}
-          {who.nurse && <p className="text-body">{t.lowRun.nurseSees(who.nurse.name)}</p>}
+  const { to } = useMother()
+  const onCall = useUrgentCall()
+  const outcome = today?.result?.outcome
+  if (due === 'done' && today && outcome && isUrgent(outcome) && !today.callTappedAt) {
+    const is911 = outcome === 'call-911'
+    return (
+      <section aria-labelledby="today-title" data-due="call" className="flex flex-col gap-4 rounded-card bg-urgent p-5 text-on-urgent shadow-soft">
+        <h2 id="today-title" className="font-heading text-heading">
+          {is911 ? t.outcome.call911 : t.met.title}
+        </h2>
+        <a
+          href={is911 ? EMERGENCY_LINE.href : CARE_TEAM_LINE.href}
+          onClick={() => onCall({ line: is911 ? '911' : 'care-team', checkInId: today.id })}
+          className="inline-flex min-h-[72px] w-full items-center justify-center gap-3 rounded-button bg-urgent-button px-6 font-heading text-heading text-on-urgent-button no-underline focus-visible:outline-on-urgent"
+        >
+          <Phone aria-hidden="true" size={28} className="shrink-0" />
+          {is911 ? t.outcome.call911 : t.outcome.callCareTeam}
+        </a>
+      </section>
+    )
+  }
+  if (due === 'done') {
+    return (
+      <section aria-labelledby="today-title" data-due="done" className="flex flex-col gap-4 rounded-card bg-card p-5 shadow-soft">
+        <div className="flex items-center gap-4">
+          <span aria-hidden="true" className="flex size-14 shrink-0 items-center justify-center rounded-full bg-sage text-on-accent">
+            <CircleCheckBig size={32} strokeWidth={2.25} />
+          </span>
+          <div className="flex min-w-0 flex-col">
+            <h2 id="today-title" className="font-heading text-heading">
+              {t.today.done}
+            </h2>
+            <p className="text-lead">{nurse ? t.today.nurseHasIt(nurse.name) : t.today.careTeamHasIt}</p>
+          </div>
         </div>
-      )}
-
-      {low && <p className="text-body font-semibold">{t.next.checkBelow}</p>}
-      {answer === 'not-fine' && (
-        <p className="text-body text-muted">
-          {t.next.unsafeIntro} “{SEVERE_OR_UNSAFE_QUOTE}”
-        </p>
-      )}
-    </div>
+        {children}
+      </section>
+    )
+  }
+  const overdue = due === 'overdue'
+  return (
+    <section
+      aria-labelledby="today-title"
+      data-due={due}
+      className={cx('flex flex-col gap-4 rounded-card bg-card p-5 shadow-soft', overdue && 'border-[3px] border-apricot')}
+    >
+      <div className="flex items-center gap-3">
+        {overdue && (
+          <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-full bg-apricot text-on-accent">
+            <Clock size={24} strokeWidth={2.25} />
+          </span>
+        )}
+        <h2 id="today-title" className="font-heading text-heading">
+          {overdue ? t.today.overdue : t.today.title}
+        </h2>
+      </div>
+      {children}
+      <Link
+        to={to(CHECK_IN_BASE)}
+        state={IN_APP}
+        className="inline-flex min-h-[72px] w-full items-center justify-center gap-3 rounded-button bg-primary px-6 font-heading text-heading text-on-primary no-underline shadow-soft hover:brightness-95"
+      >
+        {t.today.start}
+        <ArrowRight aria-hidden="true" size={28} className="shrink-0" />
+      </Link>
+    </section>
   )
 }

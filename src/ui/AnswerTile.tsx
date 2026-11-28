@@ -20,6 +20,8 @@ export interface AnswerTileProps {
   /** Optional small second line. */
   description?: string
   disabled?: boolean
+  /** Icon above the word, for a two-column grid of short answers. */
+  stacked?: boolean
   className?: string
 }
 
@@ -36,6 +38,7 @@ export function AnswerTile({
   onClick,
   description,
   disabled,
+  stacked = false,
   className,
 }: AnswerTileProps) {
   return (
@@ -45,7 +48,8 @@ export function AnswerTile({
       onClick={onClick}
       disabled={disabled}
       className={cx(
-        'flex min-h-tile w-full items-center gap-4 rounded-tile border-2 bg-card px-5 py-4 text-left font-body text-ink',
+        'flex min-h-tile w-full rounded-tile border-2 bg-card px-5 py-4 text-left font-body text-ink',
+        stacked ? 'relative flex-col items-start justify-center gap-2' : 'items-center gap-4',
         'transition-[border-color,box-shadow] disabled:cursor-not-allowed disabled:opacity-60',
         selected ? 'border-ink shadow-soft ring-2 ring-ink' : 'border-line hover:border-muted',
         className,
@@ -60,7 +64,12 @@ export function AnswerTile({
       </span>
       {selected && (
         <>
-          <CircleCheck aria-hidden="true" size={28} className="shrink-0 text-ink" strokeWidth={2.25} />
+          <CircleCheck
+            aria-hidden="true"
+            size={28}
+            className={cx('shrink-0 text-ink', stacked && 'absolute top-3 right-3')}
+            strokeWidth={2.25}
+          />
           <span className="sr-only">{strings.answerTile.selected}</span>
         </>
       )}
@@ -73,8 +82,8 @@ export interface AnswerTileGroupProps {
   label: ReactNode
   /** Hide the label visually (still read by screen readers), e.g. when a Card title already asks. */
   hideLabel?: boolean
-  /** stack: one column (mother default). grid: 2 to 3 columns on wider screens. */
-  layout?: 'stack' | 'grid'
+  /** stack: one column (mother default). pair: always two columns. grid: 2 to 3 columns on wider screens. */
+  layout?: 'stack' | 'pair' | 'grid'
   children: ReactNode
   className?: string
 }
@@ -86,7 +95,7 @@ export function AnswerTileGroup({ label, hideLabel = false, layout = 'stack', ch
       <p id={labelId} className={cx('mb-3 font-heading text-lead text-ink', hideLabel && 'sr-only')}>
         {label}
       </p>
-      <div className={cx('grid gap-3', layout === 'grid' && 'sm:grid-cols-2 lg:grid-cols-3')}>{children}</div>
+      <div className={cx('grid gap-3', layout === 'pair' && 'grid-cols-2', layout === 'grid' && 'sm:grid-cols-2 lg:grid-cols-3')}>{children}</div>
     </div>
   )
 }

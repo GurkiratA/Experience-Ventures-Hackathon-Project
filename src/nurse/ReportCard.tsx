@@ -55,7 +55,15 @@ export function ReportCard({ report, mother, today, answeredBy, nurses }: Report
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <div className="flex flex-col gap-2">
           <h4 className="font-body text-small font-semibold">{t.report.answers}</h4>
-          <dl className="flex flex-col gap-2">{report.kind === 'bleeding' ? <BleedingAnswers report={report} /> : <HeadacheAnswers report={report} />}</dl>
+          <dl className="flex flex-col gap-2">
+            {report.kind === 'bleeding' ? (
+              <BleedingAnswers report={report} />
+            ) : report.kind === 'headache' ? (
+              <HeadacheAnswers report={report} />
+            ) : (
+              <IncisionAnswers report={report} />
+            )}
+          </dl>
           {report.kind === 'bleeding' && <BleedingMeasureBlock report={report} />}
         </div>
 
@@ -177,6 +185,22 @@ function BleedingAnswers({ report }: { report: Extract<Report, { kind: 'bleeding
       <Answer label={b.rightNow} mark={marks.rightNow}>
         <Word icon={rightNowIcons[a.rightNow]}>{strings.rightNow[a.rightNow]}</Word>
       </Answer>
+    </>
+  )
+}
+
+/** The incision check (C-section): three yes / no / not sure answers; a yes meets the line, not sure is for a look. */
+function IncisionAnswers({ report }: { report: Extract<Report, { kind: 'incision' }> }) {
+  const a = report.answers
+  const i = t.report.incision
+  const mark = (v: keyof typeof strings.yesNoNotSure): AnswerMark => (v === 'yes' ? 'line' : v === 'not-sure' ? 'look' : null)
+  return (
+    <>
+      {(['redSwollenOrWarm', 'leakingOrOpening', 'painWorse'] as const).map((key) => (
+        <Answer key={key} label={i[key]} mark={mark(a[key])}>
+          <Word icon={yesNoNotSureIcons[a[key]]}>{strings.yesNoNotSure[a[key]]}</Word>
+        </Answer>
+      ))}
     </>
   )
 }

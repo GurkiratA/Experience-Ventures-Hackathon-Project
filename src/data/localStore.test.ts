@@ -305,3 +305,32 @@ describe('local store: photo measurements', () => {
     expect(measured).toHaveLength(MAX_KEPT_PHOTOS + 1)
   })
 })
+
+describe('local store: the guided daily check-in', () => {
+  it('runs the check-in rules, folds in a single check she finished, and summarises the status', async () => {
+    const store = makeStore()
+    const bleeding = await store.submitBleedingReport({ motherId: DEMO_IDS.maya, answers: { clot: 'loonie', pad: null, rightNow: 'neither' } })
+    const saved = await store.submitCheckIn({ motherId: DEMO_IDS.maya, answers: { feeling: 'good', bleeding: 'heavier', pain: 'none' }, reportIds: [bleeding.id] })
+    expect(saved.result?.outcome).toBe('not-sure')
+    expect(saved.status).toBe('not-sure')
+    expect(saved.reportIds).toEqual([bleeding.id])
+    expect(saved.answers?.bleeding).toBe('heavier')
+  })
+
+  it('refuses a check-in that names a report she does not have', async () => {
+    const store = makeStore()
+    await expect(store.submitCheckIn({ motherId: DEMO_IDS.maya, answers: { feeling: 'good' }, reportIds: ['nope'] })).rejects.toThrow(/report "nope" not found/)
+  })
+
+  it('saves an incision report with its outcome, and the first call tap on a check-in', async () => {
+    const store = makeStore()
+    const report = await store.submitIncisionReport({ motherId: DEMO_IDS.maya, answers: { redSwollenOrWarm: 'no', leakingOrOpening: 'yes', painWorse: 'no' } })
+    expect(report.kind).toBe('incision')
+    expect(report.result.outcome).toBe('contact-care-team')
+    const checkIn = await store.submitCheckIn({ motherId: DEMO_IDS.maya, answers: { feeling: 'good', fever: '38-or-higher' } })
+    const first = await store.recordCheckInCallTapped({ checkInId: checkIn.id })
+    const again = await store.recordCheckInCallTapped({ checkInId: checkIn.id })
+    expect(first.callTappedAt).toBeDefined()
+    expect(again.callTappedAt).toBe(first.callTappedAt)
+  })
+})

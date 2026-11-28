@@ -1,6 +1,12 @@
 import type {
+  BleedingTrend,
   CheckInStatus,
   ClotSize,
+  EmergencySign,
+  Feeling,
+  FeverAnswer,
+  IncisionLook,
+  NewPain,
   PadFill,
   PainRelief,
   RightNow,
@@ -74,6 +80,28 @@ export interface CheckIn {
   status: CheckInStatus
   /** When she answered. Absent for missed days. */
   answeredAt?: IsoDateTime
+  /** Her answers to the guided daily check-in. Absent for missed days and for a one-tap answer. */
+  answers?: DailyCheckInAnswers
+  /** What the rules returned for those answers, single checks included; `status` summarises it. */
+  result?: RuleResult
+  /** The single-check reports (bleeding, headache, incision) she finished during this check-in. */
+  reportIds?: string[]
+  /** When she first tapped the call button on this check-in's result screen. Absent until she taps it. */
+  callTappedAt?: IsoDateTime
+}
+
+/**
+ * Answers from the guided daily check-in, one question per screen. Only `feeling` is
+ * always there: a question is absent when it does not apply (incision after a vaginal
+ * birth) or when a 911 result ended the check-in before it was asked.
+ */
+export interface DailyCheckInAnswers {
+  feeling: Feeling
+  bleeding?: BleedingTrend
+  pain?: NewPain
+  incision?: IncisionLook
+  fever?: FeverAnswer
+  rightNow?: EmergencySign
 }
 
 /** Answers from the bleeding flow, matched against the printed card. */
@@ -190,7 +218,22 @@ export interface HeadacheReport extends ReportBase {
   answers: HeadacheAnswers
 }
 
-export type Report = BleedingReport | HeadacheReport
+/** Answers from the three-question incision check (C-section). */
+export interface IncisionAnswers {
+  /** "Is it red, swollen or warm?" */
+  redSwollenOrWarm: YesNoNotSure
+  /** "Is it leaking or opening?" */
+  leakingOrOpening: YesNoNotSure
+  /** "Is the pain getting worse?" */
+  painWorse: YesNoNotSure
+}
+
+export interface IncisionReport extends ReportBase {
+  kind: 'incision'
+  answers: IncisionAnswers
+}
+
+export type Report = BleedingReport | HeadacheReport | IncisionReport
 export type ReportKind = Report['kind']
 
 export type NurseActionKind = 'reviewed' | 'called' | 'booked-visit' | 'sent-in' | 'asked-circle'

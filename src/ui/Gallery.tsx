@@ -187,8 +187,7 @@ export function Gallery() {
             <UrgentTakeover
               outcome="contact-care-team"
               heading="Contact your care team now"
-              ruleText="Soaking a maxi pad within an hour or passing blood clots larger than an egg."
-              sourceLabel="Ontario PCMCH warning signs, March 2026"
+              body="Your pad soaked through in under an hour."
               actionLabel="Call your care team"
               actionHref="tel:+15555550100"
               onBack={() => undefined}
@@ -198,9 +197,8 @@ export function Gallery() {
           <div className="relative h-[760px] w-[390px] max-w-full overflow-hidden rounded-card">
             <UrgentTakeover
               outcome="call-911"
-              heading="Call 911 now"
-              ruleText="Fainted, nearly fainted or heart racing, with heavy bleeding: call 911."
-              sourceLabel="Team rule built on the Ontario PCMCH warning signs, March 2026"
+              heading="Call 911"
+              body="You told us about chest pain."
               actionLabel="Call 911"
               actionHref="tel:911"
               autoFocus={false}

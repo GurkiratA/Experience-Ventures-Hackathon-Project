@@ -34,6 +34,34 @@ export const PAIN_RELIEF = ['helped', 'did-not-help', 'not-tried'] as const
 export type PainRelief = (typeof PAIN_RELIEF)[number]
 
 /**
+ * The daily check-in: one question per screen, rules in src/rules/dailyCheckIn.ts.
+ * Each answer's wording sits in src/ui/strings.ts; the PCMCH sign it maps to is noted beside the rule.
+ */
+/** "How are you feeling today?" Her overall answer and her mood in one tap. */
+export const FEELINGS = ['good', 'low-or-worried', 'very-sad-or-anxious'] as const
+export type Feeling = (typeof FEELINGS)[number]
+
+/** "How is your bleeding?" Heavier goes into the bleeding check to be measured against the card. */
+export const BLEEDING_TRENDS = ['lighter', 'same', 'heavier'] as const
+export type BleedingTrend = (typeof BLEEDING_TRENDS)[number]
+
+/** "Any new pain?" A headache goes into the headache check. */
+export const NEW_PAINS = ['none', 'headache', 'belly'] as const
+export type NewPain = (typeof NEW_PAINS)[number]
+
+/** "How does your incision look?" (C-section only). "Something's off" goes into the incision check. */
+export const INCISION_LOOKS = ['fine', 'off'] as const
+export type IncisionLook = (typeof INCISION_LOOKS)[number]
+
+/** "Fever or chills?" */
+export const FEVER_ANSWERS = ['no', '38-or-higher', 'chills-or-unwell', 'not-sure'] as const
+export type FeverAnswer = (typeof FEVER_ANSWERS)[number]
+
+/** "Any of these right now?" Any sign goes straight to the 911 screen. */
+export const EMERGENCY_SIGNS = ['chest-pain', 'hard-to-breathe', 'thoughts-of-harm', 'feel-unsafe', 'none'] as const
+export type EmergencySign = (typeof EMERGENCY_SIGNS)[number]
+
+/**
  * What a rule tells the mother. Never a diagnosis.
  * - okay: no published warning sign was met by these answers
  * - not-sure: the answers need a nurse to look; nothing urgent is shown

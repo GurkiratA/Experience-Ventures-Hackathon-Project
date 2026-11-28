@@ -1,8 +1,5 @@
-import { BLEEDING_RULES } from '@/rules'
 import { EMERGENCY_LINE } from './careTeam'
 import { useAppNav } from './flowNav'
-import { SEVERE_OR_UNSAFE_QUOTE } from './ruleQuotes'
-import { ErLink } from './ErLink'
 import { motherStrings as t } from './strings'
 import { UrgentScreen } from './UrgentScreen'
 
@@ -16,17 +13,11 @@ export function Emergency911() {
       pinAction
       outcome="call-911"
       heading={t.emergency.heading}
-      intro={t.emergency.intro}
-      ruleText={BLEEDING_RULES.faintOrRacingWithHeavyBleeding.text}
-      sourceLabel={t.outcome.source911Label}
+      body={t.emergency.body}
       actionLabel={t.outcome.call911}
       actionHref={EMERGENCY_LINE.href}
       onBack={() => nav.back('/mother')}
       backLabel={t.emergency.back}
-    >
-      <p>{t.emergency.alsoIntro}</p>
-      <blockquote className="border-l-4 border-on-urgent pl-4 font-semibold">{SEVERE_OR_UNSAFE_QUOTE}</blockquote>
-      <ErLink />
-    </UrgentScreen>
+    />
   )
 }
