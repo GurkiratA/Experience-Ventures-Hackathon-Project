@@ -67,7 +67,7 @@ Dim, warm, low blue light, so a 3 a.m. check-in doesn't fully wake her or the ba
 
 - **Mother (phone, 390px):** the lead surface; everything above applies.
 - **Nurse (laptop):** same palette, denser. Plum side rail, list sorted by urgency, status dots for history, actions to call, book a visit, or send her in.
-- **Circle (SMS):** plain text, a task not health details.
+- **Circle (SMS):** plain text, a short nudge, never health details.
 
 ## Avoid
 

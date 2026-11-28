@@ -1,17 +1,12 @@
-import type { LucideIcon } from 'lucide-react'
-import { Brain, ChevronDown, ChevronUp, ClipboardList, Droplet } from 'lucide-react'
+import { ChevronDown, ChevronUp, ClipboardList } from 'lucide-react'
 import { useId, useState } from 'react'
 import type { CheckIn, IsoDate, Mother, Nurse, NurseAction, Report } from '@/domain'
-import { toIsoDate } from '@/lib/dates'
-import { formatTimeOfDay } from '@/lib/format'
-import { toneForOutcome } from '@/rules'
 import { StatusDot, cx } from '@/ui'
 import { HistoryGrid } from './HistoryGrid'
-import { historyOf, lastSevenDays, longWhen, reportKindLabel, toneOfCheckIn } from './nurseView'
+import { historyOf, lastSevenDays, longWhen, toneOfCheckIn } from './nurseView'
 import { nurseStrings as t } from './strings'
 
 const w = t.week
-const KIND_ICONS: Record<string, LucideIcon> = { bleeding: Droplet, headache: Brain }
 
 export interface HerWeekProps {
   mother: Mother
@@ -23,8 +18,8 @@ export interface HerWeekProps {
 }
 
 /**
- * Her week as the shared check-in dots, today's answers as a row of icons, and every
- * day since birth (with what her nurses did) behind one control.
+ * Her week as the shared check-in dots, today's check-in as an icon and a word, and every
+ * day since birth (with what her nurses did) behind one control. Reports are in "What happened".
  */
 export function HerWeek({ mother, today, checkIns, reports, actions, nurses }: HerWeekProps) {
   const [all, setAll] = useState(false)
@@ -32,9 +27,6 @@ export function HerWeek({ mother, today, checkIns, reports, actions, nurses }: H
   const history = historyOf(checkIns, mother.id)
   const week = lastSevenDays(mother, history, today)
   const todayCheckIn = history.find((c) => c.date === today)
-  const todayReports = reports
-    .filter((r) => r.motherId === mother.id && toIsoDate(new Date(r.submittedAt)) === today)
-    .sort((a, b) => a.submittedAt.localeCompare(b.submittedAt))
   const log = actions.filter((a) => a.motherId === mother.id).sort((a, b) => b.at.localeCompare(a.at))
   const who = (id: string) => t.nurseName(nurses.find((n) => n.id === id)?.name ?? id)
 
@@ -99,18 +91,6 @@ export function HerWeek({ mother, today, checkIns, reports, actions, nurses }: H
                 w.noCheckIn
               )}
             </li>
-            {todayReports.map((r) => {
-              const Icon = KIND_ICONS[r.kind] ?? ClipboardList
-              return (
-                <li key={r.id} className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-line px-3 text-small font-semibold">
-                  <Icon aria-hidden="true" size={16} className="shrink-0" />
-                  <span className="sr-only">{reportKindLabel(r.kind)}: </span>
-                  <StatusDot tone={toneForOutcome(r.result.outcome)} size="sm" label="" />
-                  {t.outcomeShort[r.result.outcome].replace(/^./, (c) => c.toUpperCase())}
-                  <span className="font-normal text-muted">{formatTimeOfDay(r.submittedAt)}</span>
-                </li>
-              )
-            })}
           </ul>
         </div>
       </div>

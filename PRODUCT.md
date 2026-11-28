@@ -14,7 +14,7 @@ delegated: Vite + React web app. Mother view designed at phone width, nurse view
 
 - **The mother (primary).** Days 1–42 after hospital discharge, at home, one hand holding a newborn, sleep-deprived, often checking in at night. Job: say how she is, measure a hard-to-judge sign (bleeding, headache) against a published rule, and reach the right person.
 - **The postpartum nurse.** Follows many discharged mothers at once. Job: see who needs attention first, with history, and act (call, book a visit, send her in).
-- **Her circle.** Partner, parents, friends, volunteers she chooses. Job: notice when she goes quiet and take a practical task off her.
+- **Her circle.** Partner, parents, friends, volunteers she chooses. Job: notice when she goes quiet and check on her when Vela or her nurse sends a short nudge.
 
 ## Product Purpose
 
@@ -38,7 +38,7 @@ The mother measures, she does not guess: a printed card with a real-size egg out
 - Thresholds from Ontario PCMCH postpartum warning-sign sheet (March 2026): pad soaked within an hour, or a clot larger than an egg, means contact the care team now. Fainting or racing heart with heavy bleeding means call 911, shown immediately.
 - No AI talks to the mother or triages her. Copy says "measure the published rule", never "detect hemorrhage".
 - v1: she matches clots to the printed outline herself; the app does not measure photos.
-- Helpers get a task, not health details. Mood is never described as a diagnosis.
+- Helpers get a short nudge, not health details. Mood is never described as a diagnosis.
 - Stand-ins acceptable for real SMS, hospital record integration, and discharge enrolment.
 - Undecided: team name, card print cost, share of check-ins flagged.
 

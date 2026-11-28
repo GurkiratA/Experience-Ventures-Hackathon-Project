@@ -226,7 +226,6 @@ export const nurseStrings = {
 
   circle: {
     heading: 'Her circle',
-    empty: 'No one yet',
     relationship: {
       partner: 'Partner',
       parent: 'Parent',

@@ -1,5 +1,5 @@
 import { Send } from 'lucide-react'
-import { type FormEvent, useId, useState } from 'react'
+import { type FormEvent, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { IsoDate, Mother, Nurse } from '@/domain'
 import { firstName, nurseThreadFor, useSnapshot, useStore } from '@/data'
 import { MessageThread } from '@/messages'
@@ -21,6 +21,13 @@ export function NurseMessages({ mother, nurse, today }: { mother: Mother; nurse:
   const [busy, setBusy] = useState(false)
   const fieldId = useId()
   const name = firstName(mother)
+  const threadRef = useRef<HTMLDivElement>(null)
+
+  // Keep the newest message in view inside the thread box only (never moves the page or a /demo parent).
+  useLayoutEffect(() => {
+    const box = threadRef.current
+    if (box) box.scrollTop = box.scrollHeight
+  }, [thread.length])
 
   const send = async (e: FormEvent) => {
     e.preventDefault()
@@ -42,18 +49,20 @@ export function NurseMessages({ mother, nurse, today }: { mother: Mother; nurse:
       <h3 id="nurse-messages-heading" className="font-heading text-lead">
         {m.heading}
       </h3>
-      <div className="max-h-80 overflow-y-auto">
-        <MessageThread
-          messages={thread}
-          viewer="nurse"
-          nurseName={nurse.name}
-          motherName={name}
-          density="compact"
-          today={today}
-          label={m.label(name)}
-        />
-      </div>
-      <form onSubmit={send} className="flex flex-col gap-2 border-t border-line pt-4">
+      {thread.length > 0 && (
+        <div ref={threadRef} className="max-h-80 overflow-y-auto border-b border-line pb-4">
+          <MessageThread
+            messages={thread}
+            viewer="nurse"
+            nurseName={nurse.name}
+            motherName={name}
+            density="compact"
+            today={today}
+            label={m.label(name)}
+          />
+        </div>
+      )}
+      <form onSubmit={send} className="flex flex-col gap-2">
         <div role="group" aria-label={m.quick} className="flex flex-wrap gap-2">
           {m.quickReplies.map((q) => (
             <button

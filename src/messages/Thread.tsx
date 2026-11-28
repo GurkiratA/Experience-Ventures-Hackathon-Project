@@ -43,33 +43,35 @@ export function MessageThread({ messages, viewer, nurseName, motherName, density
   const meta = phone ? 'text-body' : 'text-small'
 
   return (
-    <ol role="log" aria-label={label} className={cx('flex flex-col', phone ? 'gap-5' : 'gap-3')}>
-      {days.map(({ day, items }) => (
-        <li key={day} className={cx('flex flex-col', phone ? 'gap-3' : 'gap-2')}>
-          <p className={cx('text-center font-semibold text-muted', meta)}>{messageDayLabel(day, today)}</p>
-          <ol className={cx('flex flex-col', phone ? 'gap-3' : 'gap-2')}>
-            {items.map((m) => {
-              const mine = m.from === viewer
-              const who = mine ? t.you : m.from === 'nurse' ? t.nurse(nurseName) : t.mother(motherName)
-              return (
-                <li key={m.id} className={cx('flex max-w-[85%] flex-col gap-1', mine ? 'items-end self-end' : 'items-start self-start')}>
-                  <p
-                    className={cx(
-                      'rounded-tile break-words whitespace-pre-wrap',
-                      phone ? 'px-4 py-3 text-lead' : 'px-3 py-2 text-small',
-                      mine ? 'rounded-br-md bg-primary text-on-primary' : 'rounded-bl-md border border-line bg-card text-ink',
-                    )}
-                  >
-                    <span className="sr-only">{who} </span>
-                    {m.text}
-                  </p>
-                  <p className={cx('px-2 text-muted', meta)}>{formatTimeOfDay(m.at)}</p>
-                </li>
-              )
-            })}
-          </ol>
-        </li>
-      ))}
-    </ol>
+    <div role="log" aria-label={label}>
+      <ol className={cx('flex flex-col', phone ? 'gap-5' : 'gap-3')}>
+        {days.map(({ day, items }) => (
+          <li key={day} className={cx('flex flex-col', phone ? 'gap-3' : 'gap-2')}>
+            <p className={cx('text-center font-semibold text-muted', meta)}>{messageDayLabel(day, today)}</p>
+            <ol className={cx('flex flex-col', phone ? 'gap-3' : 'gap-2')}>
+              {items.map((m) => {
+                const mine = m.from === viewer
+                const who = mine ? t.you : m.from === 'nurse' ? t.nurse(nurseName) : t.mother(motherName)
+                return (
+                  <li key={m.id} className={cx('flex max-w-[85%] flex-col gap-1', mine ? 'items-end self-end' : 'items-start self-start')}>
+                    <p
+                      className={cx(
+                        'rounded-tile break-words whitespace-pre-wrap',
+                        phone ? 'px-4 py-3 text-lead' : 'px-3 py-2 text-small',
+                        mine ? 'rounded-br-md bg-primary text-on-primary' : 'rounded-bl-md border border-line bg-card text-ink',
+                      )}
+                    >
+                      <span className="sr-only">{who} </span>
+                      {m.text}
+                    </p>
+                    <p className={cx('px-2 text-muted', meta)}>{formatTimeOfDay(m.at)}</p>
+                  </li>
+                )
+              })}
+            </ol>
+          </li>
+        ))}
+      </ol>
+    </div>
   )
 }
