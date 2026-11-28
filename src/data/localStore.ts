@@ -228,12 +228,14 @@ export function createLocalStore(options: LocalStoreOptions = {}): DemoStore {
       return saved!
     },
 
-    async submitBleedingReport({ motherId, answers }) {
+    async submitBleedingReport({ motherId, answers, measurement }) {
       let saved: BleedingReport | undefined
       commit((d) => {
         requireMother(d, motherId)
         saved = { id: newId(), motherId, kind: 'bleeding', submittedAt: nowIso(d), answers, result: evaluateBleeding(answers) }
+        if (measurement) saved.measurement = measurement
         d.reports.push(saved)
+        dropOldPhotos(d.reports)
       })
       return saved!
     },
@@ -497,6 +499,22 @@ const MOST_PRIVATE: CircleMember['consent'] = {
   seesCheckInStatus: false,
   shareMood: false,
   canBeAskedToHelp: false,
+}
+
+/** Photos kept on this device: each is about 100 KB, and localStorage holds about 5 MB in all. */
+export const MAX_KEPT_PHOTOS = 12
+
+/** Keeps the photos of the latest reports only; older reports keep their measurements. */
+function dropOldPhotos(reports: Report[]): void {
+  let kept = 0
+  for (let i = reports.length - 1; i >= 0; i--) {
+    const r = reports[i]!
+    if (r.kind !== 'bleeding' || !r.measurement?.photo) continue
+    if (++kept > MAX_KEPT_PHOTOS) {
+      const { photo: _dropped, ...rest } = r.measurement
+      reports[i] = { ...r, measurement: rest }
+    }
+  }
 }
 
 function safeLocalStorage(): Storage | null {

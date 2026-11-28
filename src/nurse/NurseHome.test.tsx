@@ -95,7 +95,7 @@ describe('nurse screen: one mother', () => {
     expect(screen.getByRole('list', { name: 'Set-up notes' })).toHaveTextContent('Blood pressureFirst baby')
     const happened = screen.getByRole('region', { name: 'What happened' })
     expect(within(happened).getByText('Bleeding check')).toBeInTheDocument()
-    expect(within(happened).getByText('Soaked')).toBeInTheDocument()
+    expect(within(happened).getAllByText('Soaked').length).toBeGreaterThan(0)
     expect(within(happened).getByText('Less than 1 hour')).toBeInTheDocument()
     const why = within(happened).getByText('Why this is flagged').closest('details')!
     expect(why).not.toHaveAttribute('open')
