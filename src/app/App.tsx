@@ -6,18 +6,21 @@ import { MotherHome } from '@/mother/MotherHome'
 import { NurseHome } from '@/nurse/NurseHome'
 import { Gallery, ThemeProvider } from '@/ui'
 import { DemoWall } from './DemoWall'
+import { useFollowReset } from './followReset'
 import { NotFound } from './NotFound'
 import { PresenterHome } from './PresenterHome'
 
 /** Route table. Each feature area renders from its own folder. */
 export function AppRoutes() {
+  // Keyed by the seed, so a reset starts each view's screens afresh.
+  const run = useFollowReset()
   return (
     <Routes>
       <Route path="/" element={<PresenterHome />} />
-      <Route path="/mother/circle/*" element={<MyCircle />} />
-      <Route path="/mother/*" element={<MotherHome />} />
-      <Route path="/nurse/*" element={<NurseHome />} />
-      <Route path="/circle/*" element={<CircleHome />} />
+      <Route path="/mother/circle/*" element={<MyCircle key={run} />} />
+      <Route path="/mother/*" element={<MotherHome key={run} />} />
+      <Route path="/nurse/*" element={<NurseHome key={run} />} />
+      <Route path="/circle/*" element={<CircleHome key={run} />} />
       <Route path="/demo" element={<DemoWall />} />
       <Route path="/gallery" element={<Gallery />} />
       <Route path="*" element={<NotFound />} />
