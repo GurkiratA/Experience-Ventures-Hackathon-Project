@@ -34,8 +34,8 @@ const BEAT_SHAPES: Record<SceneId, Pick<Beat, 'paths' | 'active'>> = {
   bleeding: { paths: { mother: '/mother/bleeding', circle: '/circle', nurse: '/nurse' }, active: ['mother'] },
   // Maya is at the top of the list with what happened and one next step.
   nurse: { paths: { mother: '/mother', circle: '/circle', nurse: '/nurse' }, active: ['nurse'] },
-  // Two missed days: Sam got a nudge, her nurse sees she has gone quiet.
-  quiet: { paths: { mother: '/mother', circle: '/circle', nurse: '/nurse' }, active: ['circle', 'nurse'] },
+  // Two missed days: Sam's nudge with "I've checked on her", and her nurse sees she has gone quiet.
+  quiet: { paths: { mother: '/mother', circle: '/circle/help', nurse: '/nurse' }, active: ['circle', 'nurse'] },
   // She sends her nurse a question; her nurse replies in her thread.
   ask: { paths: { mother: '/mother/ask', circle: '/circle', nurse: mayaOnNurse }, active: ['mother', 'nurse'] },
 }
