@@ -34,16 +34,36 @@ export function useFollowReset(): string {
   const { pathname, search } = useLocation()
   const signal = `${seededAt}|${scene?.loadedAt ?? ''}`
   const seen = useRef(signal)
+  // Where this view must land, until it is there. A screen whose data the load removed can
+  // redirect itself in the same moment (a check-in result going home), so keep landing.
+  const landing = useRef<{ target: string; exact: boolean; tries: number } | null>(null)
 
   useEffect(() => {
-    if (seen.current === signal) return
-    seen.current = signal
-    clearAnswersInProgress()
-    const view = viewFor(pathname)
-    if (!view) return
-    const target = startPathFor(view, scene?.id)
-    if (target !== pathname) void navigate({ pathname: target, search }, { replace: true })
+    if (seen.current !== signal) {
+      seen.current = signal
+      clearAnswersInProgress()
+      const view = viewFor(pathname)
+      const target = view && startPathFor(view, scene?.id)
+      // A view's first screen must be reached exactly; a beat's screen may open on a step inside it.
+      landing.current = view && target ? { target, exact: target === VIEW_ROOTS[view], tries: 0 } : null
+    }
+    const land = landing.current
+    if (!land) return
+    if (pathname === land.target || (!land.exact && pathname.startsWith(`${land.target}/`))) {
+      landing.current = null
+      return
+    }
+    if (land.tries >= MAX_LANDING_TRIES) {
+      landing.current = null
+      console.warn(`stage: a view did not stay on "${land.target}" after a reset or demo scene; it is on "${pathname}"`)
+      return
+    }
+    land.tries += 1
+    void navigate({ pathname: land.target, search }, { replace: true })
   }, [signal, scene?.id, pathname, search, navigate])
 
   return seededAt
 }
+
+/** Enough to outlast a screen's own redirect; a loop between two screens gives up and says so. */
+const MAX_LANDING_TRIES = 3
