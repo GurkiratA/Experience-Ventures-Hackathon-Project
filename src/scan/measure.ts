@@ -244,18 +244,37 @@ const PAD_STEP = 0.1
  */
 function findPad(img: RgbaImage, fix: CardFix, px: PixelClasses, redLabels: Int32Array, main: number, rs: ReturnType<typeof regionStats>): PadSearch {
   const { width: w, height: h } = img
-  // The pad's white: the brightest of the colourless pixels just outside the stain's faded edge.
-  const reach = 4
-  const touching: number[] = []
-  for (let y = Math.max(reach, rs.minY[main]! - reach); y <= Math.min(h - 1 - reach, rs.maxY[main]! + reach); y++)
-    for (let x = Math.max(reach, rs.minX[main]! - reach); x <= Math.min(w - 1 - reach, rs.maxX[main]! + reach); x++) {
+  // The pad's white: the brightest of the colourless pixels just outside the stain's faded
+  // edge. A stain can fade into the pad over many pixels, so walk out through the pale red
+  // first and take the white that borders it, however wide the fade.
+  const edge = new Uint8Array(w * h)
+  const walk = new Int32Array(w * h)
+  let wHead = 0
+  let wTail = 0
+  for (let y = rs.minY[main]!; y <= rs.maxY[main]!; y++)
+    for (let x = rs.minX[main]!; x <= rs.maxX[main]!; x++) {
       const i = y * w + x
-      if (!px.neutral[i]) continue
-      let near = false
-      for (let d = 1; d <= reach && !near; d++)
-        near = redLabels[i - d] === main || redLabels[i + d] === main || redLabels[i - d * w] === main || redLabels[i + d * w] === main
-      if (near) touching.push(px.value[i]!)
+      if (redLabels[i] === main) {
+        edge[i] = 1
+        walk[wTail++] = i
+      }
     }
+  const touching: number[] = []
+  while (wHead < wTail) {
+    const i = walk[wHead++]!
+    const x = i % w
+    if (x === 0 || x === w - 1 || i < w || i >= w * (h - 1)) continue
+    for (const j of [i - 1, i + 1, i - w, i + w]) {
+      if (edge[j] || px.blocked[j]) continue
+      if (px.pink[j]) {
+        edge[j] = 1
+        walk[wTail++] = j
+      } else if (px.neutral[j]) {
+        edge[j] = 2
+        touching.push(px.value[j]!)
+      }
+    }
+  }
   if (touching.length < 12) return { kind: 'not-a-pad' }
   touching.sort((a, b) => a - b)
   const padLevel = touching[Math.floor(touching.length * PAD_LEVEL_QUANTILE)]!

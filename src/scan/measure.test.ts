@@ -84,6 +84,13 @@ describe('measuring a pad', () => {
     expect(Math.abs(result.reading.share - shot.truth.share!)).toBeLessThan(0.04)
     expect(result.reading.fill).toBe(fill)
   }, SLOW)
+
+  it.each([3, 8])('measures a stain that fades into the pad over %s mm', (feather) => {
+    const shot = renderScene(padScene(0.1, {}, { feather }))
+    const result = measurePhoto(shot.image)
+    if (result.status !== 'measured' || result.reading.kind !== 'pad') throw new Error(`expected a measured pad, got ${JSON.stringify(result).slice(0, 80)}`)
+    expect(Math.abs(result.reading.share - shot.truth.share!)).toBeLessThan(0.04)
+  }, SLOW)
 })
 
 describe('never a guess', () => {

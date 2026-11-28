@@ -68,6 +68,8 @@ export interface PadObject {
   turn: number
   /** Target stained share of the pad. */
   share: number
+  /** Width of the stain's fade into the pad, mm (0 = a sharp edge). The true edge is the middle of the fade. */
+  feather?: number
   seed: number
 }
 
@@ -309,12 +311,22 @@ function padPaint(o: PadObject): ObjectPaint {
     colour: (x, y) => {
       const { u, v } = local(x, y)
       if (!inPad(u, v)) return null
-      if (stainAt(u, v, s)) {
-        const core = Math.hypot(u, v / 2.6) / (s * 0.9)
-        return mix([118, 16, 24], STAIN, Math.min(1, core))
-      }
       const q = quilt(u, v)
-      return [PAD_WHITE[0] * q, PAD_WHITE[1] * q, PAD_WHITE[2] * q]
+      const white: Rgb = [PAD_WHITE[0] * q, PAD_WHITE[1] * q, PAD_WHITE[2] * q]
+      const core = Math.hypot(u, v / 2.6) / (s * 0.9)
+      const stain = mix([118, 16, 24], STAIN, Math.min(1, core))
+      const f = o.feather ?? 0
+      if (f > 0) {
+        // Distance past the true edge, mm (negative inside), along the radius.
+        const du = u / s
+        const dv = v / s
+        const edge = shape(Math.atan2(dv, du) + Math.PI / 2)
+        const past = (Math.hypot(du, dv) - edge) * s
+        if (past < -f / 2) return stain
+        if (past > f / 2) return white
+        return mix(stain, white, (past + f / 2) / f)
+      }
+      return stainAt(u, v, s) ? stain : white
     },
   }
 }
