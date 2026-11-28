@@ -14,7 +14,7 @@ import { addDays } from '@/lib/dates'
 import { checkInStatusFor, circleNudges, evaluateBleeding, evaluateDailyCheckIn, evaluateHeadache, evaluateIncision } from '@/rules'
 import { now as clockNow, today as clockToday } from './clock'
 import { CIRCLE_MESSAGE_TEMPLATES } from './messageTemplates'
-import { playScene } from './scenes'
+import { SCENE_CONTINUES, playScene } from './scenes'
 import { DEMO_LEAD_MOTHER_ID, STORE_VERSION, createSeed, steadyAnswerFor } from './seed'
 import type { DemoStore, StoreSnapshot } from './store'
 
@@ -458,11 +458,20 @@ export function createLocalStore(options: LocalStoreOptions = {}): DemoStore {
     },
 
     async loadScene(id) {
+      const loadedAt = realNow().toISOString()
+      const live = load() ?? snapshot
+      const continues = SCENE_CONTINUES[id]
+      if (continues && live.scene?.id === continues.after && continues.reached(live, clockToday(live, realNow()))) {
+        commit((d) => {
+          d.scene = { id, loadedAt }
+        })
+        return
+      }
       const fresh =
         options.freshStore?.() ?? createLocalStore({ storage: null, channel: null, realNow, newId, writesCircleTexts })
       const played = await playScene(id, fresh)
       commit((d) => {
-        Object.assign(d, structuredClone(played), { scene: { id, loadedAt: realNow().toISOString() } })
+        Object.assign(d, structuredClone(played), { scene: { id, loadedAt } })
       })
     },
 

@@ -1,6 +1,7 @@
-import type { BleedingAnswers, DailyCheckInAnswers } from '@/domain'
+import type { BleedingAnswers, BleedingMeasurement, DailyCheckInAnswers, IsoDate } from '@/domain'
+import { toIsoDate } from '@/lib/dates'
 import { DEMO_LEAD_MOTHER_ID } from './seed'
-import type { DemoStore } from './store'
+import type { DemoStore, StoreSnapshot } from './store'
 
 /**
  * Named demo scenes: the starting state of each beat of the live demo.
@@ -33,6 +34,13 @@ export interface SceneMarker {
  */
 export const SCENE_BLEEDING: BleedingAnswers = { clot: 'egg-or-bigger', pad: null, rightNow: 'neither' }
 
+/** How she found that answer: the card's sample photo of a large clot, measured, photo not sent. */
+export const SCENE_MEASUREMENT: BleedingMeasurement = {
+  checked: 'clot',
+  origin: { clot: 'photo', rightNow: 'hand' },
+  measured: { kind: 'clot', size: 'egg-or-bigger', longestMm: 63, outlineMm: [] },
+}
+
 /** Beat 2's guided check-in, answered the calm way: feeling good, bleeding lighter, nothing new. */
 export const SCENE_CHECK_IN: DailyCheckInAnswers = {
   feeling: 'good',
@@ -61,7 +69,7 @@ export const SCENE_SCRIPTS: Record<SceneId, (store: DemoStore) => Promise<void>>
   // 4. Her nurse: beat 3 has happened. Maya's report says call now and she tapped the call button.
   nurse: async (store) => {
     await store.submitCheckIn({ motherId: maya, answers: SCENE_CHECK_IN })
-    const report = await store.submitBleedingReport({ motherId: maya, answers: SCENE_BLEEDING })
+    const report = await store.submitBleedingReport({ motherId: maya, answers: SCENE_BLEEDING, measurement: SCENE_MEASUREMENT })
     await store.recordCallTapped({ reportId: report.id })
   },
 
@@ -77,6 +85,32 @@ export const SCENE_SCRIPTS: Record<SceneId, (store: DemoStore) => Promise<void>>
   // 6. Ask your nurse: day 9, checked in fine; she writes to her nurse live.
   ask: async (store) => {
     await store.submitCheckIn({ motherId: maya, answers: SCENE_CHECK_IN })
+  },
+}
+
+const isToday = (at: string, today: IsoDate) => toIsoDate(new Date(at)) === today
+const mayaReportsToday = (s: StoreSnapshot, today: IsoDate) =>
+  s.reports.filter((r) => r.motherId === maya && isToday(r.submittedAt, today))
+
+/**
+ * Beats that pick up where the one before left off. Moving on from `after`, when the live data
+ * already shows what the scripted start would (she did it live), the live data stays: her real
+ * answers, and the photo she chose to send, carry into the next beat. Otherwise the script loads.
+ */
+export const SCENE_CONTINUES: Partial<Record<SceneId, { after: SceneId; reached: (s: StoreSnapshot, today: IsoDate) => boolean }>> = {
+  // She finished her check-in in beat 2 and has not reported bleeding yet.
+  bleeding: {
+    after: 'check-in',
+    reached: (s, today) =>
+      s.checkIns.some((c) => c.motherId === maya && c.date === today && c.result) && !mayaReportsToday(s, today).some((r) => r.kind === 'bleeding'),
+  },
+  // Her bleeding check in beat 3 told her to contact her care team (or call 911), so she tops her nurse's list.
+  nurse: {
+    after: 'bleeding',
+    reached: (s, today) =>
+      mayaReportsToday(s, today).some(
+        (r) => r.kind === 'bleeding' && (r.result.outcome === 'contact-care-team' || r.result.outcome === 'call-911'),
+      ),
   },
 }
 

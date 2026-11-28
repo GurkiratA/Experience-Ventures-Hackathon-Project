@@ -1,6 +1,7 @@
 import { act, render, screen } from '@testing-library/react'
+import { StrictMode } from 'react'
 import { MemoryRouter } from 'react-router'
-import { DEMO_IDS, StoreProvider, createLocalStore, type DemoStore } from '@/data'
+import { DEMO_IDS, SCENE_CHECK_IN, StoreProvider, createLocalStore, type DemoStore } from '@/data'
 import { resetSplashGateForTests } from '@/mother/splashGate'
 import { ThemeProvider } from '@/ui'
 import { AppRoutes } from './App'
@@ -83,7 +84,31 @@ describe('demo scenes follow into every view', () => {
 
     await act(() => store.loadScene('bleeding'))
 
-    expect(await screen.findByRole('heading', { name: 'What do you want to check?' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Put the card beside it. Take a photo.' })).toBeInTheDocument()
+  })
+
+  it('still lands on the beat when the screen it left redirects itself (check-in result going home)', async () => {
+    const seed = createLocalStore({ storage: localStorage, channel: null, realNow })
+    const checkIn = await seed.submitCheckIn({ motherId: DEMO_IDS.maya, answers: SCENE_CHECK_IN })
+    const store = createLocalStore({ storage: localStorage, channel: null, realNow })
+    // StrictMode runs a freshly mounted screen's effects twice, as the dev server does: the result
+    // screen's redirect home then fires after the beat's navigation.
+    render(
+      <StrictMode>
+        <ThemeProvider>
+          <StoreProvider store={store}>
+            <MemoryRouter initialEntries={[`/mother/checkin/result/${checkIn.id}`]}>
+              <AppRoutes />
+            </MemoryRouter>
+          </StoreProvider>
+        </ThemeProvider>
+      </StrictMode>,
+    )
+    expect(await screen.findByRole('button', { name: /done/i })).toBeInTheDocument()
+
+    await act(() => store.loadScene('bleeding'))
+
+    expect(await screen.findByRole('heading', { name: 'Put the card beside it. Take a photo.' })).toBeInTheDocument()
   })
 
   it('sends the mother home from another screen when a beat starts there', async () => {

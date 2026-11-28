@@ -1,7 +1,7 @@
 import { createAppStore } from '@/app/appStore'
 import { addDays, toIsoDate } from '@/lib/dates'
 import { createLocalStore } from './localStore'
-import { SCENE_BLEEDING, SCENE_CHECK_IN, SCENE_IDS, isSceneId } from './scenes'
+import { SCENE_BLEEDING, SCENE_CHECK_IN, SCENE_IDS, SCENE_MEASUREMENT, isSceneId } from './scenes'
 import { DEMO_IDS } from './seed'
 import { dayFor, motherById } from './selectors'
 import type { DemoStore } from './store'
@@ -122,5 +122,67 @@ describe('loadScene', () => {
     const b = createLocalStore({ storage: localStorage, channel: null, realNow })
     expect(b.getSnapshot().scene).toEqual(a.getSnapshot().scene)
     expect(b.getSnapshot().reports).toEqual(a.getSnapshot().reports)
+  })
+})
+
+describe('moving on to the next beat keeps what she did live', () => {
+  it('beat 2 to 3: her own check-in stays when she finished it', async () => {
+    const store = memoryStore()
+    await store.loadScene('check-in')
+    const live = await store.submitCheckIn({ motherId: DEMO_IDS.maya, answers: { ...SCENE_CHECK_IN, bleeding: 'same' } })
+    const seededAt = store.getSnapshot().seededAt
+
+    await store.loadScene('bleeding')
+
+    const s = store.getSnapshot()
+    expect(s.scene?.id).toBe('bleeding')
+    expect(s.seededAt).toBe(seededAt)
+    expect(mayaCheckIns(store).find((c) => c.date === day9())?.id).toBe(live.id)
+  })
+
+  it('beat 3 to 4: her own bleeding report stays when it says contact her care team', async () => {
+    const store = memoryStore()
+    await store.loadScene('bleeding')
+    const photo = { ...SCENE_MEASUREMENT, photo: { dataUrl: 'data:image/jpeg;base64,AA==', width: 1, height: 1, outlines: [] } }
+    const live = await store.submitBleedingReport({ motherId: DEMO_IDS.maya, answers: SCENE_BLEEDING, measurement: photo })
+
+    await store.loadScene('nurse')
+
+    const reports = store.getSnapshot().reports.filter((r) => r.motherId === DEMO_IDS.maya && r.kind === 'bleeding')
+    expect(reports.map((r) => r.id)).toContain(live.id)
+    expect(reports.find((r) => r.id === live.id)?.kind === 'bleeding' && reports.find((r) => r.id === live.id)).toMatchObject({
+      measurement: { photo: { dataUrl: 'data:image/jpeg;base64,AA==' } },
+    })
+    expect(store.getSnapshot().scene?.id).toBe('nurse')
+  })
+
+  it('loads the script when the live data does not show the next start', async () => {
+    const store = memoryStore()
+    await store.loadScene('bleeding')
+    // A loonie-sized clot goes to a nurse to look at; it does not put her at the top of the list.
+    await store.submitBleedingReport({ motherId: DEMO_IDS.maya, answers: { ...SCENE_BLEEDING, clot: 'loonie' } })
+    const seededAt = store.getSnapshot().seededAt
+
+    await store.loadScene('nurse')
+
+    const s = store.getSnapshot()
+    expect(s.seededAt).not.toBe(seededAt)
+    const bleeding = s.reports.filter((r) => r.motherId === DEMO_IDS.maya && r.kind === 'bleeding' && toIsoDate(new Date(r.submittedAt)) === day9())
+    expect(bleeding).toHaveLength(1)
+    expect(bleeding[0]?.kind === 'bleeding' && bleeding[0].answers).toEqual(SCENE_BLEEDING)
+    expect(bleeding[0]?.kind === 'bleeding' && bleeding[0].measurement).toEqual(SCENE_MEASUREMENT)
+  })
+
+  it('loads the script when the presenter jumps from another beat or presses the same beat again', async () => {
+    const store = memoryStore()
+    await store.loadScene('setup')
+    await store.submitCheckIn({ motherId: DEMO_IDS.maya, answers: SCENE_CHECK_IN })
+    const before = store.getSnapshot().seededAt
+    await store.loadScene('bleeding')
+    expect(store.getSnapshot().seededAt).not.toBe(before)
+
+    const again = store.getSnapshot().seededAt
+    await store.loadScene('bleeding')
+    expect(store.getSnapshot().seededAt).not.toBe(again)
   })
 })

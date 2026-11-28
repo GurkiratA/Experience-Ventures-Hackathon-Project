@@ -185,6 +185,8 @@ export interface DemoControls {
    * Load a named demo scene: the start of one beat of the live demo, replayed through the
    * same store calls on a fresh seed and saved in one write, so every tab and frame lands on
    * it together. Each view then opens the scene's first screen (src/app/beats.ts).
+   * Moving on from the beat before, when the live data already shows this start (she did it
+   * live), the data stays and only the scene changes (SCENE_CONTINUES in ./scenes.ts).
    */
   loadScene(id: SceneId): Promise<void>
 }
