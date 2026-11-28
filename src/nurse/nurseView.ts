@@ -28,6 +28,7 @@ import {
   BLEEDING_THRESHOLDS,
   CHECK_IN_ROUTING,
   HEADACHE_RULES,
+  INCISION_RULES,
   checkInPattern,
   type QueueEntry,
   type QueueReason,

@@ -106,16 +106,16 @@ describe('nurse screen: one mother', () => {
 
   it('a report kind this screen does not know shows plainly instead of failing', () => {
     const mother: Mother = { id: 'm', name: 'Test M.', birthDate: '2026-11-20', birthType: 'c-section', dischargeDate: '2026-11-22', nurseId: 'n' }
-    const incision = {
+    const wound = {
       id: 'r',
       motherId: 'm',
-      kind: 'incision',
+      kind: 'wound',
       submittedAt: '2026-11-28T20:00:00.000Z',
-      result: { outcome: 'contact-care-team', reasons: [{ ruleId: 'incision.red', text: 'Red, hot or leaking at the incision.', sourceId: 'x' }] },
+      result: { outcome: 'contact-care-team', reasons: [{ ruleId: 'wound.red', text: 'Red, hot or leaking at the wound.', sourceId: 'x' }] },
     } as unknown as Report
-    render(<WhatHappened items={[{ kind: 'report', key: 'r', report: incision, open: true }]} mother={mother} today="2026-11-28" actions={[]} nurses={[]} />)
-    expect(screen.getByText('Incision check')).toBeInTheDocument()
-    expect(screen.getAllByText('Red, hot or leaking at the incision.').length).toBeGreaterThan(0)
+    render(<WhatHappened items={[{ kind: 'report', key: 'r', report: wound, open: true }]} mother={mother} today="2026-11-28" actions={[]} nurses={[]} />)
+    expect(screen.getByText('Wound check')).toBeInTheDocument()
+    expect(screen.getAllByText('Red, hot or leaking at the wound.').length).toBeGreaterThan(0)
   })
 
   it('history since birth sits behind "All days"', async () => {
