@@ -9,8 +9,11 @@ import type {
   CircleRelationship,
   CircleTask,
   CircleTaskStatus,
+  DailyCheckInAnswers,
   HeadacheAnswers,
   HeadacheReport,
+  IncisionAnswers,
+  IncisionReport,
   IsoDate,
   IsoDateTime,
   Mother,
@@ -51,12 +54,14 @@ export interface StoreSnapshot {
   scene?: SceneMarker
 }
 
-export interface NewCheckIn {
-  motherId: string
-  answer: CheckInAnswer
-  /** Defaults to today on the demo clock. One check-in per mother per day; a second answer replaces the first. */
-  date?: IsoDate
-}
+/**
+ * A check-in: either a one-tap answer, or her guided answers (the rules then set the
+ * status and result, folding in the single-check reports she finished during it).
+ * The date defaults to today on the demo clock. One check-in per mother per day; a second replaces the first.
+ */
+export type NewCheckIn =
+  | { motherId: string; answer: CheckInAnswer; date?: IsoDate }
+  | { motherId: string; answers: DailyCheckInAnswers; reportIds?: string[]; date?: IsoDate }
 
 export interface NewNurseAction {
   motherId: string
@@ -107,8 +112,11 @@ export interface Store {
   /** The rules run inside the store, so the saved outcome is always the one she was shown. */
   submitBleedingReport(input: { motherId: string; answers: BleedingAnswers }): Promise<BleedingReport>
   submitHeadacheReport(input: { motherId: string; answers: HeadacheAnswers }): Promise<HeadacheReport>
+  submitIncisionReport(input: { motherId: string; answers: IncisionAnswers }): Promise<IncisionReport>
   /** She tapped the call button on the screen a report showed her. Keeps the first tap, so her nurse sees when she acted. */
   recordCallTapped(input: { reportId: string }): Promise<Report>
+  /** The same for the call button on her check-in's result screen. */
+  recordCheckInCallTapped(input: { checkInId: string }): Promise<CheckIn>
 
   addNurseAction(input: NewNurseAction): Promise<NurseAction>
 

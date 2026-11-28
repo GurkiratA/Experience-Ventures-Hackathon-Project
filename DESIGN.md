@@ -1,13 +1,13 @@
 # Design direction
 
-**Plum and apricot.** Premium baby-tech calm, grown up. Soft, rounded, roomy, with her care team always in view. Not a clinical portal, not a pastel baby app, not a game.
+**Plum and apricot.** Premium baby-tech calm, grown up. Soft, rounded, roomy, with one clear next step on every screen. Not a clinical portal, not a pastel baby app, not a game.
 
 Product truth and rules live in [PRODUCT.md](PRODUCT.md). This file covers how it looks.
 
 ## Principles
 
 1. **Calm, never cute.** Muted colour, soft shapes, plenty of space. No pink nursery, no storks, no confetti, no streaks.
-2. **Her care team is always visible.** A plum sheet pinned to the bottom shows who reads her check-in and when ("Nurse Priya, reads by 9 a.m."; "Sam, if you go quiet").
+2. **One job per screen.** The mother's phone shows one question or one result at a time, with one primary action. No sources, no quoted rules, no text explaining how the product works.
 3. **Severity by weight, not alarm.** Okay, not sure and not okay are told apart by colour *and* label *and* fill. Colour is never the only signal.
 4. **Red means one thing.** Red appears only for "contact your care team now" and "call 911". Nowhere else, ever. When it appears, it breaks the calm completely.
 5. **One hand, half awake.** Big tap targets (at least 56px, answer tiles about 100px), one question per card, plain words, night mode after dark.
@@ -57,11 +57,11 @@ Dim, warm, low blue light, so a 3 a.m. check-in doesn't fully wake her or the ba
 
 ## Key patterns
 
-- **Check-in card:** one question, three big answer tiles (dot + word), then "Check bleeding" and "Headache" buttons.
+- **Check-in card:** today's check-in on her home, to do, overdue (apricot) or done, with her last seven days as status dots and one Start button. The check-in itself is one question per screen under a segmented progress bar.
 - **Week bar:** six segments for six weeks, filled in plum. A progress marker, not a score.
 - **Status dots:** sage = okay, apricot = not sure, plum = not okay, hollow ring = missed, red = contact now. The same dots appear on her phone, in the nurse's list, and in history.
 - **Care-team sheet:** plum, pinned at the bottom, avatars in apricot and sage.
-- **Urgent screen:** full red takeover with one white button ("Call 911" or "Call your care team"). It quotes the published rule, never a diagnosis.
+- **Urgent screen:** full red takeover with one white button ("Call 911" or "Call your care team"). A headline and one sentence saying what she told us; never a diagnosis, never a quoted rule.
 
 ## Surfaces
 

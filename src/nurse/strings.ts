@@ -118,7 +118,7 @@ export const nurseStrings = {
     lastHeading: 'Last report',
     recentHeading: 'Recent reports',
     none: 'No reports since birth.',
-    kind: { bleeding: 'Bleeding report', headache: 'Headache report' } satisfies Record<ReportKind, string>,
+    kind: { bleeding: 'Bleeding report', headache: 'Headache report', incision: 'Incision report' } satisfies Record<ReportKind, string>,
     answers: 'Her answers',
     answersNote: 'Exactly what she tapped, matched against the printed card.',
     mark: { line: 'Meets the line', look: 'To look at' },
@@ -128,6 +128,11 @@ export const nurseStrings = {
       noPad: 'No pad shown',
       timeOnPad: 'Time on this pad',
       rightNow: 'Right now',
+    },
+    incision: {
+      redSwollenOrWarm: 'Red, swollen or warm',
+      leakingOrOpening: 'Leaking or opening',
+      painWorse: 'Pain getting worse',
     },
     headache: {
       worseThanUsual: 'Sudden or very bad, worse or different from usual',

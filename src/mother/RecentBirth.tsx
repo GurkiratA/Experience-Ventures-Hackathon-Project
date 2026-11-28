@@ -85,18 +85,6 @@ export function RecentBirth() {
                 ))}
               </dl>
               <StatusChip tone={toneForOutcome(report.result.outcome)} label={strings.outcome[report.result.outcome]} size="lg" className="text-lead font-semibold" />
-              {report.result.reasons.length > 0 && (
-                <div className="flex flex-col gap-1">
-                  <p className="text-body text-muted">{t.er.ruleMet}</p>
-                  <ul className="flex flex-col gap-1">
-                    {report.result.reasons.map((r) => (
-                      <li key={r.ruleId} className="text-lead">
-                        {r.text}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
             </>
           ) : (
             <p className="text-lead">{t.er.noReport}</p>

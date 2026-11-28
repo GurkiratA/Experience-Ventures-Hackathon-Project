@@ -23,20 +23,41 @@ function renderAt(path: string, store: DemoStore = createLocalStore({ storage: l
 }
 
 const tap = (name: string | RegExp) => userEvent.click(screen.getByRole('button', { name }))
+const heading = (name: string | RegExp) => screen.findByRole('heading', { name })
+const todays = (store: DemoStore) => checkInOn(store.getSnapshot(), DEMO_IDS.maya, toIsoDate(store.now()))
+const skipSplash = () => fireEvent.pointerDown(screen.getByTestId('vela-splash'))
+
+/** Maya (C-section): answer the six questions with calm answers, overriding any by question. */
+async function answerCheckIn(overrides: Partial<Record<'feeling' | 'bleeding' | 'pain' | 'incision' | 'fever' | 'rightNow', string>> = {}) {
+  const a = { feeling: 'Good', bleeding: 'Getting lighter', pain: 'No', incision: 'Looks fine', fever: 'No', rightNow: 'None of these', ...overrides }
+  await heading('How are you feeling today?')
+  await tap(a.feeling)
+  await heading('How is your bleeding?')
+  await tap(a.bleeding)
+  await heading('Any new pain?')
+  await tap(a.pain)
+  await heading('How does your incision look?')
+  await tap(a.incision)
+  await heading('Fever or chills?')
+  await tap(a.fever)
+  await heading('Any of these right now?')
+  await tap(a.rightNow)
+}
 
 beforeEach(() => {
   resetSplashGateForTests()
   sessionStorage.clear()
 })
 
-describe('mother home and daily check-in', () => {
+describe('mother home', () => {
   it('plays the opening screen on home, and a tap skips it', () => {
     renderAt('/mother')
     const splash = screen.getByTestId('vela-splash')
     expect(splash).toHaveAttribute('aria-hidden', 'true')
-    fireEvent.pointerDown(splash)
+    skipSplash()
     expect(screen.queryByTestId('vela-splash')).not.toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Hi Maya' })).toBeInTheDocument()
+    expect(screen.getByText('Day 9')).toBeInTheDocument()
   })
 
   it('skips the opening screen when a link opens straight into a check', () => {
@@ -45,76 +66,194 @@ describe('mother home and daily check-in', () => {
     expect(screen.getByRole('heading', { name: 'What do you want to check?' })).toBeInTheDocument()
   })
 
-  it('one tap saves her answer, then says who reads it and who can see it', async () => {
-    const store = renderAt('/mother')
-    fireEvent.pointerDown(screen.getByTestId('vela-splash'))
-    await tap(/Not fine/)
-    const today = toIsoDate(store.now())
-    expect(checkInOn(store.getSnapshot(), DEMO_IDS.maya, today)?.status).toBe('not-fine')
-    expect(screen.getByRole('heading', { name: 'What happens next' })).toBeInTheDocument()
-    expect(screen.getByText('Nurse Priya reads it by 9 a.m.')).toBeInTheDocument()
-    expect(screen.getByText('Sam can see that you checked in. Not your answer.')).toBeInTheDocument()
-    expect(screen.getByText(/If your symptoms feel severe or you feel unsafe, call 911/)).toBeInTheDocument()
-
-    await tap('Change')
-    await tap(/^Fine/)
-    expect(checkInOn(store.getSnapshot(), DEMO_IDS.maya, today)?.status).toBe('fine')
+  it('makes today’s check-in the one big action: overdue after her usual time, with her week as dots', () => {
+    renderAt('/mother')
+    expect(screen.getByRole('heading', { name: 'Check-in overdue' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Start' })).toHaveAttribute('href', '/mother/checkin')
+    const week = screen.getByRole('list', { name: 'Your week' })
+    expect(within(week).getAllByRole('listitem')).toHaveLength(7)
+    expect(within(week).getByText('Day 9: not yet')).toBeInTheDocument()
   })
 
-  it('after a third low day she sees that Sam gets a gentle note, as she chose', async () => {
+  it('has no care-team panel, no day/night button, no standing nurse card and no sources', () => {
+    renderAt('/mother')
+    skipSplash()
+    expect(screen.queryByRole('region', { name: 'Your care team' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Night mode' })).not.toBeInTheDocument()
+    expect(screen.queryByText(/From Nurse Priya/)).not.toBeInTheDocument()
+    expect(document.body.textContent).not.toMatch(/PCMCH|Source|published/i)
+  })
+
+  it('offers the single checks, with Incision only after a C-section, and Ask your nurse', () => {
+    renderAt('/mother')
+    expect(screen.getByRole('link', { name: 'Bleeding' })).toHaveAttribute('href', '/mother/bleeding')
+    expect(screen.getByRole('link', { name: 'Headache' })).toHaveAttribute('href', '/mother/headache')
+    expect(screen.getByRole('link', { name: 'Incision' })).toHaveAttribute('href', '/mother/incision')
+    expect(screen.getByRole('link', { name: 'Something else' })).toHaveAttribute('href', '/mother/ask')
+    expect(screen.getByRole('link', { name: 'Ask your nurse' })).toHaveAttribute('href', '/mother/ask')
+  })
+
+  it('a mother after a vaginal birth has no incision tile and five questions', async () => {
+    renderAt('/mother/checkin?mother=mother-rosa')
+    expect(screen.getByText(/Step 1 of 5/)).toBeInTheDocument()
+    renderAt('/mother?mother=mother-rosa')
+    expect(screen.queryByRole('link', { name: 'Incision' })).not.toBeInTheDocument()
+  })
+
+  it('My circle and the ER summary sit behind More', async () => {
+    renderAt('/mother')
+    skipSplash()
+    expect(screen.queryByRole('link', { name: 'My circle' })).not.toBeInTheDocument()
+    await tap('More')
+    expect(screen.getByRole('link', { name: 'Recent birth, for the ER' })).toHaveAttribute('href', '/mother/er')
+    await userEvent.click(screen.getByRole('link', { name: 'My circle' }))
+    expect(await heading('My circle')).toBeInTheDocument()
+  })
+
+  it('shows one tappable line when her nurse has just done something for her, and none for older actions', async () => {
+    const store = createLocalStore({ storage: localStorage, channel: null, realNow })
+    renderAt('/mother', store)
+    expect(screen.queryByRole('link', { name: /From Nurse Priya/ })).not.toBeInTheDocument()
+    await act(() =>
+      store.addNurseAction({ motherId: DEMO_IDS.maya, nurseId: DEMO_IDS.priya, kind: 'called', noteToMother: 'Priya will call you before 10 p.m.' }),
+    )
+    const line = screen.getByRole('link', { name: 'From Nurse Priya: Priya will call you before 10 p.m.' })
+    expect(line).toHaveAttribute('href', '/mother/ask')
+  })
+})
+
+describe('daily check-in', () => {
+  it('six taps, all calm: all good today, saved with her answers, and home says it is done', async () => {
+    const store = renderAt('/mother/checkin')
+    await answerCheckIn()
+    expect(await heading('All good today')).toBeInTheDocument()
+    expect(screen.getByText('Nurse Priya has your check-in')).toBeInTheDocument()
+    const saved = todays(store)
+    expect(saved?.status).toBe('fine')
+    expect(saved?.answers).toEqual({ feeling: 'good', bleeding: 'lighter', pain: 'none', incision: 'fine', fever: 'no', rightNow: 'none' })
+    expect(saved?.result?.outcome).toBe('okay')
+
+    await tap('Done')
+    expect(await heading('Done for today')).toBeInTheDocument()
+    expect(screen.getByText('Nurse Priya has it')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Start' })).not.toBeInTheDocument()
+  })
+
+  it('shows a segmented bar and keeps Back on every question', async () => {
+    renderAt('/mother/checkin')
+    expect(screen.getByText(/Step 1 of 6/)).toBeInTheDocument()
+    await tap('Good')
+    await heading('How is your bleeding?')
+    await tap('Back')
+    expect(await heading('How are you feeling today?')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Good/ })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('low or worried: her nurse will look at it today, and it counts as not sure', async () => {
+    const store = renderAt('/mother/checkin')
+    await answerCheckIn({ feeling: 'Low or worried' })
+    expect(await heading('Nurse Priya will look at this today')).toBeInTheDocument()
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(todays(store)?.status).toBe('not-sure')
+  })
+
+  it('a fever of 38°C: contact your care team now, in one sentence, and the call tap reaches her nurse', async () => {
+    const store = renderAt('/mother/checkin')
+    await answerCheckIn({ fever: '38°C or higher' })
+    const dialog = await screen.findByRole('alertdialog', { name: 'Contact your care team now' })
+    expect(dialog).toHaveTextContent('You told us about a fever of 38°C or higher.')
+    expect(dialog).toHaveTextContent('Nurse Priya has your check-in')
+    expect(dialog.textContent).not.toMatch(/PCMCH|Source|published/i)
+    expect(todays(store)?.status).toBe('not-fine')
+
+    fireEvent.click(within(dialog).getByRole('link', { name: 'Call your care team' }))
+    await waitFor(() => expect(todays(store)?.callTappedAt).toBeDefined())
+  })
+
+  it('back home without calling, the call button stays in place of the calm tick', async () => {
+    const store = renderAt('/mother/checkin')
+    await answerCheckIn({ fever: 'Chills or very unwell' })
+    await tap('Home')
+    const card = await screen.findByRole('region', { name: 'Contact your care team now' })
+    fireEvent.click(within(card).getByRole('link', { name: 'Call your care team' }))
+    await waitFor(() => expect(todays(store)?.callTappedAt).toBeDefined())
+    expect(await heading('Done for today')).toBeInTheDocument()
+  })
+
+  it('any sign on the last screen goes straight to Call 911', async () => {
+    const store = renderAt('/mother/checkin')
+    await answerCheckIn({ rightNow: 'Chest pain' })
+    const dialog = await screen.findByRole('alertdialog', { name: 'Call 911' })
+    expect(within(dialog).getByRole('link', { name: 'Call 911' })).toHaveAttribute('href', 'tel:911')
+    expect(todays(store)?.result?.outcome).toBe('call-911')
+  })
+
+  it('heavier bleeding goes into the bleeding check and comes back to finish', async () => {
+    const store = renderAt('/mother/checkin')
+    await tap('Good')
+    await heading('How is your bleeding?')
+    await tap('Heavier or clots')
+    await heading('What do you want to check?')
+    await tap(/A clot/)
+    await tap(/Pea/)
+    await tap(/Neither/)
+    expect(await heading('Any new pain?')).toBeInTheDocument()
+    await tap('No')
+    await tap('Looks fine')
+    await tap('No')
+    await tap('None of these')
+    expect(await heading('All good today')).toBeInTheDocument()
+    const report = latestReportFor(store.getSnapshot(), DEMO_IDS.maya)
+    expect(report?.kind).toBe('bleeding')
+    expect(todays(store)?.reportIds).toEqual([report?.id])
+    expect(todays(store)?.answers?.bleeding).toBe('heavier')
+  })
+
+  it('a headache goes into the headache check; a contact-now answer there shows at the end of the check-in', async () => {
+    const store = renderAt('/mother/checkin')
+    await tap('Good')
+    await tap('Getting lighter')
+    await heading('Any new pain?')
+    await tap('Headache')
+    await heading(/sudden, very bad/)
+    await tap('No')
+    await tap('No')
+    await tap(/Didn.t help/)
+    expect(await heading('How does your incision look?')).toBeInTheDocument()
+    await tap('Looks fine')
+    await tap('No')
+    await tap('None of these')
+    const dialog = await screen.findByRole('alertdialog', { name: 'Contact your care team now' })
+    expect(dialog).toHaveTextContent('You told us Tylenol or Advil did not help.')
+    expect(todays(store)?.result?.outcome).toBe('contact-care-team')
+  })
+
+  it('a 911 result inside the bleeding check interrupts the check-in at once and saves it as it stands', async () => {
+    const store = renderAt('/mother/checkin')
+    await tap('Good')
+    await heading('How is your bleeding?')
+    await tap('Heavier or clots')
+    await tap(/My pad/)
+    await tap(/Soaked/)
+    await tap(/Less than 1 hour/)
+    await tap(/Heart racing/)
+    const dialog = await screen.findByRole('alertdialog', { name: 'Call 911' })
+    expect(dialog).toHaveTextContent('Nurse Priya has your report')
+    await waitFor(() => expect(todays(store)?.result?.outcome).toBe('call-911'))
+    expect(todays(store)?.answers).toEqual({ feeling: 'good', bleeding: 'heavier' })
+    fireEvent.click(within(dialog).getByRole('link', { name: 'Call 911' }))
+    await waitFor(() => expect(latestReportFor(store.getSnapshot(), DEMO_IDS.maya)?.callTappedAt).toBeDefined())
+  })
+
+  it('a third low day still sends Sam the gentle note she allowed', async () => {
     const store = createLocalStore({ storage: localStorage, channel: null, realNow })
     const today = toIsoDate(store.now())
     await store.submitCheckIn({ motherId: DEMO_IDS.maya, answer: 'not-sure', date: addDays(today, -2) })
     await store.submitCheckIn({ motherId: DEMO_IDS.maya, answer: 'not-fine', date: addDays(today, -1) })
-    renderAt('/mother/', store)
-    fireEvent.pointerDown(screen.getByTestId('vela-splash'))
-    await tap(/Not fine/)
-    expect(screen.getByText('A few hard days in a row')).toBeInTheDocument()
-    expect(screen.getByText('Sam gets a gentle note, as you chose. No details.')).toBeInTheDocument()
+    renderAt('/mother/checkin', store)
+    await answerCheckIn({ feeling: 'Low or worried' })
+    await heading('Nurse Priya will look at this today')
     expect(store.getSnapshot().messages.some((m) => m.memberId === DEMO_IDS.sam && m.reason === 'low-mood-run')).toBe(true)
-  })
-
-  it('shows the latest word from her nurse and links to My circle and the ER summary', () => {
-    renderAt('/mother')
-    expect(screen.getByRole('region', { name: 'From Nurse Priya' })).toHaveTextContent('Priya called you on day 5.')
-    expect(screen.getByRole('link', { name: 'My circle' })).toHaveAttribute('href', '/mother/circle')
-    expect(screen.getByRole('link', { name: 'Recent birth, for the ER' })).toHaveAttribute('href', '/mother/er')
-  })
-
-  it('a fresh word from her nurse sits above the check-in; an old one below it', async () => {
-    const store = createLocalStore({ storage: localStorage, channel: null, realNow })
-    renderAt('/mother', store)
-    const question = () => screen.getByRole('heading', { name: 'How are you feeling today?' })
-    const note = () => screen.getByRole('region', { name: 'From Nurse Priya' })
-    expect(question().compareDocumentPosition(note()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-
-    await act(() =>
-      store.addNurseAction({
-        motherId: DEMO_IDS.maya,
-        nurseId: DEMO_IDS.priya,
-        kind: 'called',
-        noteToMother: 'Priya will call you before 10 p.m.',
-      }),
-    )
-    expect(note()).toHaveTextContent('Priya will call you before 10 p.m.')
-    expect(question().compareDocumentPosition(note()) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy()
-  })
-
-  it('My circle on home opens the circle screen', async () => {
-    renderAt('/mother')
-    fireEvent.pointerDown(screen.getByTestId('vela-splash'))
-    await userEvent.click(screen.getByRole('link', { name: 'My circle' }))
-    expect(await screen.findByRole('heading', { name: 'My circle' })).toBeInTheDocument()
-  })
-
-  it('night mode switch sets the theme by hand', async () => {
-    renderAt('/mother')
-    fireEvent.pointerDown(screen.getByTestId('vela-splash'))
-    const toggle = screen.getByRole('button', { name: 'Night mode' })
-    const before = document.documentElement.dataset.theme
-    await userEvent.click(toggle)
-    expect(document.documentElement.dataset.theme).not.toBe(before)
-    expect(toggle).toHaveAttribute('aria-pressed', String(document.documentElement.dataset.theme === 'night'))
   })
 })
 
@@ -133,32 +272,28 @@ describe('bleeding check', () => {
     await tap(/Heart racing/)
     const dialog = await screen.findByRole('alertdialog', { name: 'Call 911' })
     expect(within(dialog).getByRole('link', { name: 'Call 911' })).toHaveAttribute('href', 'tel:911')
-    expect(dialog).toHaveTextContent('Nurse Priya has your report.')
-    expect(within(dialog).getByRole('link', { name: /recent birth/ })).toHaveAttribute('href', '/mother/er')
-
-    const report = latestReportFor(store.getSnapshot(), DEMO_IDS.maya)
-    expect(report?.kind).toBe('bleeding')
-    expect(report?.result.outcome).toBe('call-911')
+    expect(dialog).toHaveTextContent('Nurse Priya has your report')
+    expect(latestReportFor(store.getSnapshot(), DEMO_IDS.maya)?.result.outcome).toBe('call-911')
   })
 
-  it('a clot the size of the egg with neither sign: contact your care team now, quoting PCMCH', async () => {
+  it('a clot the size of the egg: contact your care team now, said in her words', async () => {
     renderAt('/mother/bleeding')
     await tap(/A clot/)
     await tap(/Egg or bigger/)
     await tap(/Neither/)
     const dialog = await screen.findByRole('alertdialog', { name: 'Contact your care team now' })
-    expect(dialog).toHaveTextContent('passing blood clots larger than an egg')
+    expect(dialog).toHaveAccessibleDescription(/You told us about a clot as big as the egg\./)
     expect(within(dialog).getByRole('link', { name: 'Call your care team' })).toHaveAttribute('href', 'tel:+15195550100')
   })
 
-  it('a pea clot with neither sign: calm, within the published line, her nurse can see it', async () => {
+  it('a pea clot with neither sign: all good, her nurse has it', async () => {
     renderAt('/mother/bleeding')
     await tap(/A clot/)
     await tap(/Pea/)
     await tap(/Neither/)
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
-    expect(await screen.findByRole('heading', { name: 'Within the published line' })).toBeInTheDocument()
-    expect(screen.getByText('Nurse Priya can see this.')).toBeInTheDocument()
+    expect(await heading('All good')).toBeInTheDocument()
+    expect(screen.getByText('Nurse Priya has your report')).toBeInTheDocument()
   })
 
   it('the 911 signs are one tap away, and Back returns to the step with her answers kept', async () => {
@@ -169,7 +304,7 @@ describe('bleeding check', () => {
     const dialog = await screen.findByRole('alertdialog', { name: 'When to call 911' })
     expect(within(dialog).getByRole('link', { name: 'Call 911' })).toHaveAttribute('href', 'tel:911')
     await tap('Back to my check')
-    expect(await screen.findByRole('heading', { name: 'When did you put this pad on?' })).toBeInTheDocument()
+    expect(await heading('When did you put this pad on?')).toBeInTheDocument()
     await tap('Back')
     expect(screen.getByRole('button', { name: /Medium/ })).toHaveAttribute('aria-pressed', 'true')
   })
@@ -181,19 +316,7 @@ describe('bleeding check', () => {
 })
 
 describe('urgent calls reach her nurse', () => {
-  it('tapping Call 911 on the urgent screen records the tap on her report, for her nurse', async () => {
-    const store = renderAt('/mother/bleeding')
-    await tap(/My pad/)
-    await tap(/Soaked/)
-    await tap(/Less than 1 hour/)
-    await tap(/Heart racing/)
-    const dialog = await screen.findByRole('alertdialog', { name: 'Call 911' })
-    expect(latestReportFor(store.getSnapshot(), DEMO_IDS.maya)?.callTappedAt).toBeUndefined()
-    fireEvent.click(within(dialog).getByRole('link', { name: 'Call 911' }))
-    await waitFor(() => expect(latestReportFor(store.getSnapshot(), DEMO_IDS.maya)?.callTappedAt).toBeDefined())
-  })
-
-  it('tapping Call your care team on the contact screen records the tap too', async () => {
+  it('tapping Call your care team on the contact screen records the tap on the report', async () => {
     const store = renderAt('/mother/headache')
     await tap('No')
     await tap('No')
@@ -214,10 +337,7 @@ describe('urgent calls reach her nurse', () => {
 
   it('the ER summary call records the tap on tonight’s report', async () => {
     const store = createLocalStore({ storage: localStorage, channel: null, realNow })
-    const report = await store.submitBleedingReport({
-      motherId: DEMO_IDS.maya,
-      answers: { clot: 'egg-or-bigger', pad: null, rightNow: 'neither' },
-    })
+    const report = await store.submitBleedingReport({ motherId: DEMO_IDS.maya, answers: { clot: 'egg-or-bigger', pad: null, rightNow: 'neither' } })
     renderAt('/mother/er', store)
     fireEvent.click(screen.getByRole('link', { name: 'Call 519-555-0100' }))
     await waitFor(() => expect(store.getSnapshot().reports.find((r) => r.id === report.id)?.callTappedAt).toBeDefined())
@@ -247,7 +367,31 @@ describe('headache check', () => {
     await tap('No')
     await tap(/Helped/)
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
-    expect(await screen.findByRole('heading', { name: 'Your nurse will look at this' })).toBeInTheDocument()
+    expect(await heading('Nurse Priya will look at this today')).toBeInTheDocument()
+  })
+})
+
+describe('incision check', () => {
+  it('three taps; leaking or opening means contact your care team now', async () => {
+    const store = renderAt('/mother/incision')
+    expect(screen.getByRole('heading', { name: 'Is it red, swollen or warm?' })).toBeInTheDocument()
+    await tap('No')
+    await tap('Yes')
+    expect(screen.getByRole('alert')).toHaveTextContent('Contact your care team now')
+    await tap('No')
+    const dialog = await screen.findByRole('alertdialog', { name: 'Contact your care team now' })
+    expect(dialog).toHaveTextContent('You told us your incision is leaking or opening.')
+    const report = latestReportFor(store.getSnapshot(), DEMO_IDS.maya)
+    expect(report?.kind).toBe('incision')
+    expect(report?.result.outcome).toBe('contact-care-team')
+  })
+
+  it('all no: all good', async () => {
+    renderAt('/mother/incision')
+    await tap('No')
+    await tap('No')
+    await tap('No')
+    expect(await heading('All good')).toBeInTheDocument()
   })
 })
 

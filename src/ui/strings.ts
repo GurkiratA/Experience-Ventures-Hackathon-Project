@@ -4,8 +4,14 @@
  * vocabulary are typed Record<VocabType, string>, so a missing label is a type error.
  */
 import type {
+  BleedingTrend,
   CheckInStatus,
   ClotSize,
+  EmergencySign,
+  Feeling,
+  FeverAnswer,
+  IncisionLook,
+  NewPain,
   PadFill,
   PainRelief,
   RightNow,
@@ -62,6 +68,45 @@ const painRelief: Record<PainRelief, string> = {
   'not-tried': "Haven't tried",
 }
 
+/** Daily check-in answers: an icon plus one to four words each. */
+const feeling: Record<Feeling, string> = {
+  good: 'Good',
+  'low-or-worried': 'Low or worried',
+  'very-sad-or-anxious': 'Very sad or anxious',
+}
+
+const bleedingTrend: Record<BleedingTrend, string> = {
+  lighter: 'Getting lighter',
+  same: 'About the same',
+  heavier: 'Heavier or clots',
+}
+
+const newPain: Record<NewPain, string> = {
+  none: 'No',
+  headache: 'Headache',
+  belly: 'Strong belly pain',
+}
+
+const incisionLook: Record<IncisionLook, string> = {
+  fine: 'Looks fine',
+  off: 'Something’s off',
+}
+
+const fever: Record<FeverAnswer, string> = {
+  no: 'No',
+  '38-or-higher': '38°C or higher',
+  'chills-or-unwell': 'Chills or very unwell',
+  'not-sure': 'Not sure',
+}
+
+const emergencySign: Record<EmergencySign, string> = {
+  'chest-pain': 'Chest pain',
+  'hard-to-breathe': 'Hard to breathe',
+  'thoughts-of-harm': 'Thoughts of harm',
+  'feel-unsafe': 'I feel unsafe',
+  none: 'None of these',
+}
+
 const outcome: Record<RuleOutcome, string> = {
   okay: 'Okay',
   'not-sure': 'Not sure',
@@ -91,6 +136,12 @@ export const strings = {
   rightNow,
   yesNoNotSure,
   painRelief,
+  feeling,
+  bleedingTrend,
+  newPain,
+  incisionLook,
+  fever,
+  emergencySign,
   outcome,
   tone,
   theme: {
@@ -111,8 +162,6 @@ export const strings = {
       day > totalWeeks * 7 ? `Day ${day} · past week ${totalWeeks}` : `Day ${day} · week ${week} of ${totalWeeks}`,
   },
   urgent: {
-    intro: 'Your answers match a published warning sign:',
-    sourcePrefix: 'Source:',
     back: 'Go back',
   },
 } as const

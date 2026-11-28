@@ -14,7 +14,7 @@ Vela: a postpartum check-in app plus a printed card.
 
 Three moves, one per person in the problem:
 
-1. **The mother measures, she does not guess.** A one-tap daily check-in (fine, not sure, not fine). For signs that are hard to judge she uses a printed card: a real-size egg outline for clots, pad pictures, and "when did you put it on?". This bleeding card is the headline feature. Headache is the second flow, in three taps. Wound and fever are future work.
+1. **The mother measures, she does not guess.** A short guided daily check-in, one tap per question, so she never has to judge "is this normal?" herself. For signs that are hard to judge she uses a printed card: a real-size egg outline for clots, pad pictures, and "when did you put it on?". This bleeding card is the headline feature. Headache and incision (after a C-section) are three-tap checks; fever is a check-in question.
 2. **The nurse sees the whole picture.** A nurse screen sorted by urgency, with the mother's check-in history and tonight's report. The nurse can call, book a visit, or send her in.
 3. **Her circle catches what she misses.** People she chooses (partner, parents, friends, volunteers) are nudged when she misses check-ins or keeps reporting low mood. The nurse can delegate practical tasks to them.
 

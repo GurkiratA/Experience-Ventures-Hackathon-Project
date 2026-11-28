@@ -1,4 +1,4 @@
-import { Eye, Pill, Zap } from 'lucide-react'
+import { Brain, Eye, Pill } from 'lucide-react'
 import type { ReactElement } from 'react'
 import { useState } from 'react'
 import { Navigate, Route, Routes } from 'react-router'
@@ -72,7 +72,7 @@ export function HeadacheCheck() {
       <Route
         index
         element={
-          <CheckStep {...common} step={1} question={t.headache.worseQuestion} hint={t.headache.worseHint} icon={Zap} onBack={() => backFrom('worse')}>
+          <CheckStep {...common} step={1} question={t.headache.worseQuestion} icon={Brain} onBack={() => backFrom('worse')}>
             {YES_NO_NOT_SURE.map((a) => (
               <AnswerTile
                 key={a}
@@ -124,7 +124,6 @@ export function HeadacheCheck() {
             {...common}
             step={3}
             question={t.headache.reliefQuestion}
-            hint={t.headache.reliefHint}
             icon={Pill}
             onBack={() => backFrom('relief')}
             met={met}
