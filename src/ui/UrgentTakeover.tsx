@@ -1,4 +1,5 @@
 import { CircleAlert, Phone } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { useEffect, useId, useRef } from 'react'
 import { cx } from './cx'
 import { strings } from './strings'
@@ -14,8 +15,16 @@ export interface UrgentTakeoverProps {
   actionLabel: string
   /** tel: link. */
   actionHref: string
+  /** Line above the quoted rule; defaults to "Your answers match a published warning sign:". */
+  intro?: string
+  /** Extra lines under the source, e.g. "Your nurse has your report". Keep it short; the one action stays the call button. */
+  children?: ReactNode
   /** Demo only: small low-emphasis text button to leave the takeover. */
   onBack?: () => void
+  /** Words on the back button; defaults to "Go back". */
+  backLabel?: string
+  /** Keep the action (and back button) pinned to the bottom while the text scrolls, so the call is never below the fold. */
+  pinAction?: boolean
   /** Cover the whole viewport (fixed) instead of the nearest relative parent (absolute). */
   fullscreen?: boolean
   /** Move focus to the heading on mount (default true). The gallery turns it off. */
@@ -31,7 +40,11 @@ export function UrgentTakeover({
   sourceLabel,
   actionLabel,
   actionHref,
+  intro = strings.urgent.intro,
+  children,
   onBack,
+  backLabel = strings.urgent.back,
+  pinAction = false,
   fullscreen = false,
   autoFocus = true,
   className,
@@ -65,13 +78,14 @@ export function UrgentTakeover({
         {heading}
       </h1>
       <div id={bodyId} className="mt-6 flex flex-col gap-4 text-lead">
-        <p>{strings.urgent.intro}</p>
+        <p>{intro}</p>
         <blockquote className="border-l-4 border-on-urgent pl-4 font-semibold">{ruleText}</blockquote>
         <p>
           {strings.urgent.sourcePrefix} {sourceLabel}
         </p>
+        {children}
       </div>
-      <div className="mt-auto flex flex-col gap-2 pt-8">
+      <div className={cx('mt-auto flex flex-col gap-2 pt-8', pinAction && 'sticky bottom-0 -mx-6 -mb-8 bg-urgent px-6 pb-8')}>
         <a
           href={actionHref}
           className={cx(
@@ -89,7 +103,7 @@ export function UrgentTakeover({
             onClick={onBack}
             className={cx('min-h-tap self-center px-4 text-lead text-on-urgent underline underline-offset-4', focus)}
           >
-            {strings.urgent.back}
+            {backLabel}
           </button>
         )}
       </div>
