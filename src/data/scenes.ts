@@ -1,4 +1,4 @@
-import type { BleedingAnswers } from '@/domain'
+import type { BleedingAnswers, DailyCheckInAnswers } from '@/domain'
 import { DEMO_LEAD_MOTHER_ID } from './seed'
 import type { DemoStore } from './store'
 
@@ -33,6 +33,16 @@ export interface SceneMarker {
  */
 export const SCENE_BLEEDING: BleedingAnswers = { clot: 'egg-or-bigger', pad: null, rightNow: 'neither' }
 
+/** Beat 2's guided check-in, answered the calm way: feeling good, bleeding lighter, nothing new. */
+export const SCENE_CHECK_IN: DailyCheckInAnswers = {
+  feeling: 'good',
+  bleeding: 'lighter',
+  pain: 'none',
+  incision: 'fine',
+  fever: 'no',
+  rightNow: 'none',
+}
+
 const maya = DEMO_LEAD_MOTHER_ID
 
 /** Store calls replayed on a fresh seed (Maya on day 9, today not yet answered). */
@@ -43,11 +53,14 @@ export const SCENE_SCRIPTS: Record<SceneId, (store: DemoStore) => Promise<void>>
   // 2. Day 9: her check-in is due; she answers it live.
   'check-in': async () => {},
 
-  // 3. Bleeding: she measures a clot beside the card live and ends on the result.
-  bleeding: async () => {},
+  // 3. Bleeding: beat 2 is done; later that day she measures a clot beside the card live.
+  bleeding: async (store) => {
+    await store.submitCheckIn({ motherId: maya, answers: SCENE_CHECK_IN })
+  },
 
   // 4. Her nurse: beat 3 has happened. Maya's report says call now and she tapped the call button.
   nurse: async (store) => {
+    await store.submitCheckIn({ motherId: maya, answers: SCENE_CHECK_IN })
     const report = await store.submitBleedingReport({ motherId: maya, answers: SCENE_BLEEDING })
     await store.recordCallTapped({ reportId: report.id })
   },
@@ -55,7 +68,7 @@ export const SCENE_SCRIPTS: Record<SceneId, (store: DemoStore) => Promise<void>>
   // 5. She goes quiet: fine on day 9, then nothing on days 10 and 11. On day 12 her partner has
   //    been nudged (her consent allows it) and her nurse sees "gone quiet".
   quiet: async (store) => {
-    await store.submitCheckIn({ motherId: maya, answer: 'fine' })
+    await store.submitCheckIn({ motherId: maya, answers: SCENE_CHECK_IN })
     await store.advanceDay()
     await store.advanceDay()
     await store.advanceDay()
@@ -63,7 +76,7 @@ export const SCENE_SCRIPTS: Record<SceneId, (store: DemoStore) => Promise<void>>
 
   // 6. Ask your nurse: day 9, checked in fine; she writes to her nurse live.
   ask: async (store) => {
-    await store.submitCheckIn({ motherId: maya, answer: 'fine' })
+    await store.submitCheckIn({ motherId: maya, answers: SCENE_CHECK_IN })
   },
 }
 

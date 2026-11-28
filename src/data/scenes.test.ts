@@ -1,7 +1,7 @@
 import { createAppStore } from '@/app/appStore'
 import { addDays, toIsoDate } from '@/lib/dates'
 import { createLocalStore } from './localStore'
-import { SCENE_BLEEDING, SCENE_IDS, isSceneId } from './scenes'
+import { SCENE_BLEEDING, SCENE_CHECK_IN, SCENE_IDS, isSceneId } from './scenes'
 import { DEMO_IDS } from './seed'
 import { dayFor, motherById } from './selectors'
 import type { DemoStore } from './store'
@@ -25,7 +25,7 @@ describe('isSceneId', () => {
 })
 
 describe('loadScene', () => {
-  it.each(['setup', 'check-in', 'bleeding'] as const)('%s is the plain seed: Maya on day 9 with today open', async (id) => {
+  it.each(['setup', 'check-in'] as const)('%s is the plain seed: Maya on day 9 with today open', async (id) => {
     const store = memoryStore()
     await store.loadScene(id)
     const s = store.getSnapshot()
@@ -34,6 +34,15 @@ describe('loadScene', () => {
     expect(mayaDay(store)).toBe(9)
     expect(mayaCheckIns(store).some((c) => c.date === day9())).toBe(false)
     expect(s.reports.some((r) => r.motherId === DEMO_IDS.maya && toIsoDate(new Date(r.submittedAt)) === day9())).toBe(false)
+  })
+
+  it('bleeding: beat 2 is done (her guided check-in came out fine) and no report yet', async () => {
+    const store = memoryStore()
+    await store.loadScene('bleeding')
+    const today = mayaCheckIns(store).find((c) => c.date === day9())
+    expect(today?.answers).toEqual(SCENE_CHECK_IN)
+    expect(today?.status).toBe('fine')
+    expect(store.getSnapshot().reports.some((r) => r.motherId === DEMO_IDS.maya && toIsoDate(new Date(r.submittedAt)) === day9())).toBe(false)
   })
 
   it('nurse: Maya reported a clot today, was told to contact her care team, and tapped call', async () => {
