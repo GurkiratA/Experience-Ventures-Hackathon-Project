@@ -2,7 +2,7 @@ import type { LucideIcon } from 'lucide-react'
 import { Brain, ChevronRight, Droplet, IdCard, Users } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
-import { dayFor, firstName, latestNurseActionForMother, nurseById, useSnapshot, useToday } from '@/data'
+import { dayFor, firstName, latestNurseActionForMother, nurseById, useNow, useSnapshot, useToday } from '@/data'
 import { formatClockTime } from '@/lib/format'
 import type { CareTeamPerson } from '@/ui'
 import { CareTeamSheet, Logo, WeekBar } from '@/ui'
@@ -15,14 +15,20 @@ import { NightSwitch } from './NightSwitch'
 import { NurseNote } from './NurseNote'
 import { motherStrings as t } from './strings'
 
+/** A nurse note newer than this sits above the check-in; an older one sits below it, so the answer tiles stay on screen. */
+const FRESH_NOTE_MS = 36 * 60 * 60 * 1000
+
 /** /mother — her home: today's check-in, the two checks, her nurse's latest word, and who reads her answer. */
 export function Home() {
   const { mother, to } = useMother()
   const snapshot = useSnapshot()
   const today = useToday()
+  const now = useNow()
   const nurse = nurseById(snapshot, mother.nurseId)
   const note = latestNurseActionForMother(snapshot, mother.id)
   const who = audienceFor(snapshot, mother.id)
+  const noteCard = note?.noteToMother ? <NurseNote action={note} nurse={nurse} mother={mother} /> : null
+  const noteIsFresh = note !== undefined && now.getTime() - new Date(note.at).getTime() < FRESH_NOTE_MS
 
   const team: CareTeamPerson[] = [
     ...(nurse
@@ -48,9 +54,11 @@ export function Home() {
           <WeekBar day={dayFor(mother, today)} />
         </div>
 
-        {note?.noteToMother && <NurseNote action={note} nurse={nurse} mother={mother} />}
+        {noteIsFresh && noteCard}
 
         <CheckInCard mother={mother} />
+
+        {!noteIsFresh && noteCard}
 
         <section aria-labelledby="checks-title" className="flex flex-col gap-3">
           <div>

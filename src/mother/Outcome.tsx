@@ -3,13 +3,14 @@ import { useParams } from 'react-router'
 import { nurseById, useSnapshot } from '@/data'
 import type { Nurse, Report } from '@/domain'
 import { SOURCES } from '@/rules'
-import { Button, Card, StatusChip, UrgentTakeover, cx, strings } from '@/ui'
+import { Button, Card, StatusChip, cx, strings } from '@/ui'
 import { CARE_TEAM_LINE, EMERGENCY_LINE } from './careTeam'
 import { ErLink } from './ErLink'
 import { useAppNav } from './flowNav'
 import { MotherFrame } from './MotherFrame'
 import { useMother } from './motherContext'
 import { summarizeReport } from './reportSummary'
+import { UrgentScreen } from './UrgentScreen'
 import { CANNOT_REACH_QUOTE, leadQuote } from './ruleQuotes'
 import { motherStrings as t } from './strings'
 
@@ -51,7 +52,8 @@ export function Outcome() {
 
   if (outcome === 'call-911') {
     return (
-      <UrgentTakeover
+      <UrgentScreen
+        call={{ line: '911', reportId: report.id }}
         fullscreen
         pinAction
         outcome="call-911"
@@ -65,13 +67,14 @@ export function Outcome() {
       >
         {hasReport}
         <ErLink />
-      </UrgentTakeover>
+      </UrgentScreen>
     )
   }
 
   if (outcome === 'contact-care-team') {
     return (
-      <UrgentTakeover
+      <UrgentScreen
+        call={{ line: 'care-team', reportId: report.id }}
         fullscreen
         pinAction
         outcome="contact-care-team"
@@ -88,7 +91,7 @@ export function Outcome() {
           {t.next.unsafeIntro} {CANNOT_REACH_QUOTE}
         </p>
         <ErLink />
-      </UrgentTakeover>
+      </UrgentScreen>
     )
   }
 
