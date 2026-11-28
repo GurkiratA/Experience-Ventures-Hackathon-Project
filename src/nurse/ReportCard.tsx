@@ -1,5 +1,4 @@
 import type { LucideIcon } from 'lucide-react'
-import { ExternalLink } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useId } from 'react'
 import type { IsoDate, Mother, Nurse, NurseAction, Report } from '@/domain'
@@ -74,7 +73,7 @@ export function ReportCard({ report, mother, today, answeredBy, nurses }: Report
                         {source.url ? (
                           <a href={source.url} target="_blank" rel="noreferrer" title={source.title} className="text-muted underline underline-offset-2">
                             {published ? t.report.pcmchShort : `${source.publisher}, ${source.date}`}
-                            <ExternalLink aria-hidden="true" size={12} className="ml-1 inline-block align-baseline" />
+                            <span className="sr-only"> {t.report.newTab}</span>
                           </a>
                         ) : (
                           <>

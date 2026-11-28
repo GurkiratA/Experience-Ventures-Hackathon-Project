@@ -114,10 +114,10 @@ export function reportsToShow(reports: readonly Report[], open: readonly Report[
   return shown.length > 0 ? shown : hers.slice(0, 1)
 }
 
-/** The word beside a row's status dot. Urgent says which screen she saw; no check-in yet is not "missed". */
-export function toneWord(entry: Pick<QueueEntry, 'tone' | 'openReport' | 'today'>): string {
+/** The word beside a row's status dot. Urgent says which screen she saw; today's open check-in is not "missed" unless she has gone quiet. */
+export function toneWord(entry: Pick<QueueEntry, 'tone' | 'openReport' | 'today' | 'flags'>): string {
   if (entry.tone === 'urgent') return entry.openReport?.result.outcome === 'call-911' ? strings.outcome['call-911'] : strings.tone.urgent
-  if (entry.tone === 'missed' && !entry.today) return t.row.toneNotYet
+  if (entry.tone === 'missed' && !entry.today && !entry.flags.includes('quiet')) return t.row.toneNotYet
   return strings.tone[entry.tone]
 }
 
@@ -163,7 +163,7 @@ export function rowSummary(entry: QueueEntry, history: readonly CheckIn[], openR
       break
     case 'quiet':
       what = t.row.quiet(checkInPattern(history).missedRun)
-      when = lastAnswered?.answeredAt
+      when = undefined
       break
     case 'noCheckInToday':
       what = t.row.noCheckInToday
@@ -178,7 +178,7 @@ export function rowSummary(entry: QueueEntry, history: readonly CheckIn[], openR
     .slice(1)
     .filter((r) => r !== 'noCheckInToday' || primary !== 'quiet')
     .map((r) => t.reasons[r])
-  if (primary === 'noCheckInToday' && lastAnswered?.answeredAt) {
+  if ((primary === 'noCheckInToday' || primary === 'quiet') && lastAnswered?.answeredAt) {
     also.unshift(t.row.lastHeard(strings.checkIn[lastAnswered.status], longWhen(lastAnswered.answeredAt, today)))
   }
   if (openReports.length > 1) also.push(t.row.moreReports(openReports.length - 1))
@@ -224,19 +224,34 @@ export interface RowChange {
   what: string
 }
 
+export interface RowState {
+  signature: string
+  /** On the list (not in the fine count). */
+  listed: boolean
+}
+
+export interface RowSnapshot {
+  entry: QueueEntry
+  signature: string
+  what: string
+}
+
+/** What the change detector remembers about each row. */
+export function rowStates(rows: readonly RowSnapshot[]): Map<string, RowState> {
+  return new Map(rows.map((r) => [r.entry.mother.id, { signature: r.signature, listed: r.entry.rank !== QUEUE_RANKS.fine }]))
+}
+
 /**
  * Rows whose signature changed since the last snapshot. A mother who was not on the
- * screen before (first load) is not a change.
+ * screen before (first load) is not a change, and neither is a fine mother who stays fine.
  */
-export function changedRows(
-  before: ReadonlyMap<string, string>,
-  after: readonly { entry: QueueEntry; signature: string; what: string }[],
-): RowChange[] {
+export function changedRows(before: ReadonlyMap<string, RowState>, after: readonly RowSnapshot[]): RowChange[] {
   const listed = after.filter((a) => a.entry.rank !== QUEUE_RANKS.fine)
   return after.flatMap(({ entry, signature, what }) => {
     const prev = before.get(entry.mother.id)
-    if (prev === undefined || prev === signature) return []
+    if (prev === undefined || prev.signature === signature) return []
     const index = listed.findIndex((l) => l.entry.mother.id === entry.mother.id)
+    if (index < 0 && !prev.listed) return []
     return [{ motherId: entry.mother.id, name: entry.mother.name, position: index < 0 ? null : index + 1, what }]
   })
 }

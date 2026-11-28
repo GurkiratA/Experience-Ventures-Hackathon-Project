@@ -20,6 +20,7 @@ import {
   openReportsOf,
   reportsToShow,
   rowSignature,
+  rowStates,
   rowSummary,
   shortWhen,
   splitQueue,
@@ -93,12 +94,13 @@ describe('nurse list: what a row says', () => {
 
   it('says "call 911" in words when that is what she saw', () => {
     const report = bleeding('r', at(TODAY, 21), { clot: 'egg-or-bigger', pad: null, rightNow: 'heart-racing' })
-    expect(toneWord({ tone: 'urgent', openReport: report, today: undefined })).toBe('Call 911')
+    expect(toneWord({ tone: 'urgent', openReport: report, today: undefined, flags: [] })).toBe('Call 911')
   })
 
   it('does not call a day "missed" before it is over', () => {
-    expect(toneWord({ tone: 'missed', today: undefined })).toBe('Not yet')
-    expect(toneWord({ tone: 'missed', today: checkIn(0, 'missed') })).toBe('Missed')
+    expect(toneWord({ tone: 'missed', today: undefined, flags: [] })).toBe('Not yet')
+    expect(toneWord({ tone: 'missed', today: undefined, flags: ['quiet'] })).toBe('Missed')
+    expect(toneWord({ tone: 'missed', today: checkIn(0, 'missed'), flags: ['quiet'] })).toBe('Missed')
   })
 
   it('a quiet mother says how many days and when she was last heard from', () => {
@@ -107,7 +109,8 @@ describe('nurse list: what a row says', () => {
     const lena = queueFor(s, TODAY).find((e) => e.mother.name === 'Lena M.')!
     const row = rowSummary(lena, historyOf(s.checkIns, lena.mother.id), [], TODAY)
     expect(row.what).toBe('No check-in for 3 days')
-    expect(row.when).toBe('3 days ago')
+    expect(row.when).toBeUndefined()
+    expect(row.also[0]).toBe('Last: Fine, 3 days ago')
     expect(row.also).not.toContain('No check-in yet today')
   })
 
@@ -148,13 +151,31 @@ describe('nurse list: live changes', () => {
         return { entry, signature: rowSignature(entry, open), what: rowSummary(entry, historyOf(s.checkIns, entry.mother.id), open, day).what }
       })
     }
-    const before = new Map(rows(TODAY).map((r) => [r.entry.mother.id, r.signature]))
+    const before = rowStates(rows(TODAY))
     expect(changedRows(before, rows(TODAY))).toEqual([])
 
     await store.submitBleedingReport({ motherId: DEMO_IDS.maya, answers: { clot: 'egg-or-bigger', pad: null, rightNow: 'neither' } })
     const changes = changedRows(before, rows(TODAY))
     expect(changes).toEqual([{ motherId: DEMO_IDS.maya, name: 'Maya R.', position: 1, what: 'Bleeding report, shown "Contact your care team now"' }])
     expect(announcementFor(changes)).toBe('Maya R.: Bleeding report, shown "Contact your care team now". Now number 1 in the list.')
+  })
+
+  it('a new day does not announce mothers who were fine and stay fine', async () => {
+    const store = makeStore()
+    const rows = () => {
+      const s = store.getSnapshot()
+      const day = toIsoDate(store.now())
+      return queueFor(s, day).map((entry) => {
+        const open = openReportsOf(s.reports, s.nurseActions, entry.mother.id)
+        return { entry, signature: rowSignature(entry, open), what: rowSummary(entry, historyOf(s.checkIns, entry.mother.id), open, day).what }
+      })
+    }
+    const before = rowStates(rows())
+    await store.advanceDay()
+    const names = changedRows(before, rows()).map((c) => c.name)
+    expect(names).not.toContain('Jo T.')
+    expect(names).not.toContain('Grace O.')
+    expect(names).toEqual(expect.arrayContaining(['Lena M.', 'Aisha K.', 'Tamar G.']))
   })
 
   it('announces a mother who moved to the fine count', () => {

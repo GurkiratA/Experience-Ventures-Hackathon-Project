@@ -282,7 +282,7 @@ function ActionForm({ id, kind, mother, nurse, openReports, members, onCancel, o
             value={sheSees}
             onChange={(e) => setMessage(e.target.value)}
             rows={2}
-            className="w-full resize-y rounded-button border border-line bg-card px-3 py-2 text-small text-ink"
+            className="w-full resize-y rounded-button border border-muted bg-card px-3 py-2 text-small text-ink"
           />
         )}
       </Field>
@@ -295,7 +295,7 @@ function ActionForm({ id, kind, mother, nurse, openReports, members, onCancel, o
             value={note}
             onChange={(e) => setNote(e.target.value)}
             rows={2}
-            className="w-full resize-y rounded-button border border-line bg-card px-3 py-2 text-small text-ink"
+            className="w-full resize-y rounded-button border border-muted bg-card px-3 py-2 text-small text-ink"
           />
         )}
       </Field>
@@ -413,7 +413,7 @@ function TaskField({ task, onTask, leaks }: { task: string; onTask: (v: string) 
         onChange={(e) => onTask(e.target.value)}
         aria-describedby={`${hintId} ${warnId}`}
         aria-invalid={leaks.length > 0 || undefined}
-        className="min-h-10 w-full rounded-button border border-line bg-card px-3 text-small text-ink placeholder:text-muted"
+        className="min-h-10 w-full rounded-button border border-muted bg-card px-3 text-small text-ink placeholder:text-muted"
       />
       <p id={hintId} className="text-small text-muted">
         {a.circleTaskHint}

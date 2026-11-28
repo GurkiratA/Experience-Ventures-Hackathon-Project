@@ -73,15 +73,8 @@ export const nurseStrings = {
     moreReports: (n: number) => (n === 1 ? '+1 more open report' : `+${n} more open reports`),
     lastAction: (action: string, when: string) => `${action} ${when}`,
     new: 'New',
-    newLabel: 'New since you opened this screen',
-    /** The row's name for screen readers: who, day, the word and what, when, then the rest. */
-    label: (p: { name: string; day: string; word: string; what: string; when?: string; also: readonly string[]; isNew: boolean }) =>
-      [
-        sentence(`${p.name}, ${p.day}`),
-        sentence(`${p.word}: ${p.what}${p.when ? `, ${p.when}` : ''}`),
-        ...p.also.map(sentence),
-        ...(p.isNew ? ['New since you opened this screen.'] : []),
-      ].join(' '),
+    /** Read after "New" by screen readers. */
+    newDetail: 'since you opened this screen',
     toneNotYet: 'Not yet',
     lastSevenDays: 'Last 7 days',
   },
@@ -145,6 +138,7 @@ export const nurseStrings = {
     noRuleMet: 'No rule met.',
     published: 'Published',
     pcmchShort: 'Ontario PCMCH warning signs, March 2026',
+    newTab: '(opens in a new tab)',
     teamRule: 'Team rule, needs clinical sign-off',
     source: 'Source',
     shown: 'She was shown',

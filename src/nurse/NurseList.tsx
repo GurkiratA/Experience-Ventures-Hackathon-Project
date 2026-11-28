@@ -14,6 +14,7 @@ import {
   latestActionToday,
   openReportsOf,
   rowSignature,
+  rowStates,
   rowSummary,
   shortWhen,
 } from './nurseView'
@@ -62,11 +63,11 @@ export function NurseList({ data, selectedId }: NurseListProps) {
         return { entry, signature: rowSignature(entry, open), what: rowSummary(entry, history, open, day).what }
       })
     }
-    let before = new Map(signaturesOf().map((r) => [r.entry.mother.id, r.signature]))
+    let before = rowStates(signaturesOf())
     return store.subscribe(() => {
       const after = signaturesOf()
       const changes = changedRows(before, after)
-      before = new Map(after.map((r) => [r.entry.mother.id, r.signature]))
+      before = rowStates(after)
       if (changes.length === 0) return
       setFresh((prev) => {
         const next = new Map(prev)
@@ -118,15 +119,6 @@ export function NurseList({ data, selectedId }: NurseListProps) {
           state={{ focusPanel: true }}
           data-row={id}
           aria-current={selected ? 'page' : undefined}
-          aria-label={t.row.label({
-            name: entry.mother.name,
-            day: t.day(dayFor(entry.mother, today)),
-            word: summary.word,
-            what: summary.what,
-            when: summary.when,
-            also,
-            isNew,
-          })}
           onClick={() => markSeen(id)}
           className={cx(
             'relative grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 overflow-hidden rounded-tile border bg-card px-4 text-ink no-underline',
@@ -151,7 +143,10 @@ export function NurseList({ data, selectedId }: NurseListProps) {
             <span className="relative col-span-2 flex min-w-0 items-center justify-between gap-2 pl-[22px] text-small text-muted">
               <span className="min-w-0">{also.join(' · ')}</span>
               {isNew && (
-                <span className="shrink-0 rounded-full bg-apricot px-2 text-small font-semibold text-on-accent">{t.row.new}</span>
+                <span className="shrink-0 rounded-full bg-apricot px-2 text-small font-semibold text-on-accent">
+                  {t.row.new}
+                  <span className="sr-only"> {t.row.newDetail}</span>
+                </span>
               )}
             </span>
           )}

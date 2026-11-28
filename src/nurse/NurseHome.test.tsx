@@ -27,6 +27,9 @@ function setup(path = '/nurse') {
 }
 
 const rowLinks = () => within(document.getElementById('nurse-list')!).getAllByRole('link').filter((l) => l.hasAttribute('data-row'))
+/** jsdom has no layout, so it joins the row's spans without spaces; read the text the way a browser lays it out. */
+const rowText = (el: HTMLElement) =>
+  [...el.querySelectorAll<HTMLElement>(':scope > span')].map((s) => s.textContent?.replace(/\s+/g, ' ').trim()).filter(Boolean).join(' | ')
 const rowNames = () => rowLinks().map((l) => l.querySelector('.font-heading')?.textContent)
 
 async function mayaBleeds(store: DemoStore) {
@@ -44,7 +47,7 @@ describe('nurse screen: the list', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Who needs you first' })).toBeInTheDocument()
     expect(rowNames()).toEqual(['Rosa D.', 'Tamar G.', 'Lena M.', 'Aisha K.', 'Maya R.'])
     const rosa = rowLinks()[0]!
-    expect(rosa).toHaveAccessibleName('Rosa D., Day 6. Not okay: 3 low check-ins in a row, 9:38 a.m. Not fine today. Report to look at.')
+    expect(rowText(rosa)).toBe('Rosa D.Day 6 | 9:38 a.m. | Not okay · 3 low check-ins in a row | Not fine today · Report to look at')
     expect(screen.getByRole('heading', { name: /Fine today: 5 mothers/ })).toBeInTheDocument()
     expect(screen.queryByText('Jo T.')).not.toBeInTheDocument()
   })
@@ -61,8 +64,8 @@ describe('nurse screen: the list', () => {
     await mayaBleeds(store)
     await waitFor(() => expect(rowNames()[0]).toBe('Maya R.'))
     expect(screen.getByRole('heading', { name: /Crossed a published line/ })).toBeInTheDocument()
-    expect(rowLinks()[0]).toHaveAccessibleName(
-      'Maya R., Day 9. Contact now: Bleeding report, shown "Contact your care team now", 8 p.m. No check-in yet today. New since you opened this screen.',
+    expect(rowText(rowLinks()[0]!)).toBe(
+      'Maya R.Day 9 | 8 p.m. | Contact now · Bleeding report, shown "Contact your care team now" | No check-in yet todayNew since you opened this screen',
     )
     expect(screen.getByText('Maya R.: Bleeding report, shown "Contact your care team now". Now number 1 in the list.')).toBeInTheDocument()
     expect(screen.getByText(/Live · updated 8 p\.m\./)).toBeInTheDocument()
