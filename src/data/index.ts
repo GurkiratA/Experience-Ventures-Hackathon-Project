@@ -9,6 +9,7 @@ export type {
   DemoControls,
   DemoStore,
   NewCheckIn,
+  NewCircleMember,
   NewCircleMessage,
   NewCircleTask,
   NewNurseAction,
