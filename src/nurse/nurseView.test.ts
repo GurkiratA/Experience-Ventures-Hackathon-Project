@@ -251,9 +251,9 @@ describe('her circle', () => {
     name: 'Sam',
     relationship: 'partner',
     phone: '',
-    consent: { nudgeIfQuiet: true, seesCheckInStatus: false, shareMood: false, canBeAskedToHelp: false },
+    consent: { nudgeIfQuiet: true, seesCheckInStatus: false, shareMood: false, canBeAskedToHelp: true },
   }
-  const nadia: CircleMember = { ...sam, id: 'nadia', name: 'Nadia', consent: { ...sam.consent, nudgeIfQuiet: false, canBeAskedToHelp: true } }
+  const nadia: CircleMember = { ...sam, id: 'nadia', name: 'Nadia', consent: { ...sam.consent, canBeAskedToHelp: false } }
   const text = (id: string, reason: CircleMessage['reason'], when: string, acknowledgedAt?: string): CircleMessage => ({
     id,
     motherId: mother.id,

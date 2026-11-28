@@ -49,10 +49,10 @@ describe('every circle text goes through the one sender', () => {
     expect(send.mock.calls.map(([t]) => t.reason)).toEqual(['missed-check-ins'])
   })
 
-  it("a nurse's nudge: one text per person who agreed to go-quiet texts, none to anyone else", async () => {
+  it("a nurse's nudge: one text per person she allowed, none to anyone else", async () => {
     const { store, send } = setup()
-    await store.updateCircleConsent({ memberId: DEMO_IDS.sam, consent: { nudgeIfQuiet: true } })
-    await store.updateCircleConsent({ memberId: DEMO_IDS.nadia, consent: { nudgeIfQuiet: false, canBeAskedToHelp: true } })
+    await store.updateCircleConsent({ memberId: DEMO_IDS.sam, consent: { canBeAskedToHelp: true } })
+    await store.updateCircleConsent({ memberId: DEMO_IDS.nadia, consent: { canBeAskedToHelp: false } })
     await store.nudgeCircle({ motherId: DEMO_IDS.maya, nurseId: DEMO_IDS.priya, wording: 'check-in' })
     expect(send.mock.calls.map(([t]) => [t.memberId, t.reason])).toEqual([[DEMO_IDS.sam, 'nurse-nudge']])
     expect(send.mock.calls[0]![0].text).toBe('Hi Sam, Nurse Priya here. Maya could use a check-in today.')

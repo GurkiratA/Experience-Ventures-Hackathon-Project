@@ -401,7 +401,7 @@ export function circleRows(members: readonly CircleMember[], messages: readonly 
     .filter((m) => m.motherId === motherId)
     .map((member) => ({
       member,
-      canNudge: member.consent.nudgeIfQuiet,
+      canNudge: member.consent.canBeAskedToHelp,
       latest: messages
         .filter((m) => m.memberId === member.id && isNudge(m))
         .sort((a, b) => b.at.localeCompare(a.at))[0],

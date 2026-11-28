@@ -179,7 +179,7 @@ export const nurseStrings = {
     messageLabel: (name: string) => `Message to ${name}`,
     nudgeWhich: 'Text',
     nudgeTo: (names: string) => `To ${names}`,
-    nudgeNobody: 'No one has agreed to texts if she goes quiet',
+    nudgeNobody: 'She chose no one for nurse texts',
     error: (message: string) => `Not saved. ${message}`,
     /** Default words on her phone, from the nurse's choices. */
     toMother: {
@@ -262,6 +262,7 @@ export const nurseStrings = {
     name: 'Her name',
     namePlaceholder: 'Ana P.',
     nameMissing: 'Type her name.',
+    savedAlready: (name: string) => `${name} is saved. Fix the contact and add again.`,
     birthDate: 'Birth date',
     birthDateMissing: 'Pick her birth date.',
     birthDateFuture: 'Birth date is in the future.',

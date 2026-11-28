@@ -346,9 +346,9 @@ export function createLocalStore(options: LocalStoreOptions = {}): DemoStore {
       let recipients: CircleMember[] = []
       commit((d) => {
         const mother = requireMother(d, motherId)
-        recipients = d.circle.filter((c) => c.motherId === motherId && c.consent.nudgeIfQuiet).map((c) => ({ ...c }))
+        recipients = d.circle.filter((c) => c.motherId === motherId && c.consent.canBeAskedToHelp).map((c) => ({ ...c }))
         if (recipients.length === 0) {
-          throw new Error(`localStore: ${mother.id} has nobody in her circle who agreed to be texted when she goes quiet`)
+          throw new Error(`localStore: ${mother.id} has not allowed her nurse to text anyone in her circle`)
         }
         const at = nowIso(d)
         action = {

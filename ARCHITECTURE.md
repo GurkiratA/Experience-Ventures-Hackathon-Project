@@ -92,7 +92,7 @@ Both are on `/` and `/demo`.
 
 `src/data/seed.ts`, all fictional and dated from the moment of reset:
 
-- Maya R., day 9 after a C-section, discharged on day 3. Her check-ins run from discharge to yesterday; today is open. Partner Sam is nudged if she goes quiet and sees her mood notes. Her nurse's nudge reaches only people texted when she goes quiet, so it reaches Sam, not her mother Nadia.
+- Maya R., day 9 after a C-section, discharged on day 3. Her check-ins run from discharge to yesterday; today is open. Partner Sam is nudged if she goes quiet and sees her mood notes. Her nurse may text her mother Nadia, but Nadia is not texted when Maya goes quiet.
 - Nurse Priya reads check-ins by 9 a.m.
 - Five other mothers (Rosa, Lena, Aisha, Jo, Grace), so the nurse list has an order to show.
 

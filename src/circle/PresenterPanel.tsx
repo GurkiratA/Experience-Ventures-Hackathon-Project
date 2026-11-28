@@ -85,7 +85,7 @@ function Panel({ onClose }: { onClose: () => void }) {
   const plan = planNudges(input)
   const members = circleOf(snapshot, mother.id)
   const names = (list: { name: string }[]) => (list.length ? list.map((m) => m.name).join(', ') : t.nobody)
-  const canNudge = members.some((m) => m.consent.nudgeIfQuiet)
+  const canNudge = members.some((m) => m.consent.canBeAskedToHelp)
   const theme = searchParams.get('theme')
   const linkSearch = theme ? `?theme=${theme}` : ''
 

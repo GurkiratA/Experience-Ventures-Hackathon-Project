@@ -130,9 +130,9 @@ function StepForm({ kind, mother, nurse, openReports, members, onCancel, onSaved
   const [text, setText] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const messageSent = useRef(false)
+  const [messageSent, setMessageSent] = useState(false)
   const name = firstName(mother)
-  const recipients = members.filter((m) => m.consent.nudgeIfQuiet)
+  const recipients = members.filter((m) => m.consent.canBeAskedToHelp)
   const names = recipients.map((m) => m.name).join(', ')
   const reportIds = openReports.map((r) => r.id)
 
@@ -154,9 +154,9 @@ function StepForm({ kind, mother, nurse, openReports, members, onCancel, onSaved
           })
           break
         case 'message':
-          if (!messageSent.current) {
+          if (!messageSent) {
             await store.sendNurseMessage({ ...base, from: 'nurse', text })
-            messageSent.current = true
+            setMessageSent(true)
           }
           await recordNurseAction(store, { ...base, kind: 'messaged', reportIds })
           break
@@ -211,6 +211,7 @@ function StepForm({ kind, mother, nurse, openReports, members, onCancel, onSaved
           <textarea
             aria-label={s.messageLabel(name)}
             value={text}
+            readOnly={messageSent}
             onChange={(e) => setText(e.target.value)}
             rows={2}
             autoFocus

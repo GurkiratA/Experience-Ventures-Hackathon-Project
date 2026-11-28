@@ -258,6 +258,10 @@ describe('nurse screen: set up a mother', () => {
     await waitFor(() => expect(store.getSnapshot().mothers.find((m) => m.id === ana.id)?.cardHandedOver).toBe(true))
     await user.click(screen.getByRole('link', { name: 'Done' }))
     expect(await screen.findByRole('heading', { level: 2, name: 'Ana P.' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Nudge her circle' }))
+    const step = screen.getByRole('form', { name: 'Nudge her circle' })
+    expect(within(step).getByText('She chose no one for nurse texts')).toBeInTheDocument()
+    expect(within(step).getByRole('button', { name: 'Send' })).toBeDisabled()
   })
 
   it('her link is short and lands on her own phone view', () => {
