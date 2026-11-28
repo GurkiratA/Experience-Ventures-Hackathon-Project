@@ -1,0 +1,25 @@
+/*
+ * Nurse screen only. A row that changed live gets a soft apricot wash that fades
+ * over a few seconds: noticeable, never alarming (no red, no blinking). The "New"
+ * word stays until the nurse opens her, so the change never relies on colour or motion.
+ * The global reduced-motion rule in src/ui/theme.css shortens this to nothing.
+ */
+@keyframes nurse-row-wash {
+  0%,
+  35% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.nurse-row-wash {
+  background: color-mix(in srgb, var(--apricot) 32%, transparent);
+  opacity: 0;
+  animation: nurse-row-wash 6s ease-out;
+}
+
+:root[data-theme='night'] .nurse-row-wash {
+  background: color-mix(in srgb, var(--apricot) 18%, transparent);
+}
