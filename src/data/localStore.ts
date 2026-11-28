@@ -1,0 +1,329 @@
+import type {
+  BleedingReport,
+  CheckIn,
+  CircleMember,
+  CircleMessage,
+  CircleTask,
+  HeadacheReport,
+  NurseAction,
+} from '@/domain'
+import { addDays } from '@/lib/dates'
+import { circleNudges, evaluateBleeding, evaluateHeadache } from '@/rules'
+import { now as clockNow, today as clockToday } from './clock'
+import { CIRCLE_MESSAGE_TEMPLATES } from './messageTemplates'
+import { DEMO_LEAD_MOTHER_ID, STORE_VERSION, createSeed } from './seed'
+import type { DemoStore, StoreSnapshot } from './store'
+
+export const STORAGE_KEY = 'pcm.store.v1'
+export const CHANNEL_NAME = 'pcm.store'
+
+export interface LocalStoreOptions {
+  /** Defaults to window.localStorage. Pass null to keep state in memory only. */
+  storage?: Storage | null
+  /** Defaults to a BroadcastChannel named CHANNEL_NAME when available. */
+  channel?: BroadcastChannel | null
+  /** Real wall-clock time; the demo clock is added on top. */
+  realNow?: () => Date
+  newId?: () => string
+}
+
+type Mutator = (draft: Draft) => void
+type Draft = { -readonly [K in keyof StoreSnapshot]: StoreSnapshot[K] extends readonly (infer T)[] ? T[] : StoreSnapshot[K] }
+
+/**
+ * On-device store: localStorage holds the data, BroadcastChannel tells other tabs
+ * on the same device to re-read it, so two tabs (mother and nurse) stay in step live.
+ * Every write re-reads storage first, applies the change and saves the whole snapshot.
+ */
+export function createLocalStore(options: LocalStoreOptions = {}): DemoStore {
+  const storage = options.storage === undefined ? safeLocalStorage() : options.storage
+  const realNow = options.realNow ?? (() => new Date())
+  const newId = options.newId ?? (() => crypto.randomUUID())
+  const channel =
+    options.channel === undefined
+      ? typeof BroadcastChannel === 'undefined'
+        ? null
+        : new BroadcastChannel(CHANNEL_NAME)
+      : options.channel
+  const listeners = new Set<() => void>()
+
+  let snapshot: StoreSnapshot = load() ?? save(createSeed(realNow()))
+
+  function load(): StoreSnapshot | null {
+    if (!storage) return null
+    try {
+      const raw = storage.getItem(STORAGE_KEY)
+      if (!raw) return null
+      const parsed = JSON.parse(raw) as StoreSnapshot
+      return parsed.version === STORE_VERSION ? parsed : null
+    } catch (error) {
+      console.warn(`localStore: could not read "${STORAGE_KEY}", starting from the seed`, error)
+      return null
+    }
+  }
+
+  function save(next: StoreSnapshot): StoreSnapshot {
+    if (storage) {
+      try {
+        storage.setItem(STORAGE_KEY, JSON.stringify(next))
+      } catch (error) {
+        console.warn(`localStore: could not save "${STORAGE_KEY}"; changes will not reach other tabs`, error)
+      }
+    }
+    return next
+  }
+
+  function emit() {
+    for (const listener of listeners) listener()
+  }
+
+  /** Another tab changed the data: re-read it. */
+  function refresh() {
+    const latest = load()
+    if (latest && JSON.stringify(latest) !== JSON.stringify(snapshot)) {
+      snapshot = latest
+      emit()
+    }
+  }
+
+  channel?.addEventListener('message', refresh)
+  if (typeof window !== 'undefined') {
+    window.addEventListener('storage', (e) => {
+      if (e.key === STORAGE_KEY) refresh()
+    })
+  }
+
+  function commit(mutate: Mutator): StoreSnapshot {
+    const base = load() ?? snapshot
+    const draft = structuredClone(base) as Draft
+    mutate(draft)
+    snapshot = save(Object.freeze(draft) as StoreSnapshot)
+    emit()
+    channel?.postMessage({ type: 'changed', at: realNow().toISOString() })
+    return snapshot
+  }
+
+  const nowIso = (d: Pick<StoreSnapshot, 'clock'>) => clockNow(d, realNow()).toISOString()
+
+  function requireMother(draft: Draft, motherId: string) {
+    const mother = draft.mothers.find((m) => m.id === motherId)
+    if (!mother) throw new Error(`localStore: mother "${motherId}" not found`)
+    return mother
+  }
+
+  function requireMember(draft: Draft, memberId: string): CircleMember {
+    const member = draft.circle.find((c) => c.id === memberId)
+    if (!member) throw new Error(`localStore: circle member "${memberId}" not found`)
+    return member
+  }
+
+  function putCheckIn(draft: Draft, checkIn: CheckIn) {
+    draft.checkIns = draft.checkIns.filter((c) => !(c.motherId === checkIn.motherId && c.date === checkIn.date))
+    draft.checkIns.push(checkIn)
+  }
+
+  /** Send the circle nudges her consent allows for her current check-in pattern. */
+  function sendNudges(draft: Draft, motherId: string, at: string) {
+    const mother = requireMother(draft, motherId)
+    const history = draft.checkIns.filter((c) => c.motherId === motherId)
+    const members = draft.circle.filter((c) => c.motherId === motherId)
+    const sent = draft.messages.filter((m) => m.motherId === motherId)
+    for (const nudge of circleNudges(history, members, sent)) {
+      const member = requireMember(draft, nudge.memberId)
+      draft.messages.push({
+        id: newId(),
+        motherId,
+        memberId: member.id,
+        at,
+        reason: nudge.reason,
+        text: CIRCLE_MESSAGE_TEMPLATES[nudge.reason]({ mother, member }),
+      })
+    }
+  }
+
+  /** Background mothers keep their last answer so the nurse list stays steady while the demo follows the lead. */
+  function backgroundCheckIn(draft: Draft, motherId: string, date: string, at: string) {
+    if (draft.checkIns.some((c) => c.motherId === motherId && c.date === date)) return
+    const last = draft.checkIns
+      .filter((c) => c.motherId === motherId && c.status !== 'missed')
+      .sort((a, b) => b.date.localeCompare(a.date))[0]
+    putCheckIn(draft, {
+      id: newId(),
+      motherId,
+      date,
+      status: last?.status ?? 'fine',
+      answeredAt: at,
+    })
+  }
+
+  const store: DemoStore = {
+    getSnapshot: () => snapshot,
+    subscribe(listener) {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
+    now: () => clockNow(snapshot, realNow()),
+
+    async submitCheckIn({ motherId, answer, date }) {
+      let saved: CheckIn | undefined
+      commit((d) => {
+        requireMother(d, motherId)
+        const at = nowIso(d)
+        saved = { id: newId(), motherId, date: date ?? clockToday(d, realNow()), status: answer, answeredAt: at }
+        putCheckIn(d, saved)
+        sendNudges(d, motherId, at)
+      })
+      return saved!
+    },
+
+    async recordMissedCheckIn({ motherId, date }) {
+      let saved: CheckIn | undefined
+      commit((d) => {
+        requireMother(d, motherId)
+        const existing = d.checkIns.find((c) => c.motherId === motherId && c.date === date)
+        if (existing) {
+          saved = existing
+          return
+        }
+        saved = { id: newId(), motherId, date, status: 'missed' }
+        putCheckIn(d, saved)
+        sendNudges(d, motherId, nowIso(d))
+      })
+      return saved!
+    },
+
+    async submitBleedingReport({ motherId, answers }) {
+      let saved: BleedingReport | undefined
+      commit((d) => {
+        requireMother(d, motherId)
+        saved = { id: newId(), motherId, kind: 'bleeding', submittedAt: nowIso(d), answers, result: evaluateBleeding(answers) }
+        d.reports.push(saved)
+      })
+      return saved!
+    },
+
+    async submitHeadacheReport({ motherId, answers }) {
+      let saved: HeadacheReport | undefined
+      commit((d) => {
+        requireMother(d, motherId)
+        saved = { id: newId(), motherId, kind: 'headache', submittedAt: nowIso(d), answers, result: evaluateHeadache(answers) }
+        d.reports.push(saved)
+      })
+      return saved!
+    },
+
+    async addNurseAction(input) {
+      let saved: NurseAction | undefined
+      commit((d) => {
+        requireMother(d, input.motherId)
+        if (input.reportId && !d.reports.some((r) => r.id === input.reportId)) {
+          throw new Error(`localStore: report "${input.reportId}" not found for nurse action`)
+        }
+        saved = { id: newId(), at: nowIso(d), ...input }
+        d.nurseActions.push(saved)
+      })
+      return saved!
+    },
+
+    async addCircleTask(input) {
+      let saved: CircleTask | undefined
+      commit((d) => {
+        const mother = requireMother(d, input.motherId)
+        const member = requireMember(d, input.memberId)
+        if (member.motherId !== mother.id) {
+          throw new Error(`localStore: circle member "${member.id}" is not in ${mother.id}'s circle`)
+        }
+        if (!member.consent.canBeAskedToHelp) {
+          throw new Error(`localStore: ${mother.id} has not allowed tasks for circle member "${member.id}"`)
+        }
+        const at = nowIso(d)
+        saved = { id: newId(), createdAt: at, updatedAt: at, status: 'open', ...input }
+        d.circleTasks.push(saved)
+        const nurse = d.nurses.find((n) => n.id === input.createdBy)
+        const message: CircleMessage = {
+          id: newId(),
+          motherId: mother.id,
+          memberId: member.id,
+          at,
+          reason: 'task',
+          taskId: saved.id,
+          text: CIRCLE_MESSAGE_TEMPLATES.task({ mother, member, nurse, text: input.text }),
+        }
+        d.messages.push(message)
+      })
+      return saved!
+    },
+
+    async setCircleTaskStatus({ taskId, status }) {
+      let saved: CircleTask | undefined
+      commit((d) => {
+        const task = d.circleTasks.find((t) => t.id === taskId)
+        if (!task) throw new Error(`localStore: circle task "${taskId}" not found`)
+        task.status = status
+        task.updatedAt = nowIso(d)
+        saved = { ...task }
+      })
+      return saved!
+    },
+
+    async sendCircleMessage(input) {
+      let saved: CircleMessage | undefined
+      commit((d) => {
+        requireMother(d, input.motherId)
+        requireMember(d, input.memberId)
+        saved = { id: newId(), at: nowIso(d), ...input }
+        d.messages.push(saved)
+      })
+      return saved!
+    },
+
+    async updateCircleConsent({ memberId, consent }) {
+      let saved: CircleMember | undefined
+      commit((d) => {
+        const member = requireMember(d, memberId)
+        member.consent = { ...member.consent, ...consent }
+        saved = { ...member }
+      })
+      return saved!
+    },
+
+    async reset() {
+      commit((d) => {
+        Object.assign(d, structuredClone(createSeed(realNow())))
+      })
+    },
+
+    async advanceDay() {
+      commit((d) => {
+        const closing = clockToday(d, realNow())
+        const next = addDays(closing, 1)
+        const closingAt = clockNow(d, realNow()).toISOString()
+        for (const mother of d.mothers) {
+          if (mother.id === DEMO_LEAD_MOTHER_ID) {
+            if (!d.checkIns.some((c) => c.motherId === mother.id && c.date === closing)) {
+              putCheckIn(d, { id: newId(), motherId: mother.id, date: closing, status: 'missed' })
+            }
+          } else {
+            backgroundCheckIn(d, mother.id, closing, closingAt)
+          }
+        }
+        d.clock = { dayOffset: d.clock.dayOffset + 1 }
+        const openingAt = clockNow(d, realNow()).toISOString()
+        for (const mother of d.mothers) {
+          if (mother.id === DEMO_LEAD_MOTHER_ID) sendNudges(d, mother.id, openingAt)
+          else backgroundCheckIn(d, mother.id, next, openingAt)
+        }
+      })
+    },
+  }
+
+  return store
+}
+
+function safeLocalStorage(): Storage | null {
+  try {
+    return typeof localStorage === 'undefined' ? null : localStorage
+  } catch {
+    return null
+  }
+}

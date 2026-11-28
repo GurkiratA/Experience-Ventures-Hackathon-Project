@@ -1,0 +1,175 @@
+import type {
+  CheckInStatus,
+  ClotSize,
+  PadFill,
+  PainRelief,
+  RightNow,
+  RuleOutcome,
+  TimeOnPad,
+  YesNoNotSure,
+} from './vocabulary'
+
+/** ISO 8601 timestamp, e.g. "2026-11-28T21:04:00.000Z". */
+export type IsoDateTime = string
+/** Local calendar day, "YYYY-MM-DD". */
+export type IsoDate = string
+
+export type MotherId = string
+export type NurseId = string
+export type CircleMemberId = string
+
+export type BirthType = 'vaginal' | 'c-section'
+
+/** A mother followed for the six weeks after discharge. Fictional data only. */
+export interface Mother {
+  id: MotherId
+  /** Display name, first name and initial: "Maya R." */
+  name: string
+  birthDate: IsoDate
+  birthType: BirthType
+  dischargeDate: IsoDate
+  nurseId: NurseId
+}
+
+export interface Nurse {
+  id: NurseId
+  /** "Priya" */
+  name: string
+  /** Local time she reads overnight check-ins by, "HH:mm" (care-team sheet: "reads by 9 a.m."). */
+  readsBy: string
+}
+
+export type CircleRelationship = 'partner' | 'parent' | 'friend' | 'volunteer' | 'other'
+
+/**
+ * The mother's choices for one person in her circle. She can change them at any time.
+ * Helpers never see her answers, reports or outcomes; tasks and messages carry no health details.
+ */
+export interface CircleConsent {
+  /** Gets a text when she misses check-ins ("Sam, if you go quiet"). */
+  nudgeIfQuiet: boolean
+  /** Sees whether she checked in today. Never what she answered. */
+  seesCheckInStatus: boolean
+  /** Gets a gentle note after a run of low check-ins. Off unless she turns it on. Never worded as a diagnosis. */
+  shareMood: boolean
+  /** The nurse may send this person practical tasks. */
+  canBeAskedToHelp: boolean
+}
+
+export interface CircleMember {
+  id: CircleMemberId
+  motherId: MotherId
+  name: string
+  relationship: CircleRelationship
+  /** Fictional, display only. No real messages are sent. */
+  phone: string
+  consent: CircleConsent
+}
+
+export interface CheckIn {
+  id: string
+  motherId: MotherId
+  /** The local day this check-in is for. One per mother per day. */
+  date: IsoDate
+  status: CheckInStatus
+  /** When she answered. Absent for missed days. */
+  answeredAt?: IsoDateTime
+}
+
+/** Answers from the bleeding flow, matched against the printed card. */
+export interface BleedingAnswers {
+  clot: ClotSize
+  /** null when she reports a clot only and shows no pad. */
+  pad: { fill: PadFill; timeOnPad: TimeOnPad } | null
+  rightNow: RightNow
+}
+
+/** Answers from the three-tap headache flow. */
+export interface HeadacheAnswers {
+  /** "Is it sudden or very bad, worse than usual or different from your usual headaches?" */
+  worseThanUsual: YesNoNotSure
+  /** "Has your vision changed suddenly? Blurred, spots, flashing lights or losing part of what you see." */
+  visionChanged: YesNoNotSure
+  /** "Did Tylenol or Advil help?" */
+  painRelief: PainRelief
+}
+
+/** Why a rule gave its outcome: the published wording it measured against, and where that wording comes from. */
+export interface RuleReason {
+  ruleId: string
+  /** Plain words from the source, shown to the nurse and quotable to the mother. Never a diagnosis. */
+  text: string
+  sourceId: string
+}
+
+export interface RuleResult {
+  outcome: RuleOutcome
+  /** Every rule that matched, most urgent first. Empty when the outcome is okay. */
+  reasons: RuleReason[]
+}
+
+interface ReportBase {
+  id: string
+  motherId: MotherId
+  submittedAt: IsoDateTime
+  /** What the rules returned when she submitted, kept so the nurse sees exactly what she was shown. */
+  result: RuleResult
+}
+
+export interface BleedingReport extends ReportBase {
+  kind: 'bleeding'
+  answers: BleedingAnswers
+}
+
+export interface HeadacheReport extends ReportBase {
+  kind: 'headache'
+  answers: HeadacheAnswers
+}
+
+export type Report = BleedingReport | HeadacheReport
+export type ReportKind = Report['kind']
+
+export type NurseActionKind = 'reviewed' | 'called' | 'booked-visit' | 'sent-in' | 'asked-circle'
+
+export interface NurseAction {
+  id: string
+  motherId: MotherId
+  nurseId: NurseId
+  kind: NurseActionKind
+  at: IsoDateTime
+  /** The report this action answers, if any. */
+  reportId?: string
+  /** Nurse-only note. Never shown to the mother or her circle. */
+  note?: string
+  /** What the mother sees about this action on her phone ("Priya will call you before 9 p.m."). */
+  noteToMother?: string
+}
+
+export type CircleTaskStatus = 'open' | 'accepted' | 'done' | 'returned'
+
+/** A practical task the nurse hands to someone in her circle. No health details in the text. */
+export interface CircleTask {
+  id: string
+  motherId: MotherId
+  memberId: CircleMemberId
+  createdBy: NurseId
+  createdAt: IsoDateTime
+  /** "Drop off dinner today." */
+  text: string
+  dueAt?: IsoDateTime
+  status: CircleTaskStatus
+  updatedAt: IsoDateTime
+}
+
+export type CircleMessageReason = 'missed-check-ins' | 'low-mood-run' | 'task' | 'welcome'
+
+/** A text to someone in her circle. In this prototype it is shown on screen, never sent. */
+export interface CircleMessage {
+  id: string
+  motherId: MotherId
+  memberId: CircleMemberId
+  at: IsoDateTime
+  reason: CircleMessageReason
+  text: string
+  taskId?: string
+}
