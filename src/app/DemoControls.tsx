@@ -1,32 +1,26 @@
-import { CalendarPlus, House, Moon, RotateCcw, Sun } from 'lucide-react'
+import { ExternalLink, Heart, LayoutGrid, Moon, PanelsTopLeft, RotateCcw, Smartphone, Stethoscope, Sun } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { Link } from 'react-router'
-import { DEMO_LEAD_MOTHER_ID, dayFor, motherById, useDemoControls, useSnapshot, useToday, type SceneId } from '@/data'
-import { Button, ThemeToggle, cx, useTheme } from '@/ui'
-import { BEATS, PARTS, type Beat } from './beats'
-import { useLoadBeat, useResetPress } from './stageHooks'
+import type { MouseEvent } from 'react'
+import type { SceneId } from '@/data'
+import { cx, useTheme } from '@/ui'
+import { BEATS, PARTS, type Beat, type ViewId } from './beats'
+import { SCREEN_KEYS, type StageScreen } from './stageKeys'
+import type { useResetPress } from './stageHooks'
 import { appStrings } from './strings'
 
 const s = appStrings.controls
 const d = appStrings.demo
+const v = appStrings.views
 
 /**
- * The numbered story beats under the three parts they belong to; the current part is marked.
- * One click loads a beat's starting state in every view.
+ * The numbered story beats after the three parts they belong to, on one line; the current part
+ * and beat are marked. One press loads a beat's starting state in every view.
  */
-export function BeatStrip({
-  current,
-  onPick,
-  className,
-}: {
-  current: SceneId | undefined
-  onPick: (beat: Beat) => void
-  className?: string
-}) {
+export function BeatStrip({ current, onPick }: { current: SceneId | undefined; onPick: (beat: Beat) => void }) {
   const currentPart = BEATS.find((beat) => beat.scene === current)?.part
   return (
-    <nav aria-label={d.stripLabel} title={d.keys} className={className}>
-      <ol className="flex flex-wrap items-end gap-2">
+    <nav aria-label={d.stripLabel} title={d.keys} className="min-w-0">
+      <ol className="flex items-center gap-1.5">
         {PARTS.map((part) => {
           const here = part.id === currentPart
           return (
@@ -34,10 +28,12 @@ export function BeatStrip({
               key={part.id}
               aria-current={here ? 'true' : undefined}
               data-part={part.id}
-              className={cx('flex flex-col gap-0.5 rounded-tile px-1.5 pt-0.5 pb-1', here && 'bg-card')}
+              className={cx('flex items-center gap-1 rounded-full py-1 pr-1 pl-3', here ? 'bg-card shadow-soft' : '')}
             >
-              <p className={cx('px-2 text-[12px] leading-4 font-semibold tracking-wide uppercase', here ? 'text-ink' : 'text-muted')}>{part.name}</p>
-              <ol className="flex items-center gap-1">
+              <p className={cx('pr-1 text-tiny font-semibold tracking-wide whitespace-nowrap uppercase', here ? 'text-ink' : 'text-muted')}>
+                {part.name}
+              </p>
+              <ol className="flex items-center gap-0.5">
                 {BEATS.filter((beat) => beat.part === part.id).map((beat) => {
                   const active = beat.scene === current
                   return (
@@ -47,13 +43,14 @@ export function BeatStrip({
                         aria-current={active ? 'step' : undefined}
                         onClick={() => onPick(beat)}
                         className={cx(
-                          'inline-flex min-h-8 items-center gap-1.5 rounded-full px-3 text-small font-semibold transition-colors',
+                          'inline-flex min-h-8 items-center gap-1.5 rounded-full px-2.5 text-small font-semibold whitespace-nowrap transition-colors',
                           active ? 'bg-primary text-on-primary' : 'text-muted hover:bg-ground hover:text-ink',
                         )}
                       >
                         <span className="sr-only">{d.beatWord} </span>
                         <span className="tabular-nums">{beat.number}</span>
-                        <span>{beat.label}</span>
+                        {/* On a narrower laptop only the current part's beats keep their names. */}
+                        <span className={cx(!here && 'max-[1760px]:hidden')}>{beat.label}</span>
                       </button>
                     </li>
                   )
@@ -67,14 +64,79 @@ export function BeatStrip({
   )
 }
 
-function QuietButton({ icon: Icon, label, onClick, children }: { icon: LucideIcon; label: string; onClick: () => void; children?: string }) {
+const SCREEN_ICONS: Record<StageScreen, LucideIcon> = { mother: Smartphone, circle: Heart, nurse: Stethoscope, all: LayoutGrid }
+const SCREENS: readonly StageScreen[] = ['mother', 'circle', 'nurse', 'all']
+
+/**
+ * One press shows one screen large, or all three. A dot marks a screen not on show that
+ * something just reached (a text on Sam's phone, a reply on Maya's).
+ */
+export function ScreenSwitcher({
+  current,
+  news,
+  onPick,
+}: {
+  current: StageScreen
+  news: readonly ViewId[]
+  onPick: (screen: StageScreen) => void
+}) {
+  return (
+    <div role="group" aria-label={d.switcherLabel} className="flex items-center gap-0.5 rounded-full bg-card p-1 shadow-soft">
+      {SCREENS.map((screen) => {
+        const Icon = SCREEN_ICONS[screen]
+        const here = screen === current
+        const isNew = screen !== 'all' && news.includes(screen)
+        return (
+          <button
+            key={screen}
+            type="button"
+            aria-pressed={here}
+            data-screen={screen}
+            data-news={isNew || undefined}
+            onClick={() => onPick(screen)}
+            title={`${d.showScreen(d.screens[screen])} (${SCREEN_KEYS[screen]})`}
+            className={cx(
+              'relative inline-flex min-h-9 items-center gap-2 rounded-full pr-2 pl-3 text-small font-semibold whitespace-nowrap transition-colors',
+              here ? 'bg-primary text-on-primary' : 'text-ink hover:bg-ground',
+            )}
+          >
+            <Icon aria-hidden="true" size={16} className="shrink-0" />
+            {d.screens[screen]}
+            {isNew && <span className="sr-only">, {d.screenNews}</span>}
+            <kbd aria-hidden="true" className={cx('min-w-5 rounded-md px-1 text-center font-body text-tiny', here ? 'opacity-70' : 'bg-ground text-muted')}>
+              {SCREEN_KEYS[screen]}
+            </kbd>
+            {isNew && (
+              <span aria-hidden="true" className="absolute -top-0.5 -right-0.5 size-3.5 animate-pulse rounded-full border-2 border-card bg-apricot" />
+            )}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+function ToolButton({
+  icon: Icon,
+  label,
+  onClick,
+  children,
+  ...rest
+}: {
+  icon: LucideIcon
+  label: string
+  onClick?: (event: MouseEvent<HTMLButtonElement>) => void
+  children?: string
+  popoverTarget?: string
+}) {
   return (
     <button
       type="button"
       onClick={onClick}
       title={label}
       aria-label={children ? undefined : label}
-      className="inline-flex min-h-9 min-w-9 items-center justify-center gap-1.5 rounded-button px-2 text-small font-semibold text-muted hover:bg-card hover:text-ink"
+      className="inline-flex min-h-9 min-w-9 items-center justify-center gap-1.5 rounded-button px-2 text-small font-semibold whitespace-nowrap text-muted hover:bg-card hover:text-ink"
+      {...rest}
     >
       <Icon aria-hidden="true" size={18} />
       {children}
@@ -82,75 +144,59 @@ function QuietButton({ icon: Icon, label, onClick, children }: { icon: LucideIco
   )
 }
 
-/**
- * The projector wall's own controls: small and muted at the bottom edge, out of the audience's
- * eye. Next day is a fallback; the beats set the day themselves.
- */
-export function StageControls({ reset }: { reset: ReturnType<typeof useResetPress> }) {
-  const snapshot = useSnapshot()
-  const today = useToday()
-  const { advanceDay } = useDemoControls()
-  const { resolved, setMode } = useTheme()
-  const lead = motherById(snapshot, DEMO_LEAD_MOTHER_ID)
-  const night = resolved === 'night'
+const VIEWS_MENU_ID = 'stage-views'
 
+/** The three plain views, for a phone or a second laptop: behind one quiet button. */
+function ViewsMenu() {
   return (
-    <div role="group" aria-label={s.title} className="flex items-center gap-1">
-      {lead && (
-        <p className="px-2 text-small font-semibold text-muted tabular-nums" aria-live="polite">
-          {s.dayShort(dayFor(lead, today))}
-        </p>
-      )}
-      <QuietButton icon={CalendarPlus} label={s.nextDay} onClick={() => void advanceDay()} />
-      <QuietButton icon={night ? Sun : Moon} label={night ? s.toDay : s.toNight} onClick={() => setMode(night ? 'day' : 'night')} />
-      <span aria-live="polite">
-        <QuietButton icon={RotateCcw} label={s.reset} onClick={() => void reset.press()}>
-          {reset.armed || reset.done ? reset.label : undefined}
-        </QuietButton>
-      </span>
-      <Link
-        to="/"
-        title={s.home}
-        aria-label={s.home}
-        className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-button text-muted hover:bg-card hover:text-ink"
+    <>
+      <ToolButton icon={PanelsTopLeft} label={v.title} popoverTarget={VIEWS_MENU_ID}>
+        {v.label}
+      </ToolButton>
+      <div
+        id={VIEWS_MENU_ID}
+        popover="auto"
+        className="inset-auto top-14 right-4 m-0 w-80 rounded-tile border border-line bg-card p-4 font-body text-ink shadow-soft"
       >
-        <House aria-hidden="true" size={18} />
-      </Link>
-    </div>
+        <p className="font-heading text-lead">{v.title}</p>
+        <p className="text-small text-muted">{v.hint}</p>
+        <ul className="mt-2 flex flex-col">
+          {Object.values(v.list).map((view) => (
+            <li key={view.path}>
+              <a
+                href={view.path}
+                target="_blank"
+                rel="noreferrer"
+                className="flex min-h-10 items-center justify-between gap-3 rounded-button px-2 text-body font-semibold hover:bg-ground"
+              >
+                <span>{view.title}</span>
+                <span className="flex items-center gap-1.5 text-small font-normal text-muted">
+                  {view.path}
+                  <ExternalLink aria-hidden="true" size={14} />
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </>
   )
 }
 
-/** Presenter controls on `/`: demo day, the story beats, next day, reset, theme. */
-export function DemoControls({ className }: { className?: string }) {
-  const snapshot = useSnapshot()
-  const today = useToday()
-  const { advanceDay, reset } = useDemoControls()
-  const resetPress = useResetPress(reset)
-  const beats = useLoadBeat()
-  const lead = motherById(snapshot, DEMO_LEAD_MOTHER_ID)
-
+/** Reset, day or night, and the plain views. Small and muted: for the presenter, not the room. */
+export function StageTools({ reset }: { reset: ReturnType<typeof useResetPress> }) {
+  const { resolved, setMode } = useTheme()
+  const night = resolved === 'night'
   return (
-    <div className={cx('flex flex-col gap-4', className)}>
-      <BeatStrip current={snapshot.scene?.id} onPick={(beat) => void beats.load(beat)} />
-      {beats.failed && (
-        <p role="alert" className="text-body text-urgent">
-          {d.beatFailed(beats.failed.number)}
-        </p>
-      )}
-      <div className="flex flex-wrap items-center gap-3" role="group" aria-label={s.title}>
-        {lead && (
-          <p className="font-heading text-lead text-ink" aria-live="polite">
-            {s.day(dayFor(lead, today))}
-          </p>
-        )}
-        <Button variant="secondary" size="compact" icon={CalendarPlus} onClick={() => void advanceDay()}>
-          {s.nextDay}
-        </Button>
-        <Button variant="secondary" size="compact" icon={RotateCcw} onClick={() => void resetPress.press()} aria-live="polite">
-          {resetPress.label}
-        </Button>
-        <ThemeToggle />
-      </div>
+    <div role="group" aria-label={s.title} className="flex items-center gap-1">
+      <ViewsMenu />
+      {/* One more action fits here, before day or night. */}
+      <ToolButton icon={night ? Sun : Moon} label={night ? s.toDay : s.toNight} onClick={() => setMode(night ? 'day' : 'night')} />
+      <span aria-live="polite">
+        <ToolButton icon={RotateCcw} label={s.reset} onClick={() => void reset.press()}>
+          {reset.armed || reset.done ? reset.label : undefined}
+        </ToolButton>
+      </span>
     </div>
   )
 }

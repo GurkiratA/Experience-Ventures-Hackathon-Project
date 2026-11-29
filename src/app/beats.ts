@@ -1,7 +1,7 @@
 import { DEMO_IDS, SCENE_IDS, type SceneId } from '@/data'
 import { appStrings } from './strings'
 
-/** The three views on the projector wall, each its own route like a separate device. */
+/** The three views on the stage, each its own route like a separate device. */
 export const VIEW_IDS = ['mother', 'circle', 'nurse'] as const
 export type ViewId = (typeof VIEW_IDS)[number]
 
@@ -37,7 +37,10 @@ export interface Beat {
   caption: string
   /** The screen each view opens when the beat loads. */
   paths: Record<ViewId, string>
-  /** Views with something to do in this beat; the others are dimmed. The first is the one to enlarge. */
+  /**
+   * Views with something to do in this beat; the others are dimmed in "All three". The beat opens
+   * on the first; a second is where the action moves next (the presenter switches with one press).
+   */
   active: readonly [ViewId, ...ViewId[]]
 }
 

@@ -1,10 +1,13 @@
 import { expect, test } from '@playwright/test'
 
-test('the presenter page lists every view', async ({ page }) => {
+test('opening the app goes straight to the stage on beat 1, with the plain views one press away', async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 })
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: 'Pick a view' })).toBeVisible()
-  for (const name of ["Mother's phone", 'Nurse screen', "Partner's phone", 'Projector']) {
-    await expect(page.getByRole('link', { name: new RegExp(name) })).toBeVisible()
+  await expect(page).toHaveURL(/\/demo$/)
+  await expect(page.locator('[data-caption]')).toHaveText("A few taps tell her what's normal")
+  await page.getByRole('button', { name: 'Views' }).click()
+  for (const path of ['/mother', '/circle', '/nurse']) {
+    await expect(page.locator(`a[href="${path}"]`)).toBeVisible()
   }
 })
 
@@ -21,10 +24,13 @@ test('the three feature areas load', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Hi Sam' })).toBeVisible()
 })
 
-test('the projector view shows all three side by side', async ({ page }) => {
+test('the stage shows one screen, and all three side by side on A', async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 })
   await page.goto('/demo')
   await expect(page.locator('iframe')).toHaveCount(3)
+  await expect(page.locator('iframe:visible')).toHaveCount(1)
+  await page.keyboard.press('a')
+  await expect(page.locator('iframe:visible')).toHaveCount(3)
   await expect(page.frameLocator('iframe[title="Maya\'s phone"]').getByRole('heading', { name: 'Hi Maya' })).toBeVisible()
   await expect(page.frameLocator('iframe[title="Sam\'s phone"]').getByRole('heading', { name: 'Hi Sam' })).toBeVisible()
   await expect(

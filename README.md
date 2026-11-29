@@ -19,9 +19,8 @@ npm run dev
 
 Open the printed URL (usually http://localhost:5173):
 
-- `/demo` is the projector view: Maya's phone, Sam's phone and Nurse Priya's screen side by side, with seven one-click story beats in three parts (the mother, her circle, her nurse). The presenter's script and keys are in [DEMO.md](DEMO.md).
-- `/mother`, `/nurse` and `/circle` are the three views on their own. Open them in separate tabs of one browser; a change in one appears in the others.
-- `/` picks a view and holds the demo controls (next day, reset, day or night).
+- `/` opens the projector stage clean on beat 1 (then the address is `/demo`, which keeps your place on reload): one screen at a time (Maya's phone, Sam's phone or Nurse Priya's screen, or all three side by side), with seven one-click story beats in three parts (the mother, her circle, her nurse) and every control in one bar at the top. The presenter's script and keys are in [DEMO.md](DEMO.md).
+- `/mother`, `/nurse` and `/circle` are the three views on their own (also under **Views** on the stage). Open them in separate tabs of one browser; a change in one appears in the others.
 - `/gallery` shows every shared component.
 
 Add `?theme=night` or `?theme=day` to any page to force a theme.

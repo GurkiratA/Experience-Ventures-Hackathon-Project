@@ -4,33 +4,40 @@ import { PRODUCT_NAME } from './product'
 export const appStrings = {
   productName: PRODUCT_NAME,
   pageTitle: (view?: string) => (view ? `${view} · ${PRODUCT_NAME}` : PRODUCT_NAME),
-  home: {
-    title: 'Pick a view',
-    intro: 'Fictional demo. Open each view in its own tab or device; changes in one appear in the others.',
-    views: {
-      mother: { title: "Mother's phone", detail: 'Maya, day 9 after a C-section' },
-      nurse: { title: 'Nurse screen', detail: 'Priya, sorted by who needs her first' },
-      circle: { title: "Partner's phone", detail: "Sam, in Maya's circle" },
-      demo: { title: 'Projector', detail: 'All three side by side' },
-      gallery: { title: 'Component gallery', detail: 'Every shared piece, every state' },
+  /** The plain views, each on its own, for a phone or a second laptop (the stage's "Views" menu). */
+  views: {
+    label: 'Views',
+    title: 'Each view on its own',
+    hint: 'Opens in a new tab. On a phone, use the same address with this path.',
+    list: {
+      mother: { title: "Maya's phone", path: '/mother' },
+      circle: { title: "Sam's phone", path: '/circle' },
+      nurse: { title: "Nurse Priya's screen", path: '/nurse' },
+      gallery: { title: 'Component gallery', path: '/gallery' },
     },
   },
   controls: {
     title: 'Demo controls',
-    dayShort: (day: number) => `Day ${day}`,
-    day: (day: number) => `Maya is on day ${day}`,
-    nextDay: 'Next day',
     toDay: 'Day mode',
     toNight: 'Night mode',
     reset: 'Reset demo',
     resetConfirm: 'Tap again to reset',
     resetDone: 'Back to the start',
-    home: 'All views',
   },
   demo: {
+    /** Page title of the stage. */
+    title: 'Stage',
+    /** Each screen's frame title. */
     mother: "Maya's phone",
     circle: "Sam's phone",
     nurse: "Nurse Priya's screen",
+    /** The switcher at the top of the stage: one screen, or all three. */
+    screens: { mother: "Maya's phone", circle: "Sam's phone", nurse: 'Nurse Priya', all: 'All three' },
+    switcherLabel: 'Screen',
+    /** Read after a screen's name when something reached it while it was not on show. */
+    screenNews: 'something new',
+    showScreen: (screen: string) => `Show ${screen}`,
+    starting: 'Starting the demo on beat 1',
     /** Each beat: a short name for the presenter's strip, and one caption (eight words or fewer) for the room. */
     beats: {
       'check-in': { label: 'Check-in', caption: "A few taps tell her what's normal" },
@@ -48,10 +55,8 @@ export const appStrings = {
     stripLabel: 'Story beats',
     beatWord: 'Beat',
     beatFailed: (n: number) => `Beat ${n} did not load. Press it again; the console has the cause.`,
-    enlarge: (view: string) => `Enlarge ${view}`,
-    shrink: (view: string) => `${view}: back to all three`,
-    keys: 'Clicker or arrows: next and previous beat. 1 to 7: a beat. F: enlarge. Esc: all three. R twice: reset.',
+    keys: "Clicker or arrows: next and previous beat. 1 to 7: a beat. M, S, N: one screen. A: all three. Esc: the beat's first screen. R twice: reset.",
   },
-  notFound: { title: 'This page does not exist', back: 'Go to all views' },
+  notFound: { title: 'This page does not exist', back: 'Go to the demo' },
   fictional: 'Fictional people and data. Not for clinical use.',
 } as const

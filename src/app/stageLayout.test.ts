@@ -33,13 +33,34 @@ describe('stageLayout side by side', () => {
   })
 })
 
-describe('stageLayout enlarged', () => {
-  it("draws the nurse's screen larger on its own", () => {
-    expect(stageLayout(WIDTH, HEIGHT, 'nurse').nurse.zoom).toBeGreaterThan(stageLayout(WIDTH, HEIGHT).nurse.zoom)
+describe('stageLayout in focus', () => {
+  // The stage under the top bar of a 1920 x 1080 wall.
+  const FOCUS_WIDTH = 1888
+  const FOCUS_HEIGHT = 940
+
+  it('draws a phone in focus as tall as the stage, at a real phone width', () => {
+    for (const view of ['mother', 'circle'] as const) {
+      const phone = stageLayout(FOCUS_WIDTH, FOCUS_HEIGHT, view)[view]
+      expect(phone.width).toBe(PHONE.width)
+      expect(phone.zoom).toBeGreaterThan(stageLayout(WIDTH, HEIGHT)[view].zoom)
+      expect(phone.height).toBeGreaterThanOrEqual(PHONE.minHeight)
+      expect(phone.height * phone.zoom + 2 * BEZEL).toBeLessThanOrEqual(FOCUS_HEIGHT)
+      expect(FOCUS_HEIGHT - (phone.height * phone.zoom + 2 * BEZEL)).toBeLessThan(2)
+    }
   })
 
-  it("draws the mother's phone larger on its own when the stage is taller", () => {
-    const tall = HEIGHT + 84
-    expect(stageLayout(WIDTH, tall, 'mother').mother.zoom).toBeGreaterThan(stageLayout(WIDTH, HEIGHT).mother.zoom)
+  it("draws the nurse's screen in focus at a laptop's proportions and layout width", () => {
+    const nurse = stageLayout(FOCUS_WIDTH, FOCUS_HEIGHT, 'nurse').nurse
+    expect(nurse.zoom).toBeGreaterThan(stageLayout(WIDTH, HEIGHT).nurse.zoom)
+    expect(nurse.width).toBeGreaterThanOrEqual(NURSE.focusWidth - 2)
+    expect(nurse.width / nurse.height).toBeCloseTo(NURSE.focusAspect, 1)
+    expect(nurse.width * nurse.zoom).toBeLessThanOrEqual(FOCUS_WIDTH)
+    expect(nurse.height * nurse.zoom).toBeLessThanOrEqual(FOCUS_HEIGHT)
+  })
+
+  it("keeps a laptop's proportions on a narrow stage too", () => {
+    const nurse = stageLayout(1200, 940, 'nurse').nurse
+    expect(nurse.width * nurse.zoom).toBeLessThanOrEqual(1200)
+    expect(nurse.zoom).toBeGreaterThanOrEqual(NURSE.minZoom)
   })
 })

@@ -3,9 +3,11 @@ import { expect, test } from '@playwright/test'
 test.use({ viewport: { width: 390, height: 844 } })
 
 test("two missed check-ins: the presenter moves the day and Sam's phone gets a text live", async ({ context }) => {
+  // The presenter's day controls are on a second partner view, behind P.
   const presenter = await context.newPage()
   const sam = await context.newPage()
-  await presenter.goto('/')
+  await presenter.goto('/circle')
+  await presenter.keyboard.press('p')
   await sam.goto('/circle')
   const thread = sam.getByRole('log')
   await expect(thread).toContainText('added you to her circle')
