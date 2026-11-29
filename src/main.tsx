@@ -26,8 +26,8 @@ async function boot() {
         <PhoneLinkPage link={link} />
       ) : (
         <>
-          <App store={store} />
           {link?.role === 'phone' && <PhoneStatus link={link} />}
+          <App store={store} />
         </>
       )}
     </StrictMode>,
