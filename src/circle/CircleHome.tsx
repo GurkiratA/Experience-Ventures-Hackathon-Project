@@ -83,8 +83,8 @@ function Tabs({ newNudge }: { newNudge: boolean }) {
   const keep = useKeepSearch()
   const tab = ({ isActive }: { isActive: boolean }) =>
     cx(
-      'flex min-h-tap flex-1 items-center justify-center gap-2 rounded-button px-3 text-lead font-semibold',
-      isActive ? 'bg-primary text-on-primary' : 'border border-line bg-card text-ink',
+      'flex min-h-tap flex-1 items-center justify-center gap-2 rounded-button border px-3 text-lead font-semibold',
+      isActive ? 'border-transparent bg-primary text-on-primary' : 'border-line bg-card text-ink',
     )
   return (
     <nav aria-label={t.pageTitle} className="flex gap-2">
