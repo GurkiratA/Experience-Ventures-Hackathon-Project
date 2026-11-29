@@ -33,8 +33,6 @@ export interface Beat {
   endsPart: boolean
   /** Short name on the presenter's strip. */
   label: string
-  /** One line for the room, eight words or fewer: what this beat means for the person in it. */
-  caption: string
   /** The screen each view opens when the beat loads. */
   paths: Record<ViewId, string>
   /**
@@ -85,7 +83,6 @@ export const BEATS: readonly Beat[] = SCENE_IDS.map((scene, i) => {
     part: part.id,
     endsPart: part.scenes.at(-1) === scene,
     label: b[scene].label,
-    caption: b[scene].caption,
     ...BEAT_SHAPES[scene],
   }
 })

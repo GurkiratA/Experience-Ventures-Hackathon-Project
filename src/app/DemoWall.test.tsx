@@ -59,22 +59,19 @@ describe('DemoWall', () => {
     expect(parts.map((p) => within(p as HTMLElement).getAllByRole('button').length)).toEqual([2, 2, 3])
   })
 
-  it('marks the current part and shows the slides cue only after its last beat', async () => {
+  it('marks the current part', async () => {
     const { store, container } = renderWall()
     fireEvent.click(stripButtons()[0]!)
     await waitFor(() => expect(store.getSnapshot().scene?.id).toBe('check-in'))
     expect(container.querySelector('[data-part="mother"]')).toHaveAttribute('aria-current', 'true')
-    expect(container.querySelector('[data-cue="slides"]')).toBeNull()
 
     key('ArrowRight')
     await waitFor(() => expect(store.getSnapshot().scene?.id).toBe('bleeding'))
-    expect(await screen.findByText('Back to the slides')).toBeInTheDocument()
 
     key('ArrowRight')
     await waitFor(() => expect(store.getSnapshot().scene?.id).toBe('quiet'))
     expect(container.querySelector('[data-part="circle"]')).toHaveAttribute('aria-current', 'true')
     expect(container.querySelector('[data-part="mother"]')).not.toHaveAttribute('aria-current')
-    expect(container.querySelector('[data-cue="slides"]')).toBeNull()
   })
 
   it('opens each beat on the screen where its action is, the others off the stage', async () => {
@@ -87,7 +84,6 @@ describe('DemoWall', () => {
       await waitFor(() => expect(shown(container)).toEqual([view]))
       expect(switcher().getByRole('button', { pressed: true })).toHaveAttribute('data-screen', view)
     }
-    expect(await screen.findByText('Her nurse sets her up in a minute')).toBeInTheDocument()
   })
 
   it('switches screens with one press or one key, and Esc goes back to the opening screen', async () => {

@@ -1,4 +1,3 @@
-import { Presentation } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { useLocation } from 'react-router'
 import { useDemoControls, useSnapshot } from '@/data'
@@ -118,8 +117,8 @@ function useKeysFollowScreen(screen: StageScreen) {
 
 /**
  * `/demo`: the projector stage. One screen holds the room at a time, large in the middle; the
- * presenter switches screens and beats from one slim bar at the top, under which the beat's
- * caption is the largest text. Each screen is the real route in its own frame, so the three talk
+ * presenter switches screens and beats from one slim bar at the top, and nothing else competes
+ * with the screen. Each screen is the real route in its own frame, so the three talk
  * only through the store, as three devices would; a screen off the stage keeps running.
  */
 export function DemoWall() {
@@ -204,27 +203,11 @@ export function DemoWall() {
             <StageTools reset={resetPress} />
           </div>
         </div>
-        <div className="grid min-h-16 grid-cols-[1fr_auto_1fr] items-center gap-6">
-          <div>
-            {failed && (
-              <p role="alert" className="text-small font-semibold text-urgent">
-                {d.beatFailed(failed)}
-              </p>
-            )}
-          </div>
-          <p key={beat?.scene} aria-live="polite" data-caption className="text-center font-heading text-[44px] leading-none text-ink">
-            {beat?.caption}
+        {failed && (
+          <p role="alert" className="py-1 text-small font-semibold text-urgent">
+            {d.beatFailed(failed)}
           </p>
-          <div>
-            {/* After a part's last beat: a quiet cue to go back to the slides. Nothing to press. */}
-            {beat?.endsPart && (
-              <p data-cue="slides" className="flex items-center gap-1.5 text-lead font-semibold text-muted">
-                <Presentation aria-hidden="true" size={20} className="shrink-0" />
-                {d.backToSlides}
-              </p>
-            )}
-          </div>
-        </div>
+        )}
       </header>
 
       <div ref={stageRef} className="flex min-h-0 flex-1 items-start justify-center gap-6 px-4 pb-4">
