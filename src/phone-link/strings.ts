@@ -12,6 +12,16 @@ export const phoneLinkStrings = {
   serverDown: 'The demo server is not answering. Is npm run phone still running?',
   noAddress: 'This laptop has no network address. Join the phone’s hotspot.',
   notPhoneMode: 'Start the demo with npm run phone to use a phone.',
+  /** The copy online (or `npm run preview:hosted`): any network works. */
+  hosted: {
+    noPhone: 'No phone yet. Wi-Fi or mobile data both work.',
+    starting: 'Starting a demo room…',
+    /** A phone holds the demo's one phone seat but has not polled for a minute. */
+    phoneAway: 'The phone in this demo has not been seen for a minute.',
+    letAnotherIn: 'Let another phone in',
+    serverDown: 'The demo server is not answering. Check this laptop’s internet, or use a sample photo.',
+    notShared: 'Sharing is not set up on this copy, so a phone cannot join. Use a sample photo, or add the Redis store (DEMO.md, “Putting it online”).',
+  },
   /** The stage's top-bar control that opens this panel. */
   control: 'Phone',
   controlConnected: 'Phone, connected',
@@ -21,5 +31,6 @@ export const phoneLinkStrings = {
   phone: {
     connected: 'Connected to the demo',
     notConnected: 'Not connected to the demo',
+    refused: 'Another phone is already in this demo',
   },
 } as const

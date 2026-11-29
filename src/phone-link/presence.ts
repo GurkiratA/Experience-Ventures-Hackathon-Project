@@ -49,7 +49,7 @@ function subscribe(listener: () => void): () => void {
 
 const none = () => () => {}
 
-/** Phones connected right now; always 0 outside `npm run phone`. */
+/** Phones connected right now; always 0 without a phone link (`npm run dev` and plain builds). */
 export function usePhonesOnStage(): number {
   return useSyncExternalStore(phoneLinkEnabled ? subscribe : none, phoneLinkEnabled ? read : () => 0)
 }

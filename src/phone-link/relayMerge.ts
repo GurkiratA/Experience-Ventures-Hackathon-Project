@@ -1,6 +1,7 @@
 /**
- * The phone link's shared state, as pure functions: what the relay inside the dev server
- * (`npm run phone`, see ./server/relayPlugin.ts) keeps, and how a browser's change joins it.
+ * The phone link's shared state, as pure functions: what the relay keeps (inside the dev server
+ * with `npm run phone`, ./server/relayPlugin.ts; online, ./server/hostedRelay.ts), and how a
+ * browser's change joins it.
  *
  * The relay holds one demo snapshot and a revision number. A browser sends its whole snapshot
  * with the revision it started from. If nobody else wrote meanwhile, it simply replaces the

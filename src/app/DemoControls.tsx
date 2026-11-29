@@ -191,7 +191,7 @@ function ViewsMenu() {
 const PHONE_MENU_ID = 'stage-phone'
 
 /**
- * `npm run phone` only: the phone link panel (QR code for the phone, whether one is connected)
+ * `npm run phone` and the copy online only: the phone link panel (QR code for the phone, whether one is connected)
  * over the stage. A green dot on the button while a phone is connected.
  */
 function PhoneMenu() {
@@ -220,7 +220,7 @@ function PhoneMenu() {
   )
 }
 
-/** Reset, day or night, the plain views, and the phone link with `npm run phone`. Small and muted: for the presenter, not the room. */
+/** Reset, day or night, the plain views, and the phone link with `npm run phone` or online. Small and muted: for the presenter, not the room. */
 export function StageTools({ reset }: { reset: ReturnType<typeof useResetPress> }) {
   const { resolved, setMode } = useTheme()
   const night = resolved === 'night'

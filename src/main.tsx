@@ -12,7 +12,7 @@ if (!root) throw new Error('main: #root element missing from index.html')
 const rootElement = root
 
 async function boot() {
-  // `npm run phone` only: join the laptop's shared demo before the first screen, so a phone opens on it.
+  // `npm run phone` and the copy online only: join the laptop's shared demo before the first screen, so a phone opens on it.
   const link = startPhoneLink()
   if (link) await link.ready(RELAY_WAIT_MS)
 

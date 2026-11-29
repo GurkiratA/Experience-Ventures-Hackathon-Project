@@ -2,7 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import type { PhoneLink, PhoneLinkStatus } from './relayClient'
 import { RELAY_PATHS, type RelayInfo } from './relayProtocol'
 
-const OFF: PhoneLinkStatus = { connection: 'offline', phones: 0, hasDemo: false }
+const OFF: PhoneLinkStatus = { connection: 'offline', phones: 0, seated: false, hasDemo: false, room: null }
 const noop = () => () => {}
 
 /** The link's live status; offline with no phones when there is no link. */

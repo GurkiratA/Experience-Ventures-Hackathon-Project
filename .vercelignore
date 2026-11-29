@@ -1,0 +1,11 @@
+# What `vercel deploy` leaves out of the upload: built output, local secrets, and pitch files the build never reads.
+node_modules
+dist
+dist-hosted
+test-results
+playwright-report
+.env
+.env.*
+*.pptx
+*.xlsx
+/Challenge Details - Closing the Postpartum Care Gap.pdf
