@@ -1,0 +1,92 @@
+import { expect, type Locator, test } from '@playwright/test'
+
+/**
+ * The whole demo story on the projector wall, as the presenter runs it: R twice to start clean,
+ * then → for each of the six beats, with the live taps done inside the three device frames.
+ */
+test.use({ viewport: { width: 1920, height: 1080 } })
+
+/**
+ * The wall scales each frame with CSS `zoom`, and Playwright aims mouse clicks inside a zoomed
+ * iframe at unscaled coordinates, so a real click lands on the wrong element. Tap by sending the
+ * click to the element itself, once it is visible.
+ */
+async function tap(target: Locator) {
+  await expect(target).toBeVisible()
+  await target.dispatchEvent('click')
+}
+
+test('the six beats of the demo run end to end on the projector wall', async ({ page }) => {
+  test.setTimeout(120_000)
+  await page.goto('/demo')
+  const maya = page.frameLocator('iframe[title="Maya\'s phone"]')
+  const sam = page.frameLocator('iframe[title="Sam\'s phone"]')
+  const nurse = page.frameLocator('iframe[title="Nurse Priya\'s screen"]')
+  const caption = page.locator('header p[aria-live]')
+  await expect(maya.getByRole('heading', { name: 'Hi Maya' })).toBeVisible()
+
+  // Start clean.
+  await page.keyboard.press('r')
+  await page.keyboard.press('r')
+
+  // Beat 1: her nurse sets up a mother and finishes on "Ready".
+  await page.keyboard.press('ArrowRight')
+  await expect(caption).toHaveText('Her nurse sets her up in a minute')
+  await nurse.getByRole('textbox', { name: 'Her name' }).fill('Ana P.')
+  await tap(nurse.getByText('C-section', { exact: true }))
+  await nurse.getByRole('textbox', { name: 'Name', exact: true }).fill('Leo')
+  await nurse.getByRole('textbox', { name: 'Phone' }).fill('555-0123')
+  await tap(nurse.getByRole('button', { name: 'Add her' }))
+  await expect(nurse.getByRole('heading', { name: 'Ana is ready' })).toBeVisible()
+
+  // Beat 2: Maya's check-in, to its result.
+  await page.keyboard.press('ArrowRight')
+  await expect(caption).toHaveText("A few taps tell her what's normal")
+  await tap(maya.getByRole('link', { name: 'Start' }))
+  for (const answer of ['Low or worried', 'Getting lighter', 'No', 'Looks fine', 'No', 'None of these']) {
+    await tap(maya.getByRole('button', { name: answer, exact: true }))
+  }
+  await expect(maya.getByRole('heading', { name: 'Nurse Priya will look at this today' })).toBeVisible()
+
+  // Beat 3: the large-clot photo beside the card, sent with the photo, to the result.
+  await page.keyboard.press('ArrowRight')
+  await expect(caption).toHaveText("She doesn't have to judge it herself")
+  await expect(maya.getByRole('heading', { name: 'Put the card beside it. Take a photo.' })).toBeVisible()
+  await tap(maya.getByRole('button', { name: 'Sample photo: large clot beside the card' }))
+  await expect(maya.getByRole('heading', { name: /^Clot: (bigger than|about the size of) an egg$/ })).toBeVisible({
+    timeout: 15_000,
+  })
+  await tap(maya.getByRole('radio', { name: 'Send with photo' }))
+  await tap(maya.getByRole('button', { name: 'Looks right' }))
+  await tap(maya.getByRole('button', { name: /Neither/ }))
+  await expect(maya.getByRole('button', { name: /Call your care team/ }).or(maya.getByRole('link', { name: /Call your care team/ }))).toBeVisible()
+
+  // Beat 4: Maya is first under "Needs you now"; her photo is measured against the card, with her live answers.
+  await page.keyboard.press('ArrowRight')
+  await expect(caption).toHaveText('Her nurse sees who needs her first')
+  const needsYou = nurse.getByRole('region', { name: /Needs you now/ })
+  const mayaRow = needsYou.getByRole('link', { name: /Maya R\./ })
+  await expect(mayaRow).toBeVisible()
+  await tap(mayaRow)
+  const happened = nurse.getByRole('region', { name: 'What happened' })
+  await expect(happened.getByRole('img', { name: /^Her photo of a clot beside the bleeding card/ })).toBeVisible()
+  await expect(happened.getByText('Longest width about 63 mm', { exact: true })).toBeVisible()
+  await expect(happened.getByRole('list', { name: 'Her answers' })).toContainText('Feeling: Low or worried')
+
+  // Beat 5: two quiet days; Sam checks on her and the nurse sees it.
+  await page.keyboard.press('ArrowRight')
+  await expect(caption).toHaveText('Two quiet days, and Sam checks on her')
+  await tap(sam.getByRole('button', { name: "I've checked on her" }))
+  await expect(sam.getByText('You checked on her')).toBeVisible()
+  await tap(nurse.getByRole('link', { name: /Maya R\./ }).first())
+  const quiet = nurse.getByRole('region', { name: 'What happened' })
+  await expect(quiet.getByRole('heading', { name: 'No check-in for 2 days' })).toBeVisible()
+  await expect(quiet.getByText('Texted Sam', { exact: true })).toBeVisible()
+
+  // Beat 6: Maya asks her nurse a question; the nurse's "What happened" shows it at once.
+  await page.keyboard.press('ArrowRight')
+  await expect(caption).toHaveText('Her question reaches her own nurse')
+  await maya.getByRole('textbox', { name: 'Your message' }).fill('Is it normal to feel dizzy when I stand up?')
+  await tap(maya.getByRole('button', { name: 'Send' }))
+  await expect(nurse.getByRole('region', { name: 'What happened' })).toContainText('Is it normal to feel dizzy when I stand up?')
+})

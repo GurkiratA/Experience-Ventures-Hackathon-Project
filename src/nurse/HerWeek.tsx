@@ -18,7 +18,7 @@ export interface HerWeekProps {
 }
 
 /**
- * Her week as the shared check-in dots, today's check-in as an icon and a word, and every
+ * Her week as one compact row of the shared check-in dots, today's check-in as an icon and a word, and every
  * day since birth (with what her nurses did) behind one control. Reports are in "What happened".
  */
 export function HerWeek({ mother, today, checkIns, reports, actions, nurses }: HerWeekProps) {
@@ -48,23 +48,20 @@ export function HerWeek({ mother, today, checkIns, reports, actions, nurses }: H
         </button>
       </div>
 
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
-        <ol aria-label={w.heading} className="flex gap-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <ol aria-label={w.heading} className="flex gap-1">
           {week.map(({ date, day, tone }) => {
             const isToday = date === today
             const checkIn = history.find((c) => c.date === date)
             const status = checkIn ? t.checkIn[checkIn.status] : tone === null ? (isToday ? w.openToday : w.notHome) : t.checkIn.missed
             return (
-              <li
-                key={date}
-                className={cx('flex w-10 flex-col items-center gap-1 rounded-[10px] py-1.5', isToday && 'bg-ground ring-1 ring-line')}
-              >
+              <li key={date} className={cx('flex w-8 flex-col items-center gap-0.5 rounded-[10px] py-1', isToday && 'bg-ground ring-1 ring-line')}>
                 <span className="sr-only">{w.dayLabel(day, status)}</span>
-                <span aria-hidden="true" className="flex h-6 items-center">
+                <span aria-hidden="true" className="flex h-5 items-center">
                   {tone ? (
-                    <StatusDot tone={tone} size="lg" label="" className="size-6" />
+                    <StatusDot tone={tone} size="lg" label="" className="size-5" />
                   ) : isToday ? (
-                    <span className="block size-6 rounded-full border-2 border-dashed border-muted" />
+                    <span className="block size-5 rounded-full border-2 border-dashed border-muted" />
                   ) : (
                     <span className="block h-[2px] w-3 rounded-full bg-line" />
                   )}
@@ -77,22 +74,20 @@ export function HerWeek({ mother, today, checkIns, reports, actions, nurses }: H
           })}
         </ol>
 
-        <div className="flex flex-col gap-1.5">
-          <p className="text-small font-semibold text-muted">{w.today}</p>
-          <ul aria-label={w.today} className="flex flex-wrap items-center gap-2">
-            <li className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-line px-3 text-small font-semibold">
-              <ClipboardList aria-hidden="true" size={16} className="shrink-0" />
-              {todayCheckIn ? (
-                <>
-                  <StatusDot tone={toneOfCheckIn(todayCheckIn.status)} size="sm" label="" />
-                  {t.checkIn[todayCheckIn.status]}
-                </>
-              ) : (
-                w.noCheckIn
-              )}
-            </li>
-          </ul>
-        </div>
+        <ul aria-label={w.today} className="flex items-center">
+          <li className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-line px-3 text-small font-semibold">
+            <ClipboardList aria-hidden="true" size={16} className="shrink-0" />
+            <span className="sr-only">{w.today}: </span>
+            {todayCheckIn ? (
+              <>
+                <StatusDot tone={toneOfCheckIn(todayCheckIn.status)} size="sm" label="" />
+                {t.checkIn[todayCheckIn.status]}
+              </>
+            ) : (
+              w.noCheckIn
+            )}
+          </li>
+        </ul>
       </div>
 
       <div id={allId} hidden={!all} className="flex flex-col gap-4 border-t border-line pt-4">

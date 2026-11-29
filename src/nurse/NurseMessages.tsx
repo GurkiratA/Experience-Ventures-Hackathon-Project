@@ -1,9 +1,10 @@
 import { Send } from 'lucide-react'
 import { type FormEvent, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { IsoDate, Mother, Nurse } from '@/domain'
-import { firstName, nurseThreadFor, useSnapshot, useStore } from '@/data'
+import { firstName, nurseThreadFor, unansweredMessageFor, useSnapshot, useStore } from '@/data'
 import { MessageThread } from '@/messages'
 import { Button } from '@/ui'
+import { FoldCard } from './FoldCard'
 import { nurseStrings as t } from './strings'
 
 const m = t.messages
@@ -11,6 +12,7 @@ const m = t.messages
 /**
  * "Ask your nurse", the nurse's end: the thread with her and a reply box. A person writes
  * every reply; the quick replies only fill the box, the nurse still presses Send.
+ * Folded to one line with the message count; it opens by itself while her question waits.
  */
 export function NurseMessages({ mother, nurse, today }: { mother: Mother; nurse: Nurse; today: IsoDate }) {
   const store = useStore()
@@ -22,12 +24,21 @@ export function NurseMessages({ mother, nurse, today }: { mother: Mother; nurse:
   const fieldId = useId()
   const name = firstName(mother)
   const threadRef = useRef<HTMLDivElement>(null)
+  const waitingId = unansweredMessageFor(snapshot, mother.id)?.id
+  const [open, setOpen] = useState(waitingId !== undefined)
+  const [seenWaitingId, setSeenWaitingId] = useState(waitingId)
+
+  // A new question from her opens the card (set during render, not in an effect); it never closes by itself.
+  if (waitingId !== seenWaitingId) {
+    setSeenWaitingId(waitingId)
+    if (waitingId) setOpen(true)
+  }
 
   // Keep the newest message in view inside the thread box only (never moves the page or a /demo parent).
   useLayoutEffect(() => {
     const box = threadRef.current
-    if (box) box.scrollTop = box.scrollHeight
-  }, [thread.length])
+    if (box && open) box.scrollTop = box.scrollHeight
+  }, [thread.length, open])
 
   const send = async (e: FormEvent) => {
     e.preventDefault()
@@ -45,10 +56,19 @@ export function NurseMessages({ mother, nurse, today }: { mother: Mother; nurse:
   }
 
   return (
-    <section aria-labelledby="nurse-messages-heading" className="flex flex-col gap-3 rounded-card bg-card p-4 shadow-soft">
-      <h3 id="nurse-messages-heading" className="font-heading text-lead">
-        {m.heading}
-      </h3>
+    <FoldCard
+      title={m.heading}
+      summary={
+        thread.length > 0 && (
+          <>
+            <span aria-hidden="true">{thread.length}</span>
+            <span className="sr-only">{m.count(thread.length)}</span>
+          </>
+        )
+      }
+      open={open}
+      onToggle={() => setOpen((v) => !v)}
+    >
       {thread.length > 0 && (
         <div ref={threadRef} className="max-h-44 overflow-y-auto border-b border-line pb-3">
           <MessageThread
@@ -97,6 +117,6 @@ export function NurseMessages({ mother, nurse, today }: { mother: Mother; nurse:
           </p>
         )}
       </form>
-    </section>
+    </FoldCard>
   )
 }

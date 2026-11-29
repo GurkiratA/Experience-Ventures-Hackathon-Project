@@ -283,6 +283,48 @@ describe('nurse screen: messages', () => {
     expect(store.getSnapshot().nurseActions).toHaveLength(before)
     expect(rowNames(group(/Look today/))).not.toContain('Jo T.')
   })
+
+  it('opens by itself while her question waits, with the count on its row', () => {
+    setup('/nurse/mother/mother-jo')
+    const toggle = within(screen.getByRole('region', { name: 'Messages' })).getByRole('button', { name: /^Messages/ })
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(toggle).toHaveAccessibleName(/1 message$/)
+  })
+
+  it('opens by itself when she asks while her panel is open', async () => {
+    const { store } = setup('/nurse/mother/mother-rosa')
+    const toggle = within(screen.getByRole('region', { name: 'Messages' })).getByRole('button', { name: /^Messages/ })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await act(async () => {
+      await store.sendNurseMessage({ motherId: 'mother-rosa', from: 'mother', text: 'Is this normal?' })
+    })
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('stays folded to one line when nothing waits, and opens in place', async () => {
+    const { user } = setup('/nurse/mother/mother-rosa')
+    const messages = screen.getByRole('region', { name: 'Messages' })
+    const toggle = within(messages).getByRole('button', { name: /^Messages/ })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(within(messages).queryByRole('textbox')).not.toBeInTheDocument()
+    await user.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(within(messages).getByRole('textbox', { name: 'Reply to Rosa' })).toBeVisible()
+  })
+})
+
+describe('nurse screen: her circle', () => {
+  it('is one closed row with the number of people, and opens on click', async () => {
+    const { user } = setup(`/nurse/mother/${DEMO_IDS.maya}`)
+    const circle = screen.getByRole('region', { name: 'Her circle' })
+    const toggle = within(circle).getByRole('button', { name: /^Her circle/ })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(toggle).toHaveTextContent(/people|person/)
+    expect(within(circle).queryByRole('listitem')).not.toBeInTheDocument()
+    await user.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(within(circle).getAllByRole('listitem').length).toBeGreaterThan(0)
+  })
 })
 
 describe('nurse screen: set up a mother', () => {

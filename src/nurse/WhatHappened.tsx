@@ -240,7 +240,13 @@ function CheckInItem({ checkIn, today }: { checkIn: CheckIn; today: IsoDate }) {
     <>
       <Title icon={ClipboardList} title={h.todaysCheckIn} when={checkIn.answeredAt ? shortWhen(checkIn.answeredAt, today) : undefined}>
         {result ? (
-          <StatusChip tone={toneForOutcome(result.outcome)} label={strings.outcome[result.outcome]} size="sm" className="text-small font-semibold" />
+          <StatusChip
+            tone={toneForOutcome(result.outcome)}
+            // An okay check-in reads "Fine", the word Her week and the list use for the same day.
+            label={result.outcome === 'okay' ? t.checkIn[checkIn.status] : strings.outcome[result.outcome]}
+            size="sm"
+            className="text-small font-semibold"
+          />
         ) : (
           <StatusChip tone={toneOfCheckIn(checkIn.status)} label={t.checkIn[checkIn.status]} size="sm" className="text-small font-semibold" />
         )}

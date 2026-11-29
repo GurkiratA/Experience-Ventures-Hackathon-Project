@@ -232,10 +232,12 @@ export const nurseStrings = {
     quick: 'Quick replies',
     quickReplies: ["I'll call you shortly.", 'Thanks, I read this.', 'Please do your check-in today.'],
     error: (message: string) => `Not sent. ${message}`,
+    count: (n: number) => (n === 1 ? '1 message' : `${n} messages`),
   },
 
   circle: {
     heading: 'Her circle',
+    people: (n: number) => (n === 1 ? '1 person' : `${n} people`),
     relationship: {
       partner: 'Partner',
       parent: 'Parent',
