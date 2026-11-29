@@ -1,4 +1,5 @@
 import { Camera, Check, Pencil, ScanLine } from 'lucide-react'
+import type { ReactNode } from 'react'
 import type { BleedingPhoto } from '@/domain'
 import { ClotOutline, PadPicture } from '@/mother/cardArt'
 import { CheckStep } from '@/mother/CheckStep'
@@ -23,29 +24,53 @@ export interface StepFrame {
 export type ReadScan = Exclude<PhotoScan, { status: 'failed' }>
 export type FailedScan = Extract<PhotoScan, { status: 'failed' }>
 
-/** Tallest the photo is drawn, so the answer buttons stay on screen. */
-const PHOTO_MAX_PX = 232
+/**
+ * The body of a photo screen: the picture takes every pixel the actions leave, so no empty
+ * band opens above it, and the actions sit together at the bottom under her thumb.
+ */
+function PhotoScreen({ picture, children }: { picture: ReactNode; children?: ReactNode }) {
+  return (
+    <div className="flex min-h-0 flex-col gap-4">
+      <div className="relative min-h-32 flex-1">{picture}</div>
+      {children && <div className="flex flex-col gap-3">{children}</div>}
+    </div>
+  )
+}
+
+/** How to take the photo, on a soft panel that fills the picture area. */
+function HowToPanel() {
+  return (
+    <div className="absolute inset-0 flex items-center justify-center rounded-tile bg-card p-3">
+      <HowToPicture className="max-h-full" />
+    </div>
+  )
+}
 
 /** Step 1: the card beside it, then the camera. */
 export function TakePhotoStep({ frame, onFile, onSample }: { frame: StepFrame; onFile: (file: File) => void; onSample: (sample: ScanSample) => void }) {
   return (
-    <CheckStep {...frame} question={s.takeQuestion} icon={Camera}>
-      <HowToPicture className="mb-3" />
-      <PhotoButton label={s.takePhoto} icon={Camera} onFile={onFile} />
-      <ByHandLink />
-      <SampleRow onSample={onSample} />
+    <CheckStep {...frame} question={s.takeQuestion} icon={Camera} fill>
+      <PhotoScreen picture={<HowToPanel />}>
+        <SampleRow onSample={onSample} />
+        <PhotoButton label={s.takePhoto} icon={Camera} onFile={onFile} />
+        <ByHandLink />
+      </PhotoScreen>
     </CheckStep>
   )
 }
 
-/** Her photo while it measures. */
+/** Her photo while it measures, where the measured photo will appear. */
 export function MeasuringStep({ frame, preview }: { frame: StepFrame; preview?: string }) {
   return (
-    <CheckStep {...frame} question={s.measuring} icon={ScanLine}>
-      <figure aria-busy="true" className="relative m-0 aspect-[4/3] w-full overflow-hidden rounded-tile bg-sheet">
-        {preview && <img src={preview} alt={s.yourPhoto} className="block size-full object-cover" />}
-        <span aria-hidden="true" className="scan-measuring__sweep" />
-      </figure>
+    <CheckStep {...frame} question={s.measuring} icon={ScanLine} fill>
+      <PhotoScreen
+        picture={
+          <figure aria-busy="true" className="absolute inset-0 m-0 overflow-hidden rounded-tile bg-card">
+            {preview && <img src={preview} alt={s.yourPhoto} className="block size-full object-contain" />}
+            <span aria-hidden="true" className="scan-measuring__sweep" />
+          </figure>
+        }
+      />
     </CheckStep>
   )
 }
@@ -56,12 +81,15 @@ function resultWords(scan: ReadScan): string {
   return m.kind === 'clot' ? s.clotResult(m.size, scan.biggerThanEgg) : s.padResult(m.fill)
 }
 
-/** Her photo at a size that leaves room for the buttons, whatever its shape. */
+/** Her photo as large as the picture area allows, whatever its shape, on the same panel as the how-to picture. */
 function SizedPhoto({ photo, alt }: { photo: BleedingPhoto; alt: string }) {
-  const width = Math.round((PHOTO_MAX_PX * photo.width) / photo.height)
   return (
-    <div className="mx-auto w-full" style={{ maxWidth: `${width}px` }}>
-      <MeasuredPhoto photo={photo} alt={alt} />
+    <div className="absolute inset-0 rounded-tile bg-card p-2">
+      <div className="flex size-full items-center justify-center [container-type:size]">
+        <div style={{ width: `min(100cqw, 100cqh * ${photo.width} / ${photo.height})` }}>
+          <MeasuredPhoto photo={photo} alt={alt} />
+        </div>
+      </div>
     </div>
   )
 }
@@ -85,27 +113,28 @@ export function MeasuredStep({
   const m = scan.measure
   const glyph = m.kind === 'clot' ? <ClotOutline size={m.size} width={52} /> : <PadPicture fill={m.fill} height={44} />
   return (
-    <CheckStep {...frame} question={resultWords(scan)} picture={glyph}>
-      <SizedPhoto photo={scan.photo} alt={s.yourPhoto} />
-      <PhotoChoice withPhoto={withPhoto} onChange={onWithPhoto} />
-      <div className="flex gap-3">
-        <button
-          type="button"
-          onClick={onChange}
-          className="inline-flex min-h-tap items-center justify-center gap-2 rounded-button border-2 border-line bg-card px-4 text-lead font-semibold text-ink hover:border-muted"
-        >
-          <Pencil aria-hidden="true" size={20} className="shrink-0" />
-          {s.change}
-        </button>
-        <button
-          type="button"
-          onClick={onLooksRight}
-          className="inline-flex min-h-[72px] flex-1 items-center justify-center gap-3 rounded-button bg-primary px-6 font-heading text-heading text-on-primary shadow-soft transition-[filter] hover:brightness-95"
-        >
-          <Check aria-hidden="true" size={30} strokeWidth={2.5} className="shrink-0" />
-          {s.looksRight}
-        </button>
-      </div>
+    <CheckStep {...frame} question={resultWords(scan)} picture={glyph} fill>
+      <PhotoScreen picture={<SizedPhoto photo={scan.photo} alt={s.yourPhoto} />}>
+        <PhotoChoice withPhoto={withPhoto} onChange={onWithPhoto} />
+        <div className="flex gap-3">
+          <button
+            type="button"
+            onClick={onChange}
+            className="inline-flex min-h-[72px] items-center justify-center gap-2 rounded-button border-2 border-line bg-card px-4 text-lead font-semibold text-ink hover:border-muted"
+          >
+            <Pencil aria-hidden="true" size={20} className="shrink-0" />
+            {s.change}
+          </button>
+          <button
+            type="button"
+            onClick={onLooksRight}
+            className="inline-flex min-h-[72px] flex-1 items-center justify-center gap-3 rounded-button bg-primary px-6 font-heading text-heading text-on-primary shadow-soft transition-[filter] hover:brightness-95"
+          >
+            <Check aria-hidden="true" size={30} strokeWidth={2.5} className="shrink-0" />
+            {s.looksRight}
+          </button>
+        </div>
+      </PhotoScreen>
     </CheckStep>
   )
 }
@@ -123,11 +152,12 @@ export function ScanFailedStep({
   onSample: (sample: ScanSample) => void
 }) {
   return (
-    <CheckStep {...frame} question={s.problem[scan.problem]} picture={<PhotoThumb photo={scan.photo} />}>
-      <HowToPicture className="mb-3" />
-      <PhotoButton label={s.retake} icon={Camera} onFile={onFile} />
-      <ByHandLink label={s.answerByHand} />
-      <SampleRow onSample={onSample} />
+    <CheckStep {...frame} question={s.problem[scan.problem]} picture={<PhotoThumb photo={scan.photo} />} fill>
+      <PhotoScreen picture={<HowToPanel />}>
+        <SampleRow onSample={onSample} />
+        <PhotoButton label={s.retake} icon={Camera} onFile={onFile} />
+        <ByHandLink label={s.answerByHand} />
+      </PhotoScreen>
     </CheckStep>
   )
 }
