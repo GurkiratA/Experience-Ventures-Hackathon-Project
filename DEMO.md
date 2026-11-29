@@ -76,19 +76,17 @@ Beat 2 can use your own phone and the printed card (`card/bleeding-card-letter.p
 
 ```sh
 npm run phone
-open http://localhost:5173/demo/phone
+open http://localhost:5173/
 ```
 
-1. Scan the QR code on that page with the phone's camera. The phone opens Maya's bleeding check at the photo step, and the page says "Phone connected".
-2. Open `/demo` as usual. A reset or a beat on the laptop moves the phone too: beat 2 puts it on the photo step.
-3. In beat 2, put the card beside something red, tap **Take a photo** on the phone, then **Send with photo**, **Looks right**, **Neither**. The report and photo show on the nurse screen within a second or two, and beat 5 carries them on.
-
-The laptop's copy of Maya's phone stays on the photo step meanwhile; the phone is the one to watch.
+1. On the stage, press **Phone** in the top bar and scan its QR code with the phone's camera. The phone opens Maya's bleeding check at the photo step; the panel says "Phone connected" and the button gets a green dot. Press **Phone** again to close it. (`/demo/phone` shows the same panel on its own.)
+2. Run the demo as usual. A reset or a beat on the laptop moves the phone too: beat 2 puts it on the photo step, and the stage's copy of Maya's phone shows "On the phone" instead of the sample photos.
+3. In beat 2, put the card beside something red, tap **Take a photo** on the phone, then **Send with photo**, **Looks right**, **Neither**. The report and photo show on the nurse screen (**N**) within a second or two, and beat 5 carries them on.
 
 If it does not connect:
 - The phone says "Not connected to the demo": its check still works, but nothing reaches the laptop. Check that both are on the hotspot, that `npm run phone` is still running, and that the address under the QR code is the hotspot's (tap another address on the page if there are several).
 - macOS may ask to allow incoming connections for Node: allow them.
-- Out of time: do beat 2 on the laptop with the sample photos, as in the table above.
+- Out of time: under "On the phone" on the stage's Maya, click **Use a sample photo** and do beat 2 on the laptop as in the table above.
 
 ## If something fails on stage
 

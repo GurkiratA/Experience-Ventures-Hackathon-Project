@@ -12,6 +12,12 @@ export const phoneLinkStrings = {
   serverDown: 'The demo server is not answering. Is npm run phone still running?',
   noAddress: 'This laptop has no network address. Join the phone’s hotspot.',
   notPhoneMode: 'Start the demo with npm run phone to use a phone.',
+  /** The stage's top-bar control that opens this panel. */
+  control: 'Phone',
+  controlConnected: 'Phone, connected',
+  /** On the projector's copy of Maya's phone, in place of the sample photos. */
+  onThePhone: 'On the phone',
+  useSample: 'Use a sample photo',
   phone: {
     connected: 'Connected to the demo',
     notConnected: 'Not connected to the demo',

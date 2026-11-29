@@ -1,3 +1,5 @@
+import { phoneLinkEnabled } from './mode'
+import { writePhonesOnStage } from './presence'
 import { createPhoneLink, type PhoneLink } from './relayClient'
 import type { RelayRole } from './relayProtocol'
 
@@ -15,9 +17,6 @@ const ROLE_KEY = 'pcm.phone-link.role'
 /** Her answers in progress (src/mother/useSessionDraft.ts); a fresh scan of the code starts clean. */
 const MOTHER_DRAFT_PREFIX = 'vela.mother.'
 
-/** The relay runs only in the dev server's phone mode (`npm run phone`); never in `npm run dev` or a build. */
-export const phoneLinkEnabled = import.meta.env.MODE === 'phone'
-
 let current: PhoneLink | null = null
 
 /** This page's phone link, or null when there is none (not phone mode, or inside a /demo frame). */
@@ -33,8 +32,18 @@ export function phoneLink(): PhoneLink | null {
 export function startPhoneLink(): PhoneLink | null {
   const role = takeRole()
   if (!phoneLinkEnabled || window.top !== window.self) return null
-  current = createPhoneLink({ role })
-  return current
+  const link = createPhoneLink({ role })
+  if (role === 'laptop') {
+    // The stage's frames have no link: tell them how many phones are connected (Maya's frame then
+    // shows "On the phone"). A relay that stops answering counts as no phone.
+    writePhonesOnStage(0)
+    link.subscribe(() => {
+      const { connection, phones } = link.getStatus()
+      writePhonesOnStage(connection === 'connected' ? phones : 0)
+    })
+  }
+  current = link
+  return link
 }
 
 function takeRole(): RelayRole {

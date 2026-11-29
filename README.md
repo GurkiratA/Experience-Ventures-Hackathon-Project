@@ -27,7 +27,7 @@ Add `?theme=night` or `?theme=day` to any page to force a theme.
 
 ### On a phone (to photograph the printed card)
 
-`npm run phone` (stop `npm run dev` first) serves the demo on the local network and joins the laptop and a phone into one demo: open `/demo/phone` on the laptop and scan its QR code. Steps and what to do if it does not connect: [DEMO.md](DEMO.md#photo-on-a-real-phone).
+`npm run phone` (stop `npm run dev` first) serves the demo on the local network and joins the laptop and a phone into one demo: press **Phone** in the stage's top bar (or open `/demo/phone`) and scan its QR code. Steps and what to do if it does not connect: [DEMO.md](DEMO.md#photo-on-a-real-phone).
 
 ## Test and build
 

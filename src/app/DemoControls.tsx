@@ -1,7 +1,12 @@
 import { ExternalLink, Heart, LayoutGrid, Moon, PanelsTopLeft, RotateCcw, Smartphone, Stethoscope, Sun } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import type { MouseEvent } from 'react'
+import { useState, type MouseEvent } from 'react'
 import type { SceneId } from '@/data'
+import { phoneLink } from '@/phone-link/boot'
+import { phoneLinkEnabled } from '@/phone-link/mode'
+import { PhoneLinkPanel } from '@/phone-link/PhoneLinkPanel'
+import { phoneLinkStrings } from '@/phone-link/strings'
+import { usePhoneLinkStatus } from '@/phone-link/usePhoneLink'
 import { cx, useTheme } from '@/ui'
 import { BEATS, PARTS, type Beat, type ViewId } from './beats'
 import { SCREEN_KEYS, type StageScreen } from './stageKeys'
@@ -183,14 +188,46 @@ function ViewsMenu() {
   )
 }
 
-/** Reset, day or night, and the plain views. Small and muted: for the presenter, not the room. */
+const PHONE_MENU_ID = 'stage-phone'
+
+/**
+ * `npm run phone` only: the phone link panel (QR code for the phone, whether one is connected)
+ * over the stage. A green dot on the button while a phone is connected.
+ */
+function PhoneMenu() {
+  const link = phoneLink()
+  const { phones } = usePhoneLinkStatus(link)
+  // The panel re-reads the laptop's addresses while it is open, so it mounts only then.
+  const [open, setOpen] = useState(false)
+  const p = phoneLinkStrings
+  return (
+    <>
+      <span className="relative inline-flex">
+        <ToolButton icon={Smartphone} label={phones > 0 ? p.controlConnected : p.control} popoverTarget={PHONE_MENU_ID}>
+          {p.control}
+        </ToolButton>
+        {phones > 0 && <span aria-hidden="true" data-phone-connected className="pointer-events-none absolute top-1 left-5 size-2.5 rounded-full bg-sage" />}
+      </span>
+      <div
+        id={PHONE_MENU_ID}
+        popover="auto"
+        onToggle={(e) => setOpen(e.newState === 'open')}
+        className="inset-auto top-14 right-4 m-0 rounded-card bg-transparent p-0 font-body text-ink"
+      >
+        {open && <PhoneLinkPanel link={link} />}
+      </div>
+    </>
+  )
+}
+
+/** Reset, day or night, the plain views, and the phone link with `npm run phone`. Small and muted: for the presenter, not the room. */
 export function StageTools({ reset }: { reset: ReturnType<typeof useResetPress> }) {
   const { resolved, setMode } = useTheme()
   const night = resolved === 'night'
   return (
     <div role="group" aria-label={s.title} className="flex items-center gap-1">
       <ViewsMenu />
-      {/* One more action fits here, before day or night. */}
+      {phoneLinkEnabled && <PhoneMenu />}
       <ToolButton icon={night ? Sun : Moon} label={night ? s.toDay : s.toNight} onClick={() => setMode(night ? 'day' : 'night')} />
       <span aria-live="polite">
         <ToolButton icon={RotateCcw} label={s.reset} onClick={() => void reset.press()}>

@@ -1,11 +1,13 @@
 import type { LucideIcon } from 'lucide-react'
 import { CircleCheck, Hand, Image, ImageOff } from 'lucide-react'
 import type { ChangeEvent } from 'react'
-import { useId } from 'react'
+import { useId, useState } from 'react'
 import { Link } from 'react-router'
 import type { BleedingPhoto } from '@/domain'
 import { IN_APP } from '@/mother/flowNav'
 import { useMother } from '@/mother/motherContext'
+import { OnThePhone } from '@/phone-link/OnThePhone'
+import { useOnThePhone } from '@/phone-link/presence'
 import { SCAN_SAMPLES, type ScanSample } from '@/scan/samples'
 import { cx } from '@/ui'
 import { scanStrings as s } from '../strings'
@@ -56,9 +58,13 @@ export function ByHandLink({ label = s.byHand }: { label?: string }) {
 /**
  * Bundled sample photos for the projector laptop, which has no camera. Shown only
  * on a fine pointer that can hover, so phones never see them. A sample goes
- * through the same measuring as her photo.
+ * through the same measuring as her photo. While a phone joined to the demo takes the
+ * photo in the bleeding beat, "On the phone" stands in their place.
  */
 export function SampleRow({ onSample }: { onSample: (sample: ScanSample) => void }) {
+  // A real phone is taking the photo (`npm run phone`): say so instead, samples one click away.
+  const [useSample, setUseSample] = useState(false)
+  if (useOnThePhone() && !useSample) return <OnThePhone onUseSample={() => setUseSample(true)} />
   return (
     <div role="group" aria-label={s.samples} className="hidden justify-center gap-3 [@media(hover:hover)_and_(pointer:fine)]:flex">
       {SCAN_SAMPLES.map((sample) => (
