@@ -166,6 +166,7 @@ export function BleedingCheck() {
         element={
           <CheckStep
             {...common}
+            fill
             // The by-hand start: counted on the by-hand path even before she picks a tile.
             step={1}
             total={bleedingSteps(photoMode ? { mode: 'hand' } : draft).length}
@@ -195,6 +196,7 @@ export function BleedingCheck() {
           'clot',
           <CheckStep
             {...common}
+            fill
             step={numberOf('clot')}
             question={t.bleeding.clotQuestion}
             hint={t.bleeding.clotHint}
@@ -220,6 +222,7 @@ export function BleedingCheck() {
           'pad',
           <CheckStep
             {...common}
+            fill
             step={numberOf('pad')}
             question={t.bleeding.padQuestion}
             hint={t.bleeding.padHint}
@@ -244,6 +247,7 @@ export function BleedingCheck() {
           'time',
           <CheckStep
             {...common}
+            fill
             step={numberOf('time')}
             question={t.bleeding.timeQuestion}
             hint={t.bleeding.timeHint}
@@ -268,6 +272,7 @@ export function BleedingCheck() {
           'now',
           <CheckStep
             {...common}
+            fill
             step={numberOf('now')}
             question={t.bleeding.nowQuestion}
             hint={t.bleeding.nowHint}

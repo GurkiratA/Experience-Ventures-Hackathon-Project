@@ -27,15 +27,17 @@ export interface CheckStepProps {
   error?: string
   /** Answer tiles in one column (default) or two. */
   layout?: 'stack' | 'pair'
+  /** The children are answer tiles: share the screen below the question between them, so no empty band is left. */
+  fill?: boolean
   children: ReactNode
 }
 
 /**
- * The shared question screen: one question, big answer tiles low under the thumb,
+ * The shared question screen: one question, big answer tiles filling the rest of the screen under the thumb,
  * Back on the left, the 911 signs one tap away on the right, and a segmented bar
  * for where she is. Tapping an answer moves on by itself.
  */
-export function CheckStep({ flowTitle, step, total, question, hint, icon: Icon, picture, onBack, met, error, layout, children }: CheckStepProps) {
+export function CheckStep({ flowTitle, step, total, question, hint, icon: Icon, picture, onBack, met, error, layout, fill = false, children }: CheckStepProps) {
   const { to } = useMother()
   return (
     <MotherFrame>
@@ -73,7 +75,7 @@ export function CheckStep({ flowTitle, step, total, question, hint, icon: Icon, 
 
       {met && <MetBanner />}
 
-      <main className="flex flex-1 flex-col px-4 pt-8 pb-8">
+      <main className="flex flex-1 flex-col px-4 pt-6 pb-6">
         <div className="flex items-start gap-4">
           {(Icon || picture) && (
             <span aria-hidden="true" className="flex size-16 shrink-0 items-center justify-center rounded-full bg-card shadow-soft">
@@ -85,8 +87,8 @@ export function CheckStep({ flowTitle, step, total, question, hint, icon: Icon, 
             {hint && <p className="text-lead text-muted">{hint}</p>}
           </div>
         </div>
-        <div className="mt-auto pt-8">
-          <AnswerTileGroup label={question} hideLabel layout={layout}>
+        <div className={cx('flex flex-col pt-6', fill ? 'flex-1' : 'mt-auto')}>
+          <AnswerTileGroup label={question} hideLabel layout={layout} fill={fill} className={cx(fill && 'flex-1')}>
             {children}
           </AnswerTileGroup>
           {error && (
