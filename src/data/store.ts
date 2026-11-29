@@ -24,6 +24,7 @@ import type {
   Report,
   WatchItem,
 } from '@/domain'
+import type { SceneId, SceneMarker } from './scenes'
 
 /**
  * The store contract. Every screen reads and writes through this and nothing else.
@@ -54,6 +55,8 @@ export interface StoreSnapshot {
   messages: readonly CircleMessage[]
   /** "Ask your nurse": messages between each mother and her nurse, separate from circle texts. */
   nurseMessages: readonly NurseMessage[]
+  /** Presenter only: the demo scene this data was loaded from (src/data/scenes.ts). Absent after a reset. */
+  scene?: SceneMarker
 }
 
 /**
@@ -178,6 +181,14 @@ export interface DemoControls {
    * allows). Background mothers keep checking in as before, so the story stays on her.
    */
   advanceDay(): Promise<void>
+  /**
+   * Load a named demo scene: the start of one beat of the live demo, replayed through the
+   * same store calls on a fresh seed and saved in one write, so every tab and frame lands on
+   * it together. Each view then opens the scene's first screen (src/app/beats.ts).
+   * Moving on from the beat before, when the live data already shows this start (she did it
+   * live), the data stays and only the scene changes (SCENE_CONTINUES in ./scenes.ts).
+   */
+  loadScene(id: SceneId): Promise<void>
 }
 
 export type DemoStore = Store & DemoControls
