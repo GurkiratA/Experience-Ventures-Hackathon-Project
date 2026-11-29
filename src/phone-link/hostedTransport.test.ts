@@ -48,10 +48,13 @@ afterEach(() => {
 })
 
 /** One device on the hosted copy: its own storage (and room memory), link and store. */
-async function device(site: Site, role: RelayRole, realNow: () => Date, room?: string | null) {
-  const storage = memoryStorage()
+async function device(site: Site, role: RelayRole, realNow: () => Date, room?: string | null, storage = memoryStorage()) {
   const rooms = localRoomMemory(storage)
-  if (room) rooms.set({ room })
+  if (room) {
+    // Scanning the QR code: the phone opens its address.
+    window.history.replaceState(null, '', `/phone?room=${room}`)
+    takeRoomFromAddress(rooms)
+  }
   const target = new EventTarget()
   const storeChannel = { addEventListener: target.addEventListener.bind(target), postMessage: () => {} } as unknown as BroadcastChannel
   const linkChannel = { postMessage: () => target.dispatchEvent(new MessageEvent('message')), close: () => {} }
@@ -119,6 +122,10 @@ describe('hosted phone link', () => {
     await laptop.store.reset()
     await until(() => phone.store.getSnapshot().seededAt === laptop.store.getSnapshot().seededAt)
     expect(phone.store.getSnapshot().reports.some((r) => r.id === sent.id)).toBe(false)
+    // The phone keeps its seat across the reset: no scan again.
+    await new Promise((resolve) => setTimeout(resolve, 30))
+    expect(phone.link.getStatus()).toMatchObject({ connection: 'connected', hasDemo: true })
+    expect(laptop.link.getStatus()).toMatchObject({ seated: true, phones: 1 })
   })
 
   it('with no shared store, the laptop says sharing is not set up and keeps its own demo', async () => {
@@ -167,13 +174,26 @@ describe('hosted phone link', () => {
     expect(laptop.store.getSnapshot().reports.some((r) => r.id === spam.id)).toBe(false)
     expect(laptop.link.getStatus()).toMatchObject({ seated: true, phones: 1 })
 
-    // The presenter's phone is put away and the laptop lets another phone in: the next phone to scan the code joins.
-    phone.link.close()
+    // The laptop lets another phone in while the first phone is still open: that phone is out, and the next to scan joins.
     await laptop.link.letAnotherPhoneIn()
-    await until(() => !laptop.link.getStatus().seated)
+    await until(() => phone.link.getStatus().connection === 'refused')
     const next = await device(site, 'phone', phoneNow, room)
     await until(() => next.link.getStatus().hasDemo)
     expect(next.store.getSnapshot().seededAt).toBe(laptop.store.getSnapshot().seededAt)
+    await until(() => laptop.link.getStatus().seated && laptop.link.getStatus().phones === 1)
+    await new Promise((resolve) => setTimeout(resolve, 30))
+    expect(phone.link.getStatus().connection).toBe('refused')
+    expect(next.link.getStatus().connection).toBe('connected')
+  })
+
+  it('a phone let out while its page was closed gets back in by scanning the code again', async () => {
+    const { site, laptop, phone, room } = await laptopAndPhone()
+    phone.link.close()
+    await laptop.link.letAnotherPhoneIn()
+    await until(() => !laptop.link.getStatus().seated)
+    const again = await device(site, 'phone', phoneNow, room, phone.storage)
+    await until(() => again.link.getStatus().hasDemo)
+    expect(again.link.getStatus().connection).toBe('connected')
   })
 
   it('a hidden laptop tab stops asking the relay, and asks at once when shown', async () => {

@@ -95,8 +95,8 @@ open http://localhost:5173/
 
 Either way:
 
-1. On the stage, press **Phone** in the top bar and scan its QR code with the phone's camera. The phone opens Maya's bleeding check at the photo step; the panel says "Phone connected" and the button gets a green dot. Press **Phone** again to close it. (`/demo/phone` shows the same panel on its own.) Do this before the audience is in: online, a demo takes one phone, the first to scan the code, and the panel then hides the code. To use a different phone, press **Let another phone in** on the panel and scan again.
-2. Run the demo as usual. A reset or a beat on the laptop moves the phone too: beat 2 puts it on the photo step, and the stage's copy of Maya's phone shows "On the phone" instead of the sample photos. Online, a reset also lets another phone in; the phone that is open takes its place again within a second.
+1. On the stage, press **Phone** in the top bar and scan its QR code with the phone's camera. The phone opens Maya's bleeding check at the photo step; the panel says "Phone connected" and the button gets a green dot. Press **Phone** again to close it. (`/demo/phone` shows the same panel on its own.) Do this before the audience is in: online, a demo takes one phone, the first to scan the code, and the panel then hides the code. To use a different phone, press **Let another phone in** on the panel and scan the code with it; the phone that held the demo is then out (it says "Another phone is already in this demo") until it scans the code again while the demo is free.
+2. Run the demo as usual. A reset or a beat on the laptop moves the phone too: beat 2 puts it on the photo step, and the stage's copy of Maya's phone shows "On the phone" instead of the sample photos. Online, the phone keeps its place across resets and beats: no need to scan again.
 3. In beat 2, put the card beside something red, tap **Take a photo** on the phone, then **Send with photo**, **Looks right**, **Neither**. The report and photo show on the nurse screen (**N**) within a second or two, and beat 5 carries them on.
 
 If it does not connect:

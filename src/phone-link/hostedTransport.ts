@@ -112,6 +112,14 @@ export function createHostedTransport(options: HostedTransportOptions): RelayTra
         console.warn(why?.message ?? `phone link: the demo room answered HTTP ${res.status}`)
         if (role === 'laptop') next = 0
         else if (res.status === 403) {
+          // Its key is no good now: the next scan (or reload) arrives without one.
+          pass = { room: asked.room }
+          rooms.set(pass)
+          // Just opened with a key the laptop let out (the seat may be free): ask once more without it.
+          if (asked.key && since < 0) {
+            next = 0
+            return
+          }
           refused = true
           on.down('refused')
           next = -1

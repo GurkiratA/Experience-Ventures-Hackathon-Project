@@ -50,7 +50,8 @@ export interface RelayInfo {
  * - `POST /api/relay?op=room`: a new room, `HostedRoom` (201); 429 `too-many-rooms` past the hourly
  *   cap for one address; 503 `not-set-up` without a store.
  * - `GET  /api/relay?room=&key=&role=&since=`: `HostedPoll`; 404 `room-gone` once it expired.
- *   A phone (`role=phone`) without the seat's key takes the seat when it is free.
+ *   A phone (`role=phone`) that sends no key takes the seat when it is free.
+ *   The seat is freed only by the laptop (`op=free`); the phone that held it is then refused.
  * - `POST /api/relay?room=&key=` with `{ client, baseRev, snapshot }`: `RelayPushReply`, as the local relay.
  * - `POST /api/relay?room=&key=&op=free`: the laptop frees the phone seat ("Let another phone in").
  */

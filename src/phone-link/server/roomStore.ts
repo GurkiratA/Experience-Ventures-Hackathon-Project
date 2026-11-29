@@ -18,8 +18,8 @@ export interface RoomStore {
   countRoom(address: string): Promise<number>
   /**
    * One browser's look at a room: its revision, the phone seat, and the demo when it is newer
-   * than `since`. A phone with no key takes a free seat, and gets its key. Null when there is no
-   * such room; `refused` for a key that is neither the laptop's nor the seat's.
+   * than `since`. A phone with no key takes a free seat, and gets its key; a phone whose key the
+   * laptop let out does not. Null when there is no such room; `refused` for anyone else.
    */
   poll(room: string, look: RoomLook): Promise<RoomPoll | 'refused' | null>
   /**
@@ -134,7 +134,7 @@ export function createMemoryRoomStore(options: RoomStoreOptions = {}): RoomStore
       if (!found) return null
       let who = whoHolds(look.key, found.laptop, found.seat)
       let key: string | undefined
-      if (!who && look.role === 'phone' && !found.seat) {
+      if (!look.key && look.role === 'phone' && !found.seat) {
         found.seat = key = randomCode(16)
         who = 'phone'
       }

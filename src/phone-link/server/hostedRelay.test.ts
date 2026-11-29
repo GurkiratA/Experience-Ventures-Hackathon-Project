@@ -139,7 +139,7 @@ describe.each(stores)('hosted relay, %s store', (_name, make) => {
     expect((await relay.poll(reloaded)).body).toMatchObject({ rev: 1, phones: 1, seated: true, snapshot: demo('A', [{ id: 'photo', dataUrl: 'data:image/jpeg;base64,AAAA' }]) })
   })
 
-  it('the laptop lets another phone in, and its reset frees the seat too; a beat does not', async () => {
+  it('only the laptop lets another phone in: the phone that held the seat is then out, and a fresh scan gets in', async () => {
     const { relay } = setup()
     const laptop = await relay.room()
     await relay.push(laptop, 0, demo('A'))
@@ -148,18 +148,26 @@ describe.each(stores)('hosted relay, %s store', (_name, make) => {
 
     expect((await relay.free(laptop)).status).toBe(200)
     expect((await relay.poll(laptop)).body).toMatchObject({ phones: 0, seated: false })
+    // The old phone, still open, polls first with its old key: it does not take the free seat back.
+    expect((await relay.poll(first)).status).toBe(403)
+    expect((await relay.push(first, 1, demo('A', [{ id: 'late' }]))).status).toBe(403)
     const second = relay.phone(laptop.room)
     expect((await relay.poll(second)).status).toBe(200)
     expect((await relay.poll(first)).status).toBe(403)
+    // Scanning again (no key) while the seat is held is refused too.
+    expect((await relay.poll(relay.phone(laptop.room))).status).toBe(403)
+  })
 
-    // A beat (a scene loaded) keeps the phone in its seat.
+  it('a reset or a beat on the laptop keeps the phone in its seat', async () => {
+    const { relay } = setup()
+    const laptop = await relay.room()
+    await relay.push(laptop, 0, demo('A'))
+    const phone = relay.phone(laptop.room)
+    await relay.poll(phone)
     await relay.push(laptop, 1, { seededAt: 'B', scene: { id: 'beat-2', loadedAt: 'x' }, reports: [] })
-    expect((await relay.poll(laptop)).body.seated).toBe(true)
-    // A reset (new seed data, no scene) frees it: the next phone to poll takes it.
     await relay.push(laptop, 2, demo('C'))
-    expect((await relay.poll(laptop)).body.seated).toBe(false)
-    expect((await relay.poll(first)).status).toBe(200)
-    expect((await relay.poll(second)).status).toBe(403)
+    expect((await relay.poll(phone)).body).toMatchObject({ rev: 3, seated: true, snapshot: demo('C') })
+    expect((await relay.poll(relay.phone(laptop.room))).status).toBe(403)
   })
 
   it('counts the seated phone as connected for a while after its last poll', async () => {

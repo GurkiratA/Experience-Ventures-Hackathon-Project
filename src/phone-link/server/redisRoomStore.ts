@@ -108,7 +108,7 @@ export function createRedisRoomStore(
       let who = whoHolds(look.key, found.laptop, found.seat)
       let seat = found.seat
       let key: string | undefined
-      if (!who && look.role === 'phone' && !seat) {
+      if (!look.key && look.role === 'phone' && !seat) {
         const claim = randomCode(16)
         const [took] = await run([['HSETNX', k.room, 'seat', claim]])
         if (Number(took) !== 1) return 'refused'

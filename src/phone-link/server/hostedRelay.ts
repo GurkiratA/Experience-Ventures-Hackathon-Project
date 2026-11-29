@@ -114,7 +114,6 @@ export function createHostedRelay(store: RoomStore | null, options: HostedRelayO
     }
 
     const pushed = snapshot as RelaySnapshot
-    let reset = false
     const result = await store.commit<RelayPushReply | 'full'>(room, key, baseRev, (current) => {
       if (current.events >= RELAY_MAX_ROOM_EVENTS) return { result: 'full' }
       const state: RelayState = {
@@ -124,7 +123,6 @@ export function createHostedRelay(store: RoomStore | null, options: HostedRelayO
       }
       const applied = applyPush(state, { baseRev, snapshot: pushed })
       const changed = applied.state.rev !== current.rev
-      reset = changed && isReset(state.snapshot, pushed)
       const reply: RelayPushReply = {
         rev: applied.state.rev,
         outcome: applied.outcome,
@@ -135,8 +133,6 @@ export function createHostedRelay(store: RoomStore | null, options: HostedRelayO
     })
     if (result === null) return roomGone()
     if (result === 'refused') return seatTaken()
-    // A reset starts the demo over: another phone may take the seat (the laptop's key alone frees it).
-    if (reset && (await store.freeSeat(room, key)) === true) log.info(`phone link: a reset freed the phone seat in room ${room.slice(0, 4)}…`)
     if (result === 'full') {
       return fail(429, 'room-full', `phone link: this demo room took its ${RELAY_MAX_ROOM_EVENTS} changes; the laptop starts a new room, so scan its QR code again.`)
     }
@@ -162,11 +158,6 @@ export function storeFromEnv(env: Record<string, string | undefined>, log: Pick<
 
 function seatTaken(): Response {
   return fail(403, 'seat-taken', 'phone link: another phone is already in this demo; the presenter can let another phone in from the laptop’s Phone panel.')
-}
-
-/** A reset (not a beat): new seed data and no scene loaded. */
-function isReset(before: RelaySnapshot | null, after: RelaySnapshot): boolean {
-  return before !== null && !after.scene && after.seededAt !== before.seededAt
 }
 
 /** Who made a room, for the hourly cap: a hash of the address Vercel saw, never the address itself. */
