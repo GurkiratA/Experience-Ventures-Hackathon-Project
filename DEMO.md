@@ -63,9 +63,29 @@ Real, running in the browser:
 
 Stand-ins:
 - Texts to Sam and the nurse's messages: shown in the app, nothing is sent.
-- All data lives in this browser; no server, no hospital record.
-- The sample photos on the laptop replace a camera.
+- All data lives in this browser (with `npm run phone`, shared with the phone through the laptop's dev server); no hosted server, no hospital record.
+- The sample photos on the laptop replace a camera (or use your phone: [Photo on a real phone](#photo-on-a-real-phone)).
 - The people, phone numbers and history are made up.
+
+## Photo on a real phone
+
+Beat 2 can use your own phone and the printed card (`card/bleeding-card-letter.pdf`, printed at 100%) instead of the sample photos. Laptop and phone must reach each other: guest Wi-Fi often blocks that, so **put the laptop on the phone's hotspot**.
+
+```sh
+npm run phone
+open http://localhost:5173/demo/phone
+```
+
+1. Scan the QR code on that page with the phone's camera. The phone opens Maya's bleeding check at the photo step, and the page says "Phone connected".
+2. Open `/demo` as usual. A reset or a beat on the laptop moves the phone too: beat 2 puts it on the photo step.
+3. In beat 2, put the card beside something red, tap **Take a photo** on the phone, then **Send with photo**, **Looks right**, **Neither**. The report and photo show on the nurse screen within a second or two, and beat 5 carries them on.
+
+The laptop's copy of Maya's phone stays on the photo step meanwhile; the phone is the one to watch.
+
+If it does not connect:
+- The phone says "Not connected to the demo": its check still works, but nothing reaches the laptop. Check that both are on the hotspot, that `npm run phone` is still running, and that the address under the QR code is the hotspot's (tap another address on the page if there are several).
+- macOS may ask to allow incoming connections for Node: allow them.
+- Out of time: do beat 2 on the laptop with the sample photos, as in the table above.
 
 ## If something fails on stage
 

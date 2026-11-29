@@ -55,7 +55,7 @@ type Draft = { -readonly [K in keyof StoreSnapshot]: StoreSnapshot[K] extends re
 export function createLocalStore(options: LocalStoreOptions = {}): DemoStore {
   const storage = options.storage === undefined ? safeLocalStorage() : options.storage
   const realNow = options.realNow ?? (() => new Date())
-  const newId = options.newId ?? (() => crypto.randomUUID())
+  const newId = options.newId ?? randomUuid
   const writesCircleTexts = options.writesCircleTexts ?? true
   const channel =
     options.channel === undefined
@@ -552,6 +552,19 @@ function dropOldPhotos(reports: Report[]): void {
       reports[i] = { ...r, measurement: rest }
     }
   }
+}
+
+/**
+ * A random v4 UUID. crypto.randomUUID exists only in secure contexts, so a phone opening the
+ * dev server on a plain-http local address (`npm run phone`) builds one from getRandomValues.
+ */
+export function randomUuid(): string {
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID()
+  const b = crypto.getRandomValues(new Uint8Array(16))
+  b[6] = (b[6]! & 0x0f) | 0x40
+  b[8] = (b[8]! & 0x3f) | 0x80
+  const hex = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('')
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
 }
 
 function safeLocalStorage(): Storage | null {
