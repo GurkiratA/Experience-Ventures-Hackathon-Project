@@ -119,7 +119,7 @@ If it does not connect:
 ## Honest answers for questions
 
 - **Is it a medical device?** Measuring from a photo would likely need a medical-device licence in Canada before real use (our reading of Health Canada's software guidance: likely Class II; an inference, not a ruling).
-- **How accurate is the photo measurement?** Unproven on real photos. It works on our test photos; close to a cut-off it asks her to choose by hand, and she confirms every value.
+- **How accurate is the photo measurement?** Unproven on real photos. It works on our test photos; close to a cut-off it shows the higher of the two steps and names the lower one, and she confirms or changes every value.
 - **Who set the cut-offs?** The bleeding thresholds and warning signs come from the Ontario PCMCH postpartum sheet. The questionnaire wording, the 911 routing for some signs and the pad cut-offs are team drafts that need a clinician to sign off.
 - **Does the app diagnose?** No. Fixed published rules sort what she reports; a nurse decides care.
 - **Privacy?** Someone she adds to her circle starts with everything off, and she turns on what they get. The contact the nurse adds at set-up gets only the "she's gone quiet" text. Texts to the circle carry no health details. A photo is measured on her phone and reaches the nurse only if she chooses "Send with photo".

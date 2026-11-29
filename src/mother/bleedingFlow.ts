@@ -52,7 +52,7 @@ export function bleedingSteps(d: BleedingDraft): BleedingStep[] {
   return d.path === 'pad' ? ['photo', 'measured', 'time', 'now'] : ['photo', 'measured', 'now']
 }
 
-/** On the photo path the clot and pad tiles ("Change", or a photo too close to call) count as the measured step. */
+/** On the photo path the clot and pad tiles ("Change") count as the measured step. */
 export function countedAs(step: BleedingStep, d: BleedingDraft): BleedingStep {
   return !isHand(d) && (step === 'clot' || step === 'pad') ? 'measured' : step
 }
@@ -72,7 +72,7 @@ export function firstOpenBleedingStep(d: BleedingDraft): BleedingStep {
     return 'now'
   }
   if (!d.scan) return 'photo'
-  if (!d.path || !cardAnswer(d)) return d.scan.status === 'unsure' && d.path ? d.path : 'measured'
+  if (!d.path || !cardAnswer(d)) return 'measured'
   if (d.path === 'pad' && !d.timeOnPad) return 'time'
   return 'now'
 }
@@ -98,7 +98,7 @@ export function nextBleedingStep(step: BleedingStep, d: BleedingDraft): Bleeding
 /** Where Back goes when the page was opened straight into this step. */
 export function previousBleedingStep(step: BleedingStep, d: BleedingDraft): BleedingStep | undefined {
   if (step === 'what') return 'photo'
-  if (!isHand(d) && (step === 'clot' || step === 'pad')) return d.scan?.status === 'unsure' ? 'photo' : 'measured'
+  if (!isHand(d) && (step === 'clot' || step === 'pad')) return 'measured'
   const steps = bleedingSteps(d)
   return steps[steps.indexOf(countedAs(step, d)) - 1]
 }
@@ -111,20 +111,18 @@ export function withScan(scan: PhotoScan): BleedingDraft {
   return scan.status === 'failed' ? { mode: 'photo', scan } : { mode: 'photo', path: scan.measure.kind, scan }
 }
 
-/** The screen a photo's measure opens: the measured value, or (too close to call) the tiles of that kind. */
-export function stepAfterScan(scan: PhotoScan): BleedingStep {
-  return scan.status === 'unsure' ? scan.measure.kind : 'measured'
-}
-
-/** The measured value she is asked to confirm, as the card's step. */
+/**
+ * The measured value she is asked to confirm, as the card's step. Too close to call,
+ * it is the higher of the two steps (see padStepNearEdge in src/scan/steps.ts).
+ */
 export function measuredAnswer(scan: PhotoScan | undefined): ClotSize | PadFill | undefined {
-  if (scan?.status !== 'measured') return undefined
+  if (!scan || scan.status === 'failed') return undefined
   return scan.measure.kind === 'clot' ? scan.measure.size : scan.measure.fill
 }
 
 /** "Looks right": the measured value becomes her answer. */
 export function confirmMeasured(d: BleedingDraft): BleedingDraft {
-  const m = d.scan?.status === 'measured' ? d.scan.measure : undefined
+  const m = d.scan && d.scan.status !== 'failed' ? d.scan.measure : undefined
   if (!m) return d
   return m.kind === 'clot' ? { ...d, clot: m.size } : { ...d, padFill: m.fill }
 }
@@ -144,13 +142,13 @@ export function toBleedingAnswers(d: BleedingDraft, rightNow: RightNow): Bleedin
 
 /**
  * How the answers were found, for her nurse: each answer from the photo (kept or
- * changed) or by hand. The measured value travels only when a photo measured it;
- * the photo itself only when she chose "Send with photo". A photo too close to
- * call is answered by hand and sends neither.
+ * changed) or by hand. The measured value travels only when a photo measured it,
+ * naming the step it was close to when it was too close to call; the photo itself
+ * only when she chose "Send with photo".
  */
 export function toBleedingMeasurement(d: BleedingDraft): BleedingMeasurement | null {
   if (!d.path || !cardAnswer(d)) return null
-  const scan = !isHand(d) && d.scan?.status === 'measured' ? d.scan : undefined
+  const scan = !isHand(d) && d.scan && d.scan.status !== 'failed' ? d.scan : undefined
   const value: AnswerOrigin = scan ? (cardAnswer(d) === measuredAnswer(scan) ? 'photo' : 'photo-changed') : 'hand'
   const origin: BleedingMeasurement['origin'] =
     d.path === 'clot' ? { clot: value, rightNow: 'hand' } : { padFill: value, timeOnPad: 'hand', rightNow: 'hand' }

@@ -1,6 +1,7 @@
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { measurePhoto } from './measure'
+import { toMeasure } from './scanPhoto'
 import { readPng } from './testing/png'
 
 /**
@@ -17,11 +18,13 @@ describe('real photos', () => {
     // only the ketchup's darkest red counted, too small a seed to find the pad from.
     const result = measurePhoto(real('pad-ketchup-carpet.png'))
     if (result.status === 'failed' || result.reading.kind !== 'pad') throw new Error(`expected a pad, got ${JSON.stringify(result).slice(0, 120)}`)
-    // About 16% stained: between the card's light and medium pictures, so she chooses.
+    // About 16% stained: between the card's light and medium pictures, too close to call.
     expect(result.reading.share).toBeGreaterThan(0.12)
     expect(result.reading.share).toBeLessThan(0.22)
     expect(result.status).toBe('unsure')
     expect(result.reading.stainOutlines.length).toBeGreaterThan(0)
+    // She is still shown a result: the higher picture, naming the lower one (team draft).
+    expect(toMeasure(result.reading, true)).toMatchObject({ kind: 'pad', fill: 'medium', closeTo: 'light' })
   }, SLOW)
 
   it('asks her to choose the pad picture for the same pad on a white table', () => {

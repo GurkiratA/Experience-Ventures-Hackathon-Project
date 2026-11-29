@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import type { BleedingAnswers, BleedingMeasurement, BleedingPhoto, BleedingReport } from '@/domain'
 import { evaluateBleeding } from '@/rules'
 import { BleedingMeasureBlock } from './NurseBleedingMeasure'
@@ -87,6 +87,28 @@ describe('BleedingMeasureBlock', () => {
     expect(within(answer[0]!).getByText('Her answer')).toBeInTheDocument()
     expect(screen.queryByRole('img', { name: /card outlines/ })).not.toBeInTheDocument()
     expect(screen.queryByText(/clot/i)).not.toBeInTheDocument()
+  })
+
+  it('a measure too close to call says so in a few words', () => {
+    const answers: BleedingAnswers = { clot: 'none', pad: { fill: 'medium', timeOnPad: '1-to-2-hours' }, rightNow: 'neither' }
+    const measured = { kind: 'pad', fill: 'medium', share: 0.16, closeTo: 'light' } as const
+    render(<BleedingMeasureBlock report={report(answers, { checked: 'pad', origin: { padFill: 'photo', timeOnPad: 'hand', rightNow: 'hand' }, measured })} />)
+    expect(screen.getByText('Measured from photo, confirmed by her')).toBeInTheDocument()
+    expect(screen.getByText('about 16% stained')).toBeInTheDocument()
+    expect(screen.getByText('Close to the light/medium line')).toBeInTheDocument()
+    cleanup()
+    render(
+      <BleedingMeasureBlock
+        report={report(clotOnly('grape'), { checked: 'clot', origin: { clot: 'photo-changed', rightNow: 'hand' }, measured: { ...clotMeasured, longestMm: 25, closeTo: 'grape' } })}
+      />,
+    )
+    expect(screen.getByText('Measured from photo, changed by her to grape')).toBeInTheDocument()
+    expect(screen.getByText('Close to the grape/loonie line')).toBeInTheDocument()
+  })
+
+  it('a clear measure says nothing about a line', () => {
+    render(<BleedingMeasureBlock report={report(clotOnly('loonie'), { checked: 'clot', origin: { clot: 'photo', rightNow: 'hand' }, measured: clotMeasured })} />)
+    expect(screen.queryByText(/^Close to/)).not.toBeInTheDocument()
   })
 
   it('older seed report with no measurement shows her clot on the scale, picked by hand', () => {

@@ -12,7 +12,7 @@ import {
   firstOpenBleedingStep,
   nextBleedingStep,
   previousBleedingStep,
-  stepAfterScan,
+  measuredAnswer,
   toBleedingAnswers,
   toBleedingMeasurement,
   withScan,
@@ -26,7 +26,8 @@ const loonieScan: PhotoScan = {
   photo,
 }
 const soakedScan: PhotoScan = { status: 'measured', measure: { kind: 'pad', fill: 'soaked', share: 0.9 }, biggerThanEgg: false, photo }
-const unsureClot: PhotoScan = { ...loonieScan, status: 'unsure' }
+/** Too close to call: shown as the higher step (loonie), close to grape. */
+const unsureClot: PhotoScan = { ...loonieScan, status: 'unsure', measure: { kind: 'clot', size: 'loonie', longestMm: 25, outlineMm: [], closeTo: 'grape' } }
 const noCard: PhotoScan = { status: 'failed', problem: 'no-card', photo }
 
 const hand = (d: BleedingDraft): BleedingDraft => ({ mode: 'hand', ...d })
@@ -89,14 +90,14 @@ describe('bleeding check steps from a photo', () => {
     expect(bleedingSteps(withScan(soakedScan))).toEqual(['photo', 'measured', 'time', 'now'])
   })
 
-  it('opens the measured value, or the tiles of that kind when too close to call', () => {
-    expect(stepAfterScan(loonieScan)).toBe('measured')
-    expect(stepAfterScan(noCard)).toBe('measured')
-    expect(stepAfterScan(unsureClot)).toBe('clot')
+  it('opens the measured value, even when too close to call', () => {
     expect(firstOpenBleedingStep({})).toBe('photo')
     expect(firstOpenBleedingStep(withScan(loonieScan))).toBe('measured')
-    expect(firstOpenBleedingStep(withScan(unsureClot))).toBe('clot')
+    expect(firstOpenBleedingStep(withScan(unsureClot))).toBe('measured')
     expect(firstOpenBleedingStep(withScan(noCard))).toBe('measured')
+    expect(measuredAnswer(unsureClot)).toBe('loonie')
+    expect(measuredAnswer(noCard)).toBeUndefined()
+    expect(previousBleedingStep('clot', withScan(unsureClot))).toBe('measured')
   })
 
   it('"Looks right" then right now; the tiles count as the measured step', () => {
@@ -110,7 +111,6 @@ describe('bleeding check steps from a photo', () => {
     expect(canShowBleedingStep('pad', withScan(loonieScan))).toBe(false)
     expect(canShowBleedingStep('clot', withScan(noCard))).toBe(false)
     expect(previousBleedingStep('clot', kept)).toBe('measured')
-    expect(previousBleedingStep('clot', withScan(unsureClot))).toBe('photo')
     const pad = confirmMeasured(withScan(soakedScan))
     expect(nextBleedingStep('measured', pad)).toBe('time')
     expect(firstOpenBleedingStep(pad)).toBe('time')
@@ -126,9 +126,17 @@ describe('bleeding check steps from a photo', () => {
     expect(toBleedingMeasurement(kept)).toEqual({ checked: 'clot', origin: { clot: 'photo', rightNow: 'hand' }, measured: loonieScan.measure })
     expect(toBleedingMeasurement({ ...kept, sendPhoto: true })?.photo).toBe(photo)
     expect(toBleedingMeasurement({ ...kept, clot: 'egg-or-bigger' })?.origin.clot).toBe('photo-changed')
+    // Too close to call: still from the photo, and the measure says what it was close to.
+    expect(toBleedingMeasurement(confirmMeasured(withScan(unsureClot)))).toEqual({
+      checked: 'clot',
+      origin: { clot: 'photo', rightNow: 'hand' },
+      measured: unsureClot.measure,
+    })
     expect(toBleedingMeasurement({ ...withScan(unsureClot), clot: 'grape', sendPhoto: true })).toEqual({
       checked: 'clot',
-      origin: { clot: 'hand', rightNow: 'hand' },
+      origin: { clot: 'photo-changed', rightNow: 'hand' },
+      measured: { kind: 'clot', size: 'loonie', longestMm: 25, outlineMm: [], closeTo: 'grape' },
+      photo,
     })
     expect(toBleedingMeasurement({ ...confirmMeasured(withScan(soakedScan)), timeOnPad: 'longer' })).toEqual({
       checked: 'pad',

@@ -1,6 +1,16 @@
 import { CLOT_OUTLINES_MM, PAD_PICTURE_MM } from './cardGeometry'
 import { applyHomography, areaScale, invertHomography, solveHomography } from './homography'
-import { CLOT_STEP_EDGES_MM, PAD_SHARE_CUTOFFS, biggerThanEgg, clotNearEdge, clotStepFor, padFillFor, padNearEdge } from './steps'
+import {
+  CLOT_STEP_EDGES_MM,
+  PAD_SHARE_CUTOFFS,
+  biggerThanEgg,
+  clotNearEdge,
+  clotStepFor,
+  clotStepNearEdge,
+  padFillFor,
+  padNearEdge,
+  padStepNearEdge,
+} from './steps'
 import { polygonArea } from './vision'
 
 describe('clot steps from the card sizes', () => {
@@ -19,10 +29,19 @@ describe('clot steps from the card sizes', () => {
     expect(clotStepFor(3)).toBe('pea')
   })
 
-  it('asks her to choose near an edge', () => {
+  it('is unsure near an edge', () => {
     expect(clotNearEdge(25)).toBe(true)
     expect(clotNearEdge(31)).toBe(false)
     expect(clotNearEdge(41)).toBe(true)
+  })
+
+  it('near an edge shows the higher step and names the lower one (team draft)', () => {
+    expect(clotStepNearEdge(16)).toEqual({ shown: 'grape', closeTo: 'pea' })
+    expect(clotStepNearEdge(25)).toEqual({ shown: 'loonie', closeTo: 'grape' })
+    expect(clotStepNearEdge(26)).toEqual({ shown: 'loonie', closeTo: 'grape' })
+    expect(clotStepNearEdge(41)).toEqual({ shown: 'egg-or-bigger', closeTo: 'loonie' })
+    expect(clotStepNearEdge(31)).toBeUndefined()
+    expect(clotStepNearEdge(70)).toBeUndefined()
   })
 })
 
@@ -44,10 +63,20 @@ describe('pad pictures from the stained share (team draft)', () => {
     expect(share(PAD_PICTURE_MM.stains.light)).toBeLessThan(PAD_SHARE_CUTOFFS.medium)
   })
 
-  it('asks her to choose near a cut-off', () => {
+  it('is unsure near a cut-off', () => {
     expect(padNearEdge(0.22)).toBe(true)
     expect(padNearEdge(0.4)).toBe(false)
     expect(padNearEdge(0.9)).toBe(false)
+  })
+
+  it('near a cut-off shows the higher picture and names the lower one', () => {
+    // The presenter's real carpet photo measured about 16%: shown as medium, close to light.
+    expect(padStepNearEdge(0.16)).toEqual({ shown: 'medium', closeTo: 'light' })
+    expect(padStepNearEdge(0.22)).toEqual({ shown: 'medium', closeTo: 'light' })
+    expect(padStepNearEdge(0.6)).toEqual({ shown: 'soaked', closeTo: 'medium' })
+    expect(padStepNearEdge(0.7)).toEqual({ shown: 'soaked', closeTo: 'medium' })
+    expect(padStepNearEdge(0.05)).toBeUndefined()
+    expect(padStepNearEdge(0.4)).toBeUndefined()
   })
 })
 

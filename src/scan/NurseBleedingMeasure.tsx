@@ -31,6 +31,11 @@ export function BleedingMeasureBlock({ report }: { report: BleedingReport }) {
   const padMeasure = measured?.kind === 'pad' ? measured : undefined
   const percent = padMeasure ? Math.round(padMeasure.share * 100) : 0
   const mm = clotMeasure ? Math.round(clotMeasure.longestMm) : 0
+  const closeTo = clotMeasure?.closeTo
+    ? t.closeTo(stepName(clotMeasure.closeTo), stepName(clotMeasure.size))
+    : padMeasure?.closeTo
+      ? t.closeTo(strings.padFill[padMeasure.closeTo].toLowerCase(), strings.padFill[padMeasure.fill].toLowerCase())
+      : undefined
 
   const label =
     origin === 'hand'
@@ -72,6 +77,7 @@ export function BleedingMeasureBlock({ report }: { report: BleedingReport }) {
               <h5 className="m-0 font-body text-small text-muted">{t.title.clot}</h5>
               <ClotScale answer={answers.clot} measured={clotMeasure} />
               {clotMeasure && <p className="m-0 text-body font-semibold">{t.longest(mm)}</p>}
+              {closeTo && <p className="m-0 text-small text-muted">{closeTo}</p>}
             </div>
           )}
           {showPad && answers.pad && (
@@ -79,6 +85,7 @@ export function BleedingMeasureBlock({ report }: { report: BleedingReport }) {
               <h5 className="m-0 font-body text-small text-muted">{t.title.pad}</h5>
               <PadRow answer={answers.pad.fill} measured={padMeasure?.fill} />
               {padMeasure && <p className="m-0 text-body font-semibold first-letter:uppercase">{t.stained(percent)}</p>}
+              {closeTo && <p className="m-0 text-small text-muted">{closeTo}</p>}
             </div>
           )}
         </div>
@@ -86,6 +93,9 @@ export function BleedingMeasureBlock({ report }: { report: BleedingReport }) {
     </section>
   )
 }
+
+/** A clot step as the card's outline is named, in lower case: "grape", "egg". */
+const stepName = (size: ClotSize) => (size === 'none' ? t.noClot : t.outline[size]).toLowerCase()
 
 /* ---------- the clot scale ---------- */
 

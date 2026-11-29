@@ -23,7 +23,6 @@ import {
   measuredAnswer,
   nextBleedingStep,
   previousBleedingStep,
-  stepAfterScan,
   toBleedingAnswers,
   toBleedingMeasurement,
   withScan,
@@ -93,7 +92,7 @@ export function BleedingCheck() {
       const result = await scanner.start(source, preview)
       if (!result) return
       update(() => withScan(result))
-      const target = stepPath(stepAfterScan(result))
+      const target = stepPath('measured')
       if (retake) nav.replace(target)
       else nav.forward(target)
     } catch (err) {
@@ -139,12 +138,11 @@ export function BleedingCheck() {
   const tilePicture = (byHand: ReactElement) => (scan ? <PhotoThumb photo={scan.photo} /> : byHand)
   /** The tile shown as chosen: her answer, or on "Change" the value the photo measured. */
   const chosen = <T,>(value: T | undefined): T | undefined =>
-    value ?? (scan?.status === 'measured' ? (measuredAnswer(scan) as T) : undefined)
+    value ?? (measuredAnswer(scan) as T | undefined)
 
   function measuredScreen() {
     if (!scan) return <Navigate to={to(BASE)} replace />
     if (scan.status === 'failed') return <ScanFailedStep frame={frame('measured')} scan={scan} onFile={fromFile(true)} onSample={fromSample(true)} />
-    if (scan.status === 'unsure') return <Navigate to={to(stepPath(scan.measure.kind))} replace />
     return (
       <MeasuredStep
         frame={frame('measured')}
