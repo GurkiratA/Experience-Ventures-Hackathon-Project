@@ -21,7 +21,7 @@ export function NurseHome() {
   const selectedId = useMatch('/nurse/mother/:motherId/*')?.params.motherId
 
   return (
-    <div className="flex h-dvh overflow-hidden bg-ground font-body text-small text-ink">
+    <div className="relative flex h-dvh overflow-hidden bg-ground font-body text-small text-ink">
       <a
         href="#nurse-list"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-button focus:bg-card focus:px-3 focus:py-2"
@@ -31,7 +31,7 @@ export function NurseHome() {
       <Rail data={data} />
       <main className="flex min-w-0 flex-1">
         <NurseList data={data} selectedId={selectedId} />
-        <div className="min-w-0 flex-1 overflow-y-auto">
+        <div className="relative min-w-0 flex-1 overflow-y-auto">
           <Routes>
             <Route index element={<EmptyPanel />} />
             <Route path="add" element={<Setup />} />

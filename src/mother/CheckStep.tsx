@@ -107,7 +107,7 @@ function MetBanner() {
   const onCall = useUrgentCall()
   return (
     <div role="alert" className="mx-4 mt-4 flex items-center justify-between gap-3 rounded-tile bg-urgent py-2 pr-2 pl-4 text-on-urgent">
-      <p className="font-heading text-lead">{t.met.title}</p>
+      <p className="font-heading text-lead text-balance">{t.met.title}</p>
       <a
         href={CARE_TEAM_LINE.href}
         aria-label={t.met.callLabel}

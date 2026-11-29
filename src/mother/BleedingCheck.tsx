@@ -43,8 +43,8 @@ const BASE = '/mother/bleeding'
 function NeitherMark() {
   const Icon = rightNowIcons.neither
   return (
-    <span aria-hidden="true" className="flex w-[52px] shrink-0 justify-center">
-      <Icon size={28} className="text-ink" />
+    <span aria-hidden="true" className="flex w-[88px] shrink-0 justify-center">
+      <Icon size={48} className="text-ink" />
     </span>
   )
 }
@@ -285,7 +285,7 @@ export function BleedingCheck() {
               <AnswerTile
                 key={now}
                 label={strings.rightNow[now]}
-                glyph={now === 'neither' ? <NeitherMark /> : <RightNowPicture now={now} />}
+                glyph={now === 'neither' ? <NeitherMark /> : <RightNowPicture now={now} width={88} />}
                 disabled={sending}
                 onClick={() => void send(now)}
               />
