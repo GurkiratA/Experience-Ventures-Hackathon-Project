@@ -106,7 +106,7 @@ const CLOT_EDGE: Rgb = [150, 22, 30]
 const STAIN: Rgb = [158, 30, 36]
 const PAD_WHITE: Rgb = [250, 249, 246]
 
-function rng(seed: number) {
+export function rng(seed: number) {
   let s = seed >>> 0 || 1
   return () => {
     s = (s * 1664525 + 1013904223) >>> 0
@@ -115,7 +115,7 @@ function rng(seed: number) {
 }
 
 /** Smooth value noise in 0..1. */
-function valueNoise(seed: number) {
+export function valueNoise(seed: number) {
   const hash = (x: number, y: number) => {
     let h = (x * 374761393 + y * 668265263 + seed * 2147483647) | 0
     h = Math.imul(h ^ (h >>> 13), 1274126177)
@@ -135,7 +135,7 @@ function valueNoise(seed: number) {
 }
 
 /** A closed blob: radius as a function of angle. */
-function blob(seed: number, squash: number) {
+export function blob(seed: number, squash: number) {
   const r = rng(seed)
   const waves = [2, 3, 4, 5, 7].map((k) => ({ k, a: (r() * 0.09) / Math.sqrt(k), p: r() * Math.PI * 2 }))
   return (theta: number) => {
