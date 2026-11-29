@@ -23,6 +23,7 @@ const problem: Record<ScanProblem, string> = {
   'no-card': 'I can’t see the card',
   nothing: 'I can’t see a clot or pad',
   'cut-off': 'Part of it is cut off',
+  'on-white': 'Put it on something darker, not white',
   unclear: 'I can’t measure this',
 }
 

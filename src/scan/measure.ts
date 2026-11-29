@@ -21,7 +21,13 @@ export type ScanProblem =
   | 'nothing'
   /** The clot or pad runs off the edge of the photo. */
   | 'cut-off'
-  /** Something is there but it does not measure cleanly (touching the card, on a white surface, odd shape). */
+  /**
+   * Red on a white surface with no edge between: a clot on white tile, or a stain on a pad
+   * lying on a white sheet, look the same, so it is not measured. She can move it onto
+   * something darker.
+   */
+  | 'on-white'
+  /** Something is there but it does not measure cleanly (touching the card, odd shape). */
   | 'unclear'
 
 export interface ClotReading {
@@ -71,6 +77,26 @@ const CLOT_MAX_MM = 150
 /** Beyond this distance from the card's centre the map stretches too far to trust, in mm. */
 const MAX_REACH_MM = 300
 
+/** Longest side a photo is measured at. */
+export const MEASURE_SIDE = 1600
+/** When the card is not found, one retry at this size if the photo is bigger (a card small in the frame). */
+export const RETRY_SIDE = 2600
+
+/**
+ * Measure a photo whose longest side is `side` pixels: at MEASURE_SIDE, then once more
+ * at RETRY_SIDE if the card was not found and the photo has the pixels for it.
+ * `pixelsAt(scale)` gives the photo resized by `scale`. Returns the scale measured at.
+ */
+export function measureAtPhotoSize(side: number, pixelsAt: (scale: number) => RgbaImage): { result: ScanResult; scale: number } {
+  let scale = Math.min(1, MEASURE_SIDE / side)
+  let result = measurePhoto(pixelsAt(scale))
+  if (result.status === 'failed' && result.problem === 'no-card' && side > MEASURE_SIDE) {
+    scale = Math.min(1, RETRY_SIDE / side)
+    result = measurePhoto(pixelsAt(scale))
+  }
+  return { result, scale }
+}
+
 export function measurePhoto(img: RgbaImage): ScanResult {
   const fix = findCard(img)
   if (!fix) return { status: 'failed', problem: 'no-card' }
@@ -106,7 +132,7 @@ export function measurePhoto(img: RgbaImage): ScanResult {
     const status = padNearEdge(pad.reading.share) ? 'unsure' : 'measured'
     return { status, reading: pad.reading, card }
   }
-  if (pad.kind === 'on-white') return fail('unclear')
+  if (pad.kind === 'on-white') return fail('on-white')
 
   const clot = measureClot(fix, inMain, rs, main)
   if (!clot) return fail('unclear')

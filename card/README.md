@@ -7,7 +7,7 @@ The printed card that goes in the discharge bag. It is 148 x 105 mm (A6, postcar
 - **Both sides** carry the published lines from the Ontario PCMCH postpartum warning-sign sheet (March 2026), in the wording of `PROJECT_CONTEXT.md`:
   - "Contact your care team now": a maxi pad soaked within an hour, or a clot larger than an egg.
   - "Call 911": fainted, nearly fainted, or heart racing, with heavy bleeding.
-- A blank line for the care team's phone number on both sides, and a marked QR-code placeholder on the back.
+- A blank line for the care team's phone number on both sides. (The back had a QR-code placeholder until 2026-11-29; it was removed, and the three time answers now fill that space.)
 - **Scan marks** in all four corners of both sides: a 6 mm ink square with a 4 mm white square and a 2 mm ink square inside, centred 4.5 mm in from each corner edge. They give a photo of a clot or pad lying beside the card its scale and tilt, so the app can measure it. Their size and place must match `SCAN_MARK` in `src/scan/cardGeometry.ts` (`src/scan/cardGeometry.test.ts` checks).
 - A card printed before 2026-11-28 has no scan marks: reprint it for photo measuring. Matching a clot or pad by hand still works with an old card.
 
@@ -69,7 +69,7 @@ This is a hackathon prototype. Before it goes in a real discharge bag, a clinici
 5. **What is missing.** The PCMCH sheet, as summarised in our research, also points to urgent care or the emergency department after the care team, and says "If your symptoms feel severe or you feel unsafe, call 911". Neither is on the card. Should either be added (for example "If you can't reach them, go to emergency")?
 6. **The pad pictures and time answers.** Do "soaked" and "less than 1 hour" together read as the line?
 7. **Plain language, and translation** for families who read little English. The pictures are meant to work alone; test that with real patients.
-8. **The QR code target and the care team phone number**: who fills in the number and where the code points.
+8. **The care team phone number**: who fills it in.
 
 ## How the PDF was made and checked
 
@@ -90,4 +90,6 @@ Measured on 2026-11-28:
 - **Scan marks, in the PDF** (2026-11-28, 1200 dpi, every corner of all four cards on the two pages): 5.99 to 6.01 mm outside, 4.00 mm white, 1.99 to 2.01 mm centre; centres 139.00 mm apart across and 96.00 mm down. At least 1.06 mm of white between each mark and the nearest other ink.
 - Nothing is clipped at the crop marks: the scan marks sit 1.5 mm inside the trim, and all other printed ink 4.3 mm or more inside it, on every side of both faces.
 - Checked in colour and in greyscale, and with a simulated halftone (cheap black-and-white printer).
+- **Checked from pixels again on 2026-11-29** with `node scripts/scan-samples/check-card-pdf.mjs` (needs poppler's `pdftoppm`): it rasterises this PDF at 1200 dpi and measures, from each card's own crop marks, the scan marks, the clot outlines, the card ruler and the 100 mm bar against `src/scan/cardGeometry.ts`. Every check was within 0.01 mm. Run it again whenever the card changes.
+- **Photo measuring on phone-like pictures of this PDF**: `node scripts/scan-samples/phone-photos.mjs` lays the rasterised card on wood, a bedsheet, tile or a towel and photographs it at an angle, in warm, dim or shaded light, with blur, noise and JPEG. After changing the card, regenerate the PDF and run it with `--card` to re-cut the card faces it uses.
 - **Not checked: a real paper print.** Print one and run the three scale checks above before use.
