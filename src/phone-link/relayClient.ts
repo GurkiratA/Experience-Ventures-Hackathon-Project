@@ -67,6 +67,7 @@ export function createPhoneLink(options: PhoneLinkOptions): PhoneLink {
   const firstState: Array<() => void> = []
   let source: EventSource | null = null
   let retry: ReturnType<typeof setTimeout> | undefined
+  let pushRetry: ReturnType<typeof setTimeout> | undefined
   let closed = false
 
   function setStatus(patch: Partial<PhoneLinkStatus>) {
@@ -132,7 +133,8 @@ export function createPhoneLink(options: PhoneLinkOptions): PhoneLink {
       console.warn('phone link: could not send a change to the relay; it is sent when the relay is back', error)
       inFlight = false
       queued = true
-      setStatus({ connection: 'offline' })
+      clearTimeout(pushRetry)
+      if (!closed) pushRetry = setTimeout(() => void flush(), retryMs)
       return
     }
     inFlight = false
@@ -160,11 +162,11 @@ export function createPhoneLink(options: PhoneLinkOptions): PhoneLink {
   }
 
   function onEvent(event: RelayEvent) {
+    setStatus({ connection: 'connected' })
     if (event.type === 'peers') {
       setStatus({ phones: event.phones })
       return
     }
-    setStatus({ connection: 'connected' })
     onState(event.rev, event.snapshot)
     if (!gotFirstState) {
       gotFirstState = true
@@ -175,6 +177,7 @@ export function createPhoneLink(options: PhoneLinkOptions): PhoneLink {
   function open() {
     if (closed) return
     source = new Source(`${RELAY_PATHS.events}?role=${role}&client=${encodeURIComponent(clientId)}`)
+    source.onopen = () => setStatus({ connection: 'connected' })
     source.onmessage = (e: MessageEvent<string>) => {
       try {
         onEvent(JSON.parse(e.data) as RelayEvent)
@@ -226,6 +229,7 @@ export function createPhoneLink(options: PhoneLinkOptions): PhoneLink {
     close() {
       closed = true
       clearTimeout(retry)
+      clearTimeout(pushRetry)
       source?.close()
       channel.close()
     },

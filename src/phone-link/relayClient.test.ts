@@ -49,6 +49,7 @@ class FakeRelay {
 class FakeEventSource {
   onmessage: ((e: MessageEvent<string>) => void) | null = null
   onerror: (() => void) | null = null
+  onopen: (() => void) | null = null
   readyState = 0
   role: RelayRole
   private id: string
@@ -68,6 +69,7 @@ class FakeEventSource {
       }
       this.readyState = 1
       relay.streams.set(this.id, this)
+      this.onopen?.()
       this.deliver({ type: 'state', rev: relay.state.rev, snapshot: relay.state.snapshot })
       relay.broadcast({ type: 'peers', phones: relay.phones() })
     })
@@ -180,7 +182,7 @@ describe('phone link', () => {
     expect(JSON.parse(phone.storage.getItem(STORAGE_KEY)!).reports.some((r: { id: string }) => r.id === sent.id)).toBe(true)
   })
 
-  it('a report sent while the relay was briefly down is merged when it is back', async () => {
+  it('a send that fails once while the stream stays open is retried, with no other browser writing', async () => {
     const relay = new FakeRelay()
     const laptop = await device(relay, 'laptop', laptopNow)
     await settle()
@@ -189,16 +191,13 @@ describe('phone link', () => {
     relay.up = false
     const sent = await phone.store.submitBleedingReport({ motherId: DEMO_LEAD_MOTHER_ID, answers: ANSWERS })
     await settle()
-    expect(phone.link.getStatus().connection).toBe('offline')
+    expect(phone.link.getStatus().connection).toBe('connected')
+    expect(laptop.store.getSnapshot().reports.some((r) => r.id === sent.id)).toBe(false)
 
-    // Back: the stream reconnects and the relay sends its state again.
     relay.up = true
-    relay.streams.get([...relay.streams.keys()].find((id) => relay.streams.get(id)!.role === 'phone')!)!.deliver({
-      type: 'state',
-      rev: relay.state.rev,
-      snapshot: relay.state.snapshot,
-    })
-    await settle()
+    await new Promise((resolve) => setTimeout(resolve, 60))
     expect(laptop.store.getSnapshot().reports.some((r) => r.id === sent.id)).toBe(true)
+    phone.link.close()
+    laptop.link.close()
   })
 })
