@@ -1,4 +1,4 @@
-import type { PadFill } from '@/domain'
+import { PAD_FILLS, type PadFill } from '@/domain'
 import { CLOT_OUTLINES_MM, CLOT_STEPS, type ClotStep } from './cardGeometry'
 
 /**
@@ -43,7 +43,8 @@ export function padFillFor(share: number): PadFill {
 
 /**
  * How far either side of a step edge a measurement is too close to call. Inside
- * this band she is asked to choose by hand instead of being shown a value. Set from
+ * this band she is shown the measured step, with the step on the other side of the
+ * edge named under it (clotCloseTo, padCloseTo). Set from
  * the error measured on generated photos (see measure.accuracy.test.ts) with room
  * to spare, because real photos are not yet proven.
  */
@@ -51,9 +52,25 @@ export const CLOT_MARGIN_MM = (longestMm: number) => 1 + 0.05 * longestMm
 export const PAD_MARGIN = 0.07
 
 export function clotNearEdge(longestMm: number): boolean {
-  return CLOT_STEP_EDGES_MM.some((edge) => Math.abs(longestMm - edge) < CLOT_MARGIN_MM(edge))
+  return clotCloseTo(longestMm) !== undefined
 }
 
 export function padNearEdge(share: number): boolean {
-  return Object.values(PAD_SHARE_CUTOFFS).some((edge) => Math.abs(share - edge) < PAD_MARGIN)
+  return padCloseTo(share) !== undefined
+}
+
+/** Too close to a step edge: the step on the other side of that edge from the measured one (clotStepFor). */
+export function clotCloseTo(longestMm: number): ClotStep | undefined {
+  const at = CLOT_STEP_EDGES_MM.findIndex((edge) => Math.abs(longestMm - edge) < CLOT_MARGIN_MM(edge))
+  if (at === -1) return undefined
+  return CLOT_STEPS[longestMm < CLOT_STEP_EDGES_MM[at]! ? at + 1 : at]
+}
+
+const PAD_EDGES: readonly number[] = [PAD_SHARE_CUTOFFS.medium, PAD_SHARE_CUTOFFS.soaked]
+
+/** Too close to a cut-off: the picture on the other side of that cut-off from the measured one (padFillFor). */
+export function padCloseTo(share: number): PadFill | undefined {
+  const at = PAD_EDGES.findIndex((edge) => Math.abs(share - edge) < PAD_MARGIN)
+  if (at === -1) return undefined
+  return PAD_FILLS[share < PAD_EDGES[at]! ? at + 1 : at]
 }

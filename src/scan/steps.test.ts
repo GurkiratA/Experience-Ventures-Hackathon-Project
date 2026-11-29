@@ -1,6 +1,16 @@
 import { CLOT_OUTLINES_MM, PAD_PICTURE_MM } from './cardGeometry'
 import { applyHomography, areaScale, invertHomography, solveHomography } from './homography'
-import { CLOT_STEP_EDGES_MM, PAD_SHARE_CUTOFFS, biggerThanEgg, clotNearEdge, clotStepFor, padFillFor, padNearEdge } from './steps'
+import {
+  CLOT_STEP_EDGES_MM,
+  PAD_SHARE_CUTOFFS,
+  biggerThanEgg,
+  clotNearEdge,
+  clotStepFor,
+  clotCloseTo,
+  padFillFor,
+  padNearEdge,
+  padCloseTo,
+} from './steps'
 import { polygonArea } from './vision'
 
 describe('clot steps from the card sizes', () => {
@@ -19,10 +29,23 @@ describe('clot steps from the card sizes', () => {
     expect(clotStepFor(3)).toBe('pea')
   })
 
-  it('asks her to choose near an edge', () => {
+  it('is unsure near an edge', () => {
     expect(clotNearEdge(25)).toBe(true)
     expect(clotNearEdge(31)).toBe(false)
     expect(clotNearEdge(41)).toBe(true)
+  })
+
+  it('near an edge shows the measured step and names the one across the edge', () => {
+    // Edges halfway between outlines: pea|grape 16.5 mm, grape|loonie 25.25 mm, loonie|egg 41.75 mm.
+    const near = (mm: number) => [clotStepFor(mm), clotCloseTo(mm)]
+    expect(near(16)).toEqual(['pea', 'grape'])
+    expect(near(17)).toEqual(['grape', 'pea'])
+    expect(near(25)).toEqual(['grape', 'loonie'])
+    expect(near(26)).toEqual(['loonie', 'grape'])
+    expect(near(41)).toEqual(['loonie', 'egg-or-bigger'])
+    expect(near(42)).toEqual(['egg-or-bigger', 'loonie'])
+    expect(clotCloseTo(31)).toBeUndefined()
+    expect(clotCloseTo(70)).toBeUndefined()
   })
 })
 
@@ -44,10 +67,21 @@ describe('pad pictures from the stained share (team draft)', () => {
     expect(share(PAD_PICTURE_MM.stains.light)).toBeLessThan(PAD_SHARE_CUTOFFS.medium)
   })
 
-  it('asks her to choose near a cut-off', () => {
+  it('is unsure near a cut-off', () => {
     expect(padNearEdge(0.22)).toBe(true)
     expect(padNearEdge(0.4)).toBe(false)
     expect(padNearEdge(0.9)).toBe(false)
+  })
+
+  it('near a cut-off shows the measured picture and names the one across the cut-off', () => {
+    const near = (share: number) => [padFillFor(share), padCloseTo(share)]
+    // The presenter's real carpet photo measured about 16%: light, close to medium.
+    expect(near(0.16)).toEqual(['light', 'medium'])
+    expect(near(0.22)).toEqual(['medium', 'light'])
+    expect(near(0.6)).toEqual(['medium', 'soaked'])
+    expect(near(0.7)).toEqual(['soaked', 'medium'])
+    expect(padCloseTo(0.05)).toBeUndefined()
+    expect(padCloseTo(0.4)).toBeUndefined()
   })
 })
 

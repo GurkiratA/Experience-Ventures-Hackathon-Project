@@ -94,7 +94,14 @@ function SizedPhoto({ photo, alt }: { photo: BleedingPhoto; alt: string }) {
   )
 }
 
-/** What the photo measured, drawn on it, to keep or change. */
+/** Too close to call: the step on the other side of the edge, in a few words, so she knows why Change is there. */
+function closeToWords(scan: ReadScan): string | undefined {
+  const m = scan.measure
+  if (!m.closeTo) return undefined
+  return m.kind === 'clot' ? s.clotCloseTo(m.closeTo) : s.padCloseTo(m.closeTo)
+}
+
+/** What the photo measured, drawn on it, to keep or change. Too close to call, it names the step on the other side of the edge. */
 export function MeasuredStep({
   frame,
   scan,
@@ -113,7 +120,7 @@ export function MeasuredStep({
   const m = scan.measure
   const glyph = m.kind === 'clot' ? <ClotOutline size={m.size} width={52} /> : <PadPicture fill={m.fill} height={44} />
   return (
-    <CheckStep {...frame} question={resultWords(scan)} picture={glyph} fill>
+    <CheckStep {...frame} question={resultWords(scan)} hint={closeToWords(scan)} picture={glyph} fill>
       <PhotoScreen picture={<SizedPhoto photo={scan.photo} alt={s.yourPhoto} />}>
         <PhotoChoice withPhoto={withPhoto} onChange={onWithPhoto} />
         <div className="flex gap-3">

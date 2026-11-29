@@ -191,12 +191,16 @@ export type PhotoMeasure =
       longestMm: number
       /** The clot's outline in mm, centred on 0,0, for drawing beside the card's outlines. */
       outlineMm: PhotoPoint[]
+      /** Too close to a step edge to be sure: the step on the other side of it from size. */
+      closeTo?: ClotSize
     }
   | {
       kind: 'pad'
       fill: PadFill
       /** Stained share of the pad, 0 to 1. */
       share: number
+      /** Too close to a cut-off to be sure: the picture on the other side of it from fill. */
+      closeTo?: PadFill
     }
 
 /** How the bleeding answers were found. Absent on reports from before photo measuring. */

@@ -48,6 +48,9 @@ export const scanStrings = {
   clotResult: (size: ClotSize, biggerThanEgg: boolean) =>
     biggerThanEgg ? 'Clot: bigger than an egg' : `Clot: about the size of ${clotLike[size]}`,
   padResult: (fill: PadFill) => `Pad: ${padFill[fill]}`,
+  /** Under the result when the photo was too close to call: the other step it was close to. */
+  clotCloseTo: (size: ClotSize) => `Close to ${clotLike[size]}`,
+  padCloseTo: (fill: PadFill) => `Close to ${padFill[fill]}`,
   measuredPhoto: (result: string) => `Your photo, measured. ${result}`,
 
   photoChoice: 'Your photo',
