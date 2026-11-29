@@ -33,6 +33,7 @@ One feature area per folder. A feature area changes only its own folder. A chang
 | `src/circle/` | Circle feature area | `/circle`: texts and the latest nudge for one circle member. `/mother/circle`: her circle and her choices for each person. The nudge rules and the one text sender. |
 | `src/messages/` | Nurse feature area | `/mother/ask`: "Ask your nurse" on her phone, and the message thread both ends share. |
 | `src/scan/` | Mother and nurse feature areas | Measures a photo of a clot or pad taken beside the card, on the device with no upload. Card geometry (`cardGeometry.ts`) must match the scan marks printed on the card (`card/README.md`). The mother's capture screens (`phone/`) and the nurse's view of the measured photo. |
+| `src/phone-link/` | Foundation | `npm run phone` only: joins a phone on the local network to the laptop's demo. A relay in the Vite dev server (`server/relayPlugin.ts`) passes store snapshots between browsers and merges concurrent changes (`relayMerge.ts`); `relayClient.ts` connects a browser's store to it without changing the store; the phone link panel (QR code, phone status; the stage's **Phone** button opens it), the phone's connection line, and "On the phone" in place of the sample photos on the stage's Maya while a phone is connected in the bleeding beat (`presence.ts`). `npm run dev` and builds have no relay. |
 | `brand/` | Shared with the card | Vela logo files. The card worker commits the same files; do not edit them. |
 | `card/` | Card feature area | The printed bleeding card. |
 
@@ -141,6 +142,8 @@ Shared pieces: `Button`, `AnswerTile` (dot + icon + word), `Card`, `CareTeamShee
 | `/mother/ask` | "Ask your nurse": her messages with her nurse and a call button for anything urgent. `?mother=<id>` for another mother. |
 | `/m/<code>` | Her own link from set-up; opens `/mother?mother=<id>`. |
 | `/circle` | Partner's phone (Sam): a plain text thread and the latest nudge with "I've checked on her" (`/circle/help`). `?member=<id>` for another circle member. Press P for presenter controls (hidden in `/demo` frames). |
+| `/phone` | The phone entry: opens Maya's bleeding check at the photo step (`/mother/bleeding`) and, with `npm run phone`, joins the phone to the laptop's demo. |
+| `/demo/phone` | Phone link panel: QR code and address for `/phone`, and whether a phone is connected. |
 | `/demo` | Projector stage: mother, partner or nurse, one at a time or all three side by side. Each screen is the real route in a frame, so they talk only through the store, as separate devices would. |
 | `/gallery` | Component gallery. |
 
@@ -149,7 +152,7 @@ Shared pieces: `Button`, `AnswerTile` (dot + icon + word), `Card`, `CareTeamShee
 | Real in this prototype | Stand-in |
 |---|---|
 | Rules and outcomes, with sources | Clinical sign-off on the rules |
-| Store contract and live sync between tabs | Server and database (localStorage on one device) |
+| Store contract and live sync between tabs (and, with `npm run phone`, between the laptop and a phone on the local network) | Server and database (localStorage on each device; the phone link's relay keeps the shared copy in the dev server's memory) |
 | Circle consent honoured on every text | Real text messages: `createStoreSender` writes texts to the store, so they appear on Sam's screen only |
 | Demo clock for missed days | A server job that marks missed days at midnight |
 | Fictional seed data | Enrolment at discharge, hospital records, sign-in |

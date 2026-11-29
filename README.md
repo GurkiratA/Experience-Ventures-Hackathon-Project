@@ -27,13 +27,7 @@ Add `?theme=night` or `?theme=day` to any page to force a theme.
 
 ### On a phone (to photograph the printed card)
 
-Phone and laptop on the same Wi-Fi; stop `npm run dev` first (Vite runs one dev server per project):
-
-```sh
-npm run phone
-```
-
-Open the `Network:` URL it prints for the Wi-Fi (on a Mac, the line ending in `en0`), followed by `/mother/bleeding`, on the phone (for example `http://192.168.1.20:5173/mother/bleeding`), put the printed card (`card/bleeding-card-letter.pdf`, printed at 100%) beside the clot or pad and take the photo. The phone keeps its own copy of the demo data: what you do there does not reach the laptop's nurse screen. If the phone cannot connect, allow incoming connections for Node in the laptop's firewall.
+`npm run phone` (stop `npm run dev` first) serves the demo on the local network and joins the laptop and a phone into one demo: press **Phone** in the stage's top bar (or open `/demo/phone`) and scan its QR code. Steps and what to do if it does not connect: [DEMO.md](DEMO.md#photo-on-a-real-phone).
 
 ## Test and build
 
