@@ -38,17 +38,38 @@ describe('DemoWall', () => {
     expect(titles).toEqual(["Maya's phone", "Sam's phone", "Nurse Priya's screen"])
   })
 
-  it('has a strip of six beats', () => {
+  it('has a strip of seven beats under the three parts, by name', () => {
     renderWall()
-    expect(stripButtons()).toHaveLength(6)
+    expect(stripButtons()).toHaveLength(7)
+    const parts = Array.from(screen.getByRole('navigation', { name: 'Story beats' }).querySelectorAll('[data-part]'))
+    expect(parts.map((p) => p.querySelector('p')?.textContent)).toEqual(['The mother', 'Her circle', 'Her nurse'])
+    expect(parts.map((p) => within(p as HTMLElement).getAllByRole('button').length)).toEqual([2, 2, 3])
+  })
+
+  it('marks the current part and shows the slides cue only after its last beat', async () => {
+    const { store, container } = renderWall()
+    fireEvent.click(stripButtons()[0]!)
+    await waitFor(() => expect(store.getSnapshot().scene?.id).toBe('check-in'))
+    expect(container.querySelector('[data-part="mother"]')).toHaveAttribute('aria-current', 'true')
+    expect(container.querySelector('[data-cue="slides"]')).toBeNull()
+
+    key('ArrowRight')
+    await waitFor(() => expect(store.getSnapshot().scene?.id).toBe('bleeding'))
+    expect(await screen.findByText('Back to the slides')).toBeInTheDocument()
+
+    key('ArrowRight')
+    await waitFor(() => expect(store.getSnapshot().scene?.id).toBe('quiet'))
+    expect(container.querySelector('[data-part="circle"]')).toHaveAttribute('aria-current', 'true')
+    expect(container.querySelector('[data-part="mother"]')).not.toHaveAttribute('aria-current')
+    expect(container.querySelector('[data-cue="slides"]')).toBeNull()
   })
 
   it('loads a beat: its scene, its caption, and the views with nothing to do dimmed', async () => {
     const { store, container } = renderWall()
-    fireEvent.click(stripButtons()[2]!)
+    fireEvent.click(stripButtons()[1]!)
 
     await waitFor(() => expect(store.getSnapshot().scene?.id).toBe('bleeding'))
-    expect(stripButtons()[2]).toHaveAttribute('aria-current', 'step')
+    expect(stripButtons()[1]).toHaveAttribute('aria-current', 'step')
     expect(stripButtons()[0]).not.toHaveAttribute('aria-current')
     expect(await screen.findByText("She doesn't have to judge it herself")).toBeInTheDocument()
     expect(figure(container, 'mother')).not.toHaveAttribute('data-dimmed')
@@ -58,12 +79,15 @@ describe('DemoWall', () => {
 
   it("follows the presenter's keys: next beat, enlarge, back to all three", async () => {
     const { store, container } = renderWall()
-    fireEvent.click(stripButtons()[2]!)
+    fireEvent.click(stripButtons()[1]!)
     await waitFor(() => expect(store.getSnapshot().scene?.id).toBe('bleeding'))
 
     key('ArrowRight')
-    await waitFor(() => expect(store.getSnapshot().scene?.id).toBe('nurse'))
-    await waitFor(() => expect(stripButtons()[3]).toHaveAttribute('aria-current', 'step'))
+    await waitFor(() => expect(store.getSnapshot().scene?.id).toBe('quiet'))
+    await waitFor(() => expect(stripButtons()[2]).toHaveAttribute('aria-current', 'step'))
+
+    key('7')
+    await waitFor(() => expect(store.getSnapshot().scene?.id).toBe('setup'))
 
     key('f')
     expect(figure(container, 'mother')).toHaveClass('hidden')
@@ -76,7 +100,7 @@ describe('DemoWall', () => {
 
   it('resets only on a second R', async () => {
     const { store } = renderWall()
-    fireEvent.click(stripButtons()[2]!)
+    fireEvent.click(stripButtons()[1]!)
     await waitFor(() => expect(store.getSnapshot().scene?.id).toBe('bleeding'))
 
     key('r')

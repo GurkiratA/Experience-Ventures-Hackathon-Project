@@ -3,14 +3,17 @@ import type { LucideIcon } from 'lucide-react'
 import { Link } from 'react-router'
 import { DEMO_LEAD_MOTHER_ID, dayFor, motherById, useDemoControls, useSnapshot, useToday, type SceneId } from '@/data'
 import { Button, ThemeToggle, cx, useTheme } from '@/ui'
-import { BEATS, type Beat } from './beats'
+import { BEATS, PARTS, type Beat } from './beats'
 import { useLoadBeat, useResetPress } from './stageHooks'
 import { appStrings } from './strings'
 
 const s = appStrings.controls
 const d = appStrings.demo
 
-/** The numbered story beats. One click loads a beat's starting state in every view. */
+/**
+ * The numbered story beats under the three parts they belong to; the current part is marked.
+ * One click loads a beat's starting state in every view.
+ */
 export function BeatStrip({
   current,
   onPick,
@@ -20,26 +23,42 @@ export function BeatStrip({
   onPick: (beat: Beat) => void
   className?: string
 }) {
+  const currentPart = BEATS.find((beat) => beat.scene === current)?.part
   return (
     <nav aria-label={d.stripLabel} title={d.keys} className={className}>
-      <ol className="flex flex-wrap items-center gap-1">
-        {BEATS.map((beat) => {
-          const active = beat.scene === current
+      <ol className="flex flex-wrap items-end gap-2">
+        {PARTS.map((part) => {
+          const here = part.id === currentPart
           return (
-            <li key={beat.scene}>
-              <button
-                type="button"
-                aria-current={active ? 'step' : undefined}
-                onClick={() => onPick(beat)}
-                className={cx(
-                  'inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-small font-semibold transition-colors',
-                  active ? 'bg-primary text-on-primary' : 'text-muted hover:bg-card hover:text-ink',
-                )}
-              >
-                <span className="sr-only">{d.beatWord} </span>
-                <span className="tabular-nums">{beat.number}</span>
-                <span>{beat.label}</span>
-              </button>
+            <li
+              key={part.id}
+              aria-current={here ? 'true' : undefined}
+              data-part={part.id}
+              className={cx('flex flex-col gap-0.5 rounded-tile px-1.5 pt-0.5 pb-1', here && 'bg-card')}
+            >
+              <p className={cx('px-2 text-[12px] leading-4 font-semibold tracking-wide uppercase', here ? 'text-ink' : 'text-muted')}>{part.name}</p>
+              <ol className="flex items-center gap-1">
+                {BEATS.filter((beat) => beat.part === part.id).map((beat) => {
+                  const active = beat.scene === current
+                  return (
+                    <li key={beat.scene}>
+                      <button
+                        type="button"
+                        aria-current={active ? 'step' : undefined}
+                        onClick={() => onPick(beat)}
+                        className={cx(
+                          'inline-flex min-h-8 items-center gap-1.5 rounded-full px-3 text-small font-semibold transition-colors',
+                          active ? 'bg-primary text-on-primary' : 'text-muted hover:bg-ground hover:text-ink',
+                        )}
+                      >
+                        <span className="sr-only">{d.beatWord} </span>
+                        <span className="tabular-nums">{beat.number}</span>
+                        <span>{beat.label}</span>
+                      </button>
+                    </li>
+                  )
+                })}
+              </ol>
             </li>
           )
         })}

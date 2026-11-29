@@ -33,19 +33,24 @@ export const appStrings = {
     nurse: "Nurse Priya's screen",
     /** Each beat: a short name for the presenter's strip, and one caption (eight words or fewer) for the room. */
     beats: {
-      setup: { label: 'Set-up', caption: 'Her nurse sets her up in a minute' },
       'check-in': { label: 'Check-in', caption: "A few taps tell her what's normal" },
       bleeding: { label: 'Bleeding', caption: "She doesn't have to judge it herself" },
-      nurse: { label: 'Nurse', caption: 'Her nurse sees who needs her first' },
       quiet: { label: 'Gone quiet', caption: 'Two quiet days, and Sam checks on her' },
+      'low-mood': { label: 'Low mood', caption: 'Her nurse asks Sam to check on her' },
+      nurse: { label: 'Who first', caption: 'Her nurse sees who needs her first' },
       ask: { label: 'Ask', caption: 'Her question reaches her own nurse' },
+      setup: { label: 'Set-up', caption: 'Her nurse sets her up in a minute' },
     },
+    /** The three parts, one per pillar on the slides. */
+    parts: { mother: 'The mother', circle: 'Her circle', nurse: 'Her nurse' },
+    /** Shown quietly under the caption after a part's last beat. */
+    backToSlides: 'Back to the slides',
     stripLabel: 'Story beats',
     beatWord: 'Beat',
     beatFailed: (n: number) => `Beat ${n} did not load. Press it again; the console has the cause.`,
     enlarge: (view: string) => `Enlarge ${view}`,
     shrink: (view: string) => `${view}: back to all three`,
-    keys: 'Clicker or arrows: next and previous beat. 1 to 6: a beat. F: enlarge. Esc: all three. R twice: reset.',
+    keys: 'Clicker or arrows: next and previous beat. 1 to 7: a beat. F: enlarge. Esc: all three. R twice: reset.',
   },
   notFound: { title: 'This page does not exist', back: 'Go to all views' },
   fictional: 'Fictional people and data. Not for clinical use.',

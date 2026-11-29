@@ -1,10 +1,29 @@
 import { SCENE_IDS } from '@/data'
-import { BEATS, VIEW_IDS, VIEW_ROOTS, beatFor, startPathFor, viewFor } from './beats'
+import { BEATS, PARTS, VIEW_IDS, VIEW_ROOTS, beatFor, startPathFor, viewFor } from './beats'
 
 describe('beats', () => {
-  it('are six, numbered 1 to 6 in scene order', () => {
-    expect(BEATS.map((b) => b.number)).toEqual([1, 2, 3, 4, 5, 6])
+  it('are seven, numbered 1 to 7 in scene order', () => {
+    expect(BEATS.map((b) => b.number)).toEqual([1, 2, 3, 4, 5, 6, 7])
     expect(BEATS.map((b) => b.scene)).toEqual([...SCENE_IDS])
+  })
+
+  it('come in three parts, the mother, her circle and her nurse, that play the scenes in order', () => {
+    expect(PARTS.map((p) => p.name)).toEqual(['The mother', 'Her circle', 'Her nurse'])
+    expect(PARTS.flatMap((p) => p.scenes)).toEqual([...SCENE_IDS])
+    expect(BEATS.map((b) => `${b.part}:${b.scene}`)).toEqual([
+      'mother:check-in',
+      'mother:bleeding',
+      'circle:quiet',
+      'circle:low-mood',
+      'nurse:nurse',
+      'nurse:ask',
+      'nurse:setup',
+    ])
+    expect(BEATS.filter((b) => b.endsPart).map((b) => b.number)).toEqual([2, 4, 7])
+  })
+
+  it('never name a diagnosis on screen', () => {
+    for (const beat of BEATS) expect(`${beat.label} ${beat.caption}`).not.toMatch(/depress|diagnos|disorder|PPD/i)
   })
 
   it('have captions of eight words or fewer', () => {
@@ -23,7 +42,8 @@ describe('beats', () => {
   })
 
   it('beatFor finds a beat by scene and nothing without one', () => {
-    expect(beatFor('bleeding')?.number).toBe(3)
+    expect(beatFor('bleeding')?.number).toBe(2)
+    expect(beatFor('low-mood')?.number).toBe(4)
     expect(beatFor(undefined)).toBeUndefined()
   })
 })

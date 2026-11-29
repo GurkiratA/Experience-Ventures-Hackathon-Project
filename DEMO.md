@@ -1,27 +1,57 @@
 # Vela demo script
 
-About two minutes fifteen seconds, inside the five-minute pitch. Fictional people, fictional data.
+About 110 seconds of live demo in three parts, inside the five-minute pitch. Each part follows its pillar's slide: leave the slides, show the part, go back. Fictional people, fictional data.
 
 ## Before you go on
 
 1. Open `/demo` full screen on the projector laptop (1920 x 1080). Day or night: the sun/moon icon, bottom right.
 2. Press **R** twice to start clean.
-3. Keys: **→** (or the clicker's Page Down) loads the next beat; **1** to **6** jump to a beat; **←** goes back; **F** makes the beat's main view large, **Esc** returns. Keys work after tapping inside a frame.
+3. Keys: **→** (or the clicker's Page Down) loads the next beat; **1** to **7** jump to a beat; **←** goes back; **F** makes the beat's main view large, **Esc** returns. Keys work after tapping inside a frame, and → still works from an empty text box.
 
-Each beat puts every view on its starting screen and shows its caption at the top. Do the taps live.
+Each beat puts every view on its starting screen and shows its caption at the top. Do the taps live. The strip at the bottom shows the three parts by name with their beats under them; the current part is marked. After a part's last beat, "Back to the slides" shows quietly under the caption: go back to the slides then, no key needed.
 
-## The six beats
+## Part 1: The mother (beats 1 and 2, 40 s)
+
+Follows the slide "Live demo 1 of 3 · The mother".
 
 | Beat (time) | Press | Tap | Say | Helps | Criterion |
 |---|---|---|---|---|---|
-| 1 Set-up (25 s) | → | On the nurse: fill her name, birth date, birth type and a partner's phone, "Add her", finish on "Ready" | "Her nurse sets her up before she leaves hospital: one short form, a QR code for her phone, nothing to install." | Nurse, mother | Feasibility |
-| 2 Check-in (25 s) | → | On Maya's phone: Start, one tap per question, see the result | "Every day, a few taps, and the published warning signs tell her what's normal and what isn't." | Mother | Solution matching |
-| 3 Bleeding (30 s) | → | Tap the large-clot sample photo, **Send with photo**, Looks right, Neither, then "Call your care team" | "She puts the printed card beside it and takes a photo. The phone measures it against the card, so she doesn't have to judge it herself." | Mother | Creativity, solution matching |
-| 4 Nurse (20 s) | → | On the nurse: open Maya at the top of "Needs you now" | "Her nurse sees who needs her first: Maya's answers, her photo against the card, that she tapped call, and one next step. The nurse decides." | Nurse | Solution matching, presentation |
-| 5 Gone quiet (20 s) | → | On Sam's phone: "I've checked on her"; then open Maya on the nurse: "Texted Sam", "Sam checked on her", next step "Call her" | "Two days with no check-in, Sam gets a text with no health details, and her nurse sees he checked on her." | Partner, nurse | Solution matching |
-| 6 Ask (15 s) | → | On Maya's phone: type a question, Send; on the nurse: "Message her", type a reply, Send; it shows on Maya's phone | "Anything else goes to her own nurse, who answers her herself, not a search engine." | Mother, nurse | Presentation |
+| 1 Check-in (18 s) | → | On Maya's phone: Start, one tap per question, see the result | "Every day, a few taps, and the published warning signs tell her what's normal and what isn't." | Mother | Solution matching |
+| 2 Bleeding (22 s) | → | Tap the large-clot sample photo, **Send with photo**, Looks right, Neither, then "Call your care team" | "She puts the printed card beside it and takes a photo. The phone measures it against the card, so she doesn't have to judge it herself." | Mother | Creativity, solution matching |
 
-Going straight from 2 to 3 to 4 carries her live answers and the photo she sent to the nurse. Pressing a beat's number restarts that beat from its script.
+Back to the slides: "That's her side. But she's exhausted, and some days she won't open the app at all."
+
+## Part 2: Her circle (beats 3 and 4, 28 s)
+
+Follows the slide "Live demo 2 of 3 · Her circle".
+
+| Beat (time) | Press | Tap | Say | Helps | Criterion |
+|---|---|---|---|---|---|
+| 3 Gone quiet (13 s) | → | On Sam's phone: "I've checked on her" | "Two days with no check-in, and Sam is texted automatically: no health details, just 'look in on her'. He taps that he did." | Partner, mother | Solution matching |
+| 4 Low mood (15 s) | → | On the nurse: Maya's row reads "Low mood 4 days"; "Nudge her circle", Send; it shows on Sam's phone | "She's checking in, but low four days running. Her nurse sees it and, because Maya said her nurse can text Sam, asks him to check on her. The nurse decides what it means." | Nurse, partner, mother | Solution matching, creativity |
+
+Back to the slides: "Her circle catches what she can't say. Now the person who decides: her nurse."
+
+## Part 3: Her nurse (beats 5 to 7, 42 s)
+
+Follows the slide "Live demo 3 of 3 · Her nurse".
+
+| Beat (time) | Press | Tap | Say | Helps | Criterion |
+|---|---|---|---|---|---|
+| 5 Who first (15 s) | → | On the nurse: open Maya at the top of "Needs you now" | "Her nurse sees who needs her first: Maya's answers, her photo against the card, that she tapped call, and one next step. The nurse decides." | Nurse | Solution matching, presentation |
+| 6 Ask (12 s) | → | On Maya's phone: type a question, Send; on the nurse: "Message her", type a reply, Send; it shows on Maya's phone | "Anything else goes to her own nurse, who answers her herself, not a search engine." | Mother, nurse | Presentation |
+| 7 Set-up (15 s) | → | On the nurse: fill her name, birth date, birth type and a partner's phone, "Add her", finish on "Ready" | "And it all starts at discharge: one short form, a QR code for her phone, nothing to install. Under a minute." | Nurse, mother | Feasibility |
+
+Back to the slides: "That form is the whole install. Here's how it gets into hospitals." (Leads into feasibility.)
+
+Total: 40 + 28 + 42 = 110 seconds.
+
+## How the beats connect
+
+- Going 1 → 2 → 3 → 4 → 5 with → carries her live answers from beat 1 and the photo she sent in beat 2 through to the nurse in beat 5. Beats 3 and 4 play their own prepared days (two quiet days to day 12; then four low days) and set her live data aside meanwhile; beat 5 brings it back on day 9.
+- If she did not finish beat 2 live (no report that says call her care team), beat 5 loads its prepared report instead: the same large clot, measured at 63 mm, without her photo.
+- Pressing a beat's number restarts that beat from its script; jumping to 1, 2, 6 or 7 drops anything set aside.
+- Beat 4's scene: Maya shares her mood with nobody in her circle, so nothing is texted by itself; Sam is the one person she turned "My nurse can text Sam" on for. Her nurse's text has no health details: "Hi Sam, Nurse Priya here. Maya could use a check-in today."
 
 ## What is real and what is a stand-in
 
@@ -29,7 +59,7 @@ Real, running in the browser:
 - The daily check-in and the bleeding, headache and incision checks, decided by fixed rules in code.
 - Measuring a clot or pad from a photo taken beside the printed card, on the phone; she confirms or changes the value.
 - The printed card (`card/bleeding-card-letter.pdf`), real-size outlines.
-- Live sync between the three views, the nurse's list sorted by urgency, the circle nudges.
+- Live sync between the three views, the nurse's list sorted by urgency, the circle nudges (automatic after two quiet days, or the nurse's "Nudge her circle").
 
 Stand-ins:
 - Texts to Sam and the nurse's messages: shown in the app, nothing is sent.
@@ -41,7 +71,7 @@ Stand-ins:
 
 - No camera or a bad photo: tap a sample photo under the button (laptop only), or "No card? Answer by hand".
 - A view is on the wrong screen: press the beat's number to restart that beat.
-- Anything odd: **R** twice, then the number of the beat you were on.
+- Anything odd: **R** twice, then the number of the beat you were on (her live answers are then replaced by the beat's script).
 - A frame is hard to read: **F** to enlarge it, **Esc** to go back.
 - Late in the day Maya's home says "Check-in overdue" instead of due (it follows the real clock). Start works the same; say "her check-in is due".
 - On the nurse, Messages and Her circle are folded; the panel scrolls a little below "Her week" at projector size.

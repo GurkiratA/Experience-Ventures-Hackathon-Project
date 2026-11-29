@@ -13,7 +13,7 @@ describe('stageKeyFor', () => {
   })
 
   it('jumps to a beat by number', () => {
-    for (let n = 1; n <= 6; n++) expect(press(String(n))).toEqual({ kind: 'beat', number: n })
+    for (let n = 1; n <= 7; n++) expect(press(String(n))).toEqual({ kind: 'beat', number: n })
   })
 
   it('enlarges, shrinks and resets', () => {
@@ -42,11 +42,24 @@ describe('stageKeyFor', () => {
   })
 
   it('leaves keys to fields and choice groups', () => {
-    document.body.innerHTML = '<input id="i"><textarea id="t"></textarea><div role="radiogroup"><button id="b">x</button></div>'
-    for (const id of ['i', 't', 'b']) {
+    document.body.innerHTML =
+      '<input id="i" value="Hi"><textarea id="t">Hi</textarea><div role="radiogroup"><button id="b">x</button></div><input type="radio" id="r">'
+    for (const id of ['i', 't', 'b', 'r']) {
       const target = document.getElementById(id)
       expect(press('ArrowRight', { target })).toBeNull()
       expect(press('r', { target })).toBeNull()
+    }
+    document.body.innerHTML = ''
+  })
+
+  it('lets the arrows and clicker through an empty text box, but not typed letters', () => {
+    document.body.innerHTML = '<input id="i"><textarea id="t"></textarea>'
+    for (const id of ['i', 't']) {
+      const target = document.getElementById(id)
+      expect(press('ArrowRight', { target })).toEqual({ kind: 'next' })
+      expect(press('PageUp', { target })).toEqual({ kind: 'previous' })
+      expect(press('r', { target })).toBeNull()
+      expect(press('7', { target })).toBeNull()
     }
     document.body.innerHTML = ''
   })

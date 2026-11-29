@@ -103,7 +103,7 @@ export function MotherPanel({ data, row }: MotherPanelProps) {
             key={mother.id}
             mother={mother}
             nurse={nurse}
-            step={nextStepFor(row, circleTexted)}
+            step={nextStepFor(row, circleTexted, members.some((m) => m.consent.canBeAskedToHelp))}
             openReports={row.openReports}
             members={members}
             latest={latest}
