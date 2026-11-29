@@ -74,13 +74,13 @@ test('on the stage: the Phone control, "On the phone" in Maya’s frame, and her
   const nurse = stage.frameLocator('iframe[title="Nurse Priya\'s screen"]')
   await stage.goto('/')
   await expect(stage).toHaveURL(/\/demo$/)
-  await expect(stage.locator('[data-caption]')).toHaveText("A few taps tell her what's normal")
+  await expect(stage.getByRole('navigation', { name: 'Story beats' }).locator('[aria-current="step"]')).toHaveText(/Check-in$/)
   // The frames load slowly in dev mode: let Maya's open before the next beat, as the presenter would.
   await expect(maya.getByRole('heading', { name: 'Hi Maya' })).toBeVisible({ timeout: 15_000 })
 
   // Beat 2: the projector's Maya shows the sample photos while no phone is connected.
   await stage.keyboard.press('ArrowRight')
-  await expect(stage.locator('[data-caption]')).toHaveText("She doesn't have to judge it herself")
+  await expect(stage.getByRole('navigation', { name: 'Story beats' }).locator('[aria-current="step"]')).toHaveText(/Bleeding$/)
   await expect(maya.getByRole('button', { name: 'Sample photo: large clot beside the card' })).toBeVisible()
 
   // The Phone control in the top bar opens the panel over the stage.

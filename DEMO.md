@@ -11,7 +11,7 @@ About 110 seconds of live demo in three parts, inside the five-minute pitch. Eac
    - **R** twice resets (no beat loaded).
    - Keys work after a press in the top bar and after tapping inside a screen, and → still works from an empty text box. After typing in a screen, letters go into its text box: click the screen's name in the bar instead.
 
-One screen holds the room at a time, large in the middle. Each beat opens on the screen where its action is, with its caption at the top. Everything you press is in the bar at the top: the three parts with their beats (the current one marked), the screen switcher, **Views** (each view on its own, for a phone or a second laptop), day or night, reset. A dot on a screen's button means something just reached that screen (a text on Sam's phone, a reply on Maya's): press it to show it. After a part's last beat, "Back to the slides" shows beside the caption: go back to the slides then, no key needed.
+One screen holds the room at a time, large in the middle. Each beat opens on the screen where its action is; nothing else on the stage competes with it. Everything you press is in the bar at the top: the three parts with their beats (the current one marked), the screen switcher, **Views** (each view on its own, for a phone or a second laptop), day or night, reset. A dot on a screen's button means something just reached that screen (a text on Sam's phone, a reply on Maya's): press it to show it. After a part's last beat (2, 4 and 7), go back to the slides.
 
 ## Part 1: The mother (beats 1 and 2, 40 s)
 

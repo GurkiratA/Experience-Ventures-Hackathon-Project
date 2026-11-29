@@ -32,7 +32,8 @@ test('the seven beats of the demo run end to end on the projector stage, in its 
   const maya = page.frameLocator('iframe[title="Maya\'s phone"]')
   const sam = page.frameLocator('iframe[title="Sam\'s phone"]')
   const nurse = page.frameLocator('iframe[title="Nurse Priya\'s screen"]')
-  const caption = page.locator('[data-caption]')
+  /** The beat marked current on the presenter's strip. */
+  const beatNow = page.getByRole('navigation', { name: 'Story beats' }).locator('[aria-current="step"]')
   const switcher = page.getByRole('group', { name: 'Screen' })
   const screenButton = (name: string) => switcher.getByRole('button', { name: new RegExp(name) })
   /** The one screen on the stage. */
@@ -41,7 +42,7 @@ test('the seven beats of the demo run end to end on the projector stage, in its 
   // Part 1, the mother. Opening the stage starts clean on beat 1: Maya's check-in, to its result.
   await page.goto('/')
   await expect(page).toHaveURL(/\/demo$/)
-  await expect(caption).toHaveText("A few taps tell her what's normal")
+  await expect(beatNow).toHaveText(/Check-in$/)
   await onStage("Maya's phone")
   await expect(maya.getByRole('heading', { name: 'Hi Maya' })).toBeVisible()
   await expect(sam.getByRole('heading', { name: 'Hi Sam' })).toBeHidden()
@@ -52,11 +53,10 @@ test('the seven beats of the demo run end to end on the projector stage, in its 
   }
   await expect(maya.getByRole('heading', { name: 'Nurse Priya will look at this today' })).toBeVisible()
 
-  await expect(page.locator('[data-cue="slides"]')).toHaveCount(0)
 
   // Beat 2: the large-clot photo beside the card, sent with the photo, to the result.
   await page.keyboard.press('ArrowRight')
-  await expect(caption).toHaveText("She doesn't have to judge it herself")
+  await expect(beatNow).toHaveText(/Bleeding$/)
   await expect(maya.getByRole('heading', { name: 'Put the card beside it. Take a photo.' })).toBeVisible()
   await shoot(page, '2-bleeding')
   await tap(maya.getByRole('button', { name: 'Sample photo: large clot beside the card' }))
@@ -68,12 +68,11 @@ test('the seven beats of the demo run end to end on the projector stage, in its 
   await tap(maya.getByRole('button', { name: /Neither/ }))
   await expect(maya.getByRole('button', { name: /Call your care team/ }).or(maya.getByRole('link', { name: /Call your care team/ }))).toBeVisible()
   // The end of part 1: a quiet cue to go back to the slides.
-  await expect(page.locator('[data-cue="slides"]')).toHaveText('Back to the slides')
 
   // Part 2, her circle. Beat 3: two quiet days; it opens on Sam's phone. He checks on her; a dot
   // on her nurse's button shows it reached her, and one press shows it.
   await page.keyboard.press('ArrowRight')
-  await expect(caption).toHaveText('Two quiet days, and Sam checks on her')
+  await expect(beatNow).toHaveText(/Gone quiet$/)
   await onStage("Sam's phone")
   await shoot(page, '3-gone-quiet')
   await expect(screenButton('Nurse Priya')).not.toHaveAttribute('data-news')
@@ -92,12 +91,11 @@ test('the seven beats of the demo run end to end on the projector stage, in its 
   const quietStep = nurse.getByRole('region', { name: 'Next step' })
   await expect(quietStep.getByRole('button').first()).toHaveText('Call her')
   await expect(quietStep.getByRole('button', { name: /^Ask Sam.* to check on her$/ })).toBeVisible()
-  await expect(page.locator('[data-cue="slides"]')).toHaveCount(0)
 
   // Beat 4: low mood four days running; it opens on her nurse, who sees why on her list and asks
   // Sam to check on her. The text reaches his phone: a dot on his button, then S shows it.
   await page.keyboard.press('ArrowRight')
-  await expect(caption).toHaveText('Her nurse asks Sam to check on her')
+  await expect(beatNow).toHaveText(/Low mood$/)
   await onStage('Nurse Priya')
   await expect(nurse.getByRole('link', { name: /Maya R\./ }).first()).toContainText('Low mood 4 days')
   await shoot(page, '4-low-mood')
@@ -110,12 +108,11 @@ test('the seven beats of the demo run end to end on the projector stage, in its 
   await page.keyboard.press('s')
   await onStage("Sam's phone")
   await expect(sam.getByText('Maya could use a check-in today.')).toBeVisible()
-  await expect(page.locator('[data-cue="slides"]')).toHaveText('Back to the slides')
 
   // Part 3, her nurse. Beat 5: Maya is first under "Needs you now"; her photo against the card and her live answers
   // from beats 1 and 2 came back after her circle's beats.
   await page.keyboard.press('ArrowRight')
-  await expect(caption).toHaveText('Her nurse sees who needs her first')
+  await expect(beatNow).toHaveText(/Who first$/)
   await onStage('Nurse Priya')
   await shoot(page, '5-who-first')
   const needsYou = nurse.getByRole('region', { name: /Needs you now/ })
@@ -132,7 +129,7 @@ test('the seven beats of the demo run end to end on the projector stage, in its 
   // a press on it shows her screen, she replies in the one reply box, and a press on Maya's button
   // shows the reply. (After typing, a letter key would go into the text box, so the presenter clicks.)
   await page.keyboard.press('ArrowRight')
-  await expect(caption).toHaveText('Her question reaches her own nurse')
+  await expect(beatNow).toHaveText(/Ask$/)
   await onStage("Maya's phone")
   await shoot(page, '6-ask')
   await maya.getByRole('textbox', { name: 'Your message' }).fill('Is it normal to feel dizzy when I stand up?')
@@ -155,7 +152,7 @@ test('the seven beats of the demo run end to end on the projector stage, in its 
 
   // Beat 7: her nurse sets up a mother and finishes on "Ready"; then back to the slides for feasibility.
   await page.keyboard.press('ArrowRight')
-  await expect(caption).toHaveText('Her nurse sets her up in a minute')
+  await expect(beatNow).toHaveText(/Set-up$/)
   await onStage('Nurse Priya')
   await shoot(page, '7-set-up')
   await nurse.getByRole('textbox', { name: 'Her name' }).fill('Ana P.')
@@ -164,5 +161,4 @@ test('the seven beats of the demo run end to end on the projector stage, in its 
   await nurse.getByRole('textbox', { name: 'Phone' }).fill('555-0123')
   await tap(nurse.getByRole('button', { name: 'Add her' }))
   await expect(nurse.getByRole('heading', { name: 'Ana is ready' })).toBeVisible()
-  await expect(page.locator('[data-cue="slides"]')).toHaveText('Back to the slides')
 })

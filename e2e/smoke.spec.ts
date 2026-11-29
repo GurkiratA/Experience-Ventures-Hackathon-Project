@@ -4,7 +4,7 @@ test('opening the app goes straight to the stage on beat 1, with the plain views
   await page.setViewportSize({ width: 1920, height: 1080 })
   await page.goto('/')
   await expect(page).toHaveURL(/\/demo$/)
-  await expect(page.locator('[data-caption]')).toHaveText("A few taps tell her what's normal")
+  await expect(page.getByRole('navigation', { name: 'Story beats' }).locator('[aria-current="step"]')).toHaveText(/Check-in$/)
   await page.getByRole('button', { name: 'Views' }).click()
   for (const path of ['/mother', '/circle', '/nurse']) {
     await expect(page.locator(`a[href="${path}"]`)).toBeVisible()
