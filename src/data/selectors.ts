@@ -85,6 +85,11 @@ export function unansweredMessageFor(s: Pick<StoreSnapshot, 'nurseMessages'>, mo
   return last?.from === 'mother' ? last : undefined
 }
 
+/** True when her nurse has written since she last opened "Ask your nurse". */
+export function hasUnreadNurseReply(s: Pick<StoreSnapshot, 'nurseMessages'>, motherId: string): boolean {
+  return s.nurseMessages.some((m) => m.motherId === motherId && m.from === 'nurse' && !m.readAt)
+}
+
 /** "Day 9" on the demo clock. */
 export function dayFor(mother: Mother, today: IsoDate): number {
   return dayAfterBirth(mother.birthDate, today)

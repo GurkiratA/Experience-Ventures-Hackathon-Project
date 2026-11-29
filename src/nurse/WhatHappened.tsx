@@ -1,7 +1,24 @@
 import type { LucideIcon } from 'lucide-react'
-import { Brain, Check, ChevronRight, CircleCheck, ClipboardList, Droplet, MessageCircleQuestion, MoonStar, Phone, Scissors, UserX } from 'lucide-react'
+import {
+  Bandage,
+  Brain,
+  Check,
+  ChevronRight,
+  CircleCheck,
+  ClipboardList,
+  Droplet,
+  MessageCircleQuestion,
+  MoonStar,
+  Phone,
+  Scissors,
+  Siren,
+  Smile,
+  Thermometer,
+  UserX,
+  Zap,
+} from 'lucide-react'
 import type { ReactNode } from 'react'
-import type { IsoDate, Mother, Nurse, NurseAction, Report } from '@/domain'
+import type { CheckIn, DailyCheckInAnswers, IsoDate, Mother, Nurse, NurseAction, Report, RuleReason } from '@/domain'
 import { dayFor } from '@/data'
 import { formatTimeOfDay } from '@/lib/format'
 import { SOURCES, sourceById, toneForOutcome } from '@/rules'
@@ -13,6 +30,8 @@ import {
   PATTERN_RULES,
   actionForReport,
   bleedingMarks,
+  bleedingRows,
+  checkInOwnReasons,
   headacheMarks,
   longWhen,
   reportKindLabel,
@@ -37,13 +56,13 @@ export interface WhatHappenedProps {
  */
 export function WhatHappened({ items, mother, today, actions, nurses }: WhatHappenedProps) {
   return (
-    <section aria-labelledby="nurse-happened-heading" className="flex flex-col gap-4 rounded-card bg-card p-5 shadow-soft">
+    <section aria-labelledby="nurse-happened-heading" className="flex flex-col gap-3 rounded-card bg-card p-4 shadow-soft">
       <h3 id="nurse-happened-heading" className="font-heading text-lead">
         {h.heading}
       </h3>
       <ul className="flex flex-col divide-y divide-line">
         {items.map((item) => (
-          <li key={item.key} className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0">
+          <li key={item.key} className="flex flex-col gap-1.5 py-2.5 first:pt-0 last:pb-0">
             <Item item={item} mother={mother} today={today} actions={actions} nurses={nurses} />
           </li>
         ))}
@@ -89,6 +108,7 @@ function Item({ item, mother, today, actions, nurses }: { item: HappenedItem } &
           <Lines>
             {item.lastAnswered?.answeredAt && <p>{h.lastCheckIn(t.checkIn[item.lastAnswered.status], longWhen(item.lastAnswered.answeredAt, today))}</p>}
             {item.texted.length > 0 && <p>{h.texted(item.texted.join(', '))}</p>}
+            {item.checked.length > 0 && <p>{h.checked(item.checked.join(', '))}</p>}
           </Lines>
           <Why>
             <p>{h.quietRule(PATTERN_RULES.quiet)}</p>
@@ -97,11 +117,7 @@ function Item({ item, mother, today, actions, nurses }: { item: HappenedItem } &
         </>
       )
     case 'check-in':
-      return (
-        <Title icon={ClipboardList} title={h.todaysCheckIn} when={item.checkIn.answeredAt ? shortWhen(item.checkIn.answeredAt, today) : undefined}>
-          <StatusChip tone={toneOfCheckIn(item.checkIn.status)} label={t.checkIn[item.checkIn.status]} size="sm" className="text-small font-semibold" />
-        </Title>
-      )
+      return <CheckInItem checkIn={item.checkIn} today={today} />
     case 'nothing':
       return (
         <>
@@ -149,32 +165,119 @@ function ReportItem({ report, open, today, answeredBy, nurses }: { report: Repor
       )}
       {report.result.reasons.length > 0 && (
         <Why>
-          <ul className="flex flex-col gap-3">
-            {report.result.reasons.map((reason) => {
-              const source = sourceById(reason.sourceId)
-              const published = reason.sourceId === SOURCES.pcmchPatientSheet.id
-              return (
-                <li key={reason.ruleId} className="flex flex-col gap-1">
-                  <blockquote className="border-l-[3px] border-plum pl-3 font-semibold">{reason.text}</blockquote>
-                  {source && (
-                    <p className="pl-[15px] text-muted">
-                      <span className={cx('font-semibold', published && 'text-ink')}>{published ? h.published : h.teamRule}</span>
-                      {' · '}
-                      <span className="sr-only">{h.source}: </span>
-                      {source.url ? (
-                        <a href={source.url} target="_blank" rel="noreferrer" className="text-muted underline underline-offset-2">
-                          {source.publisher}, {source.date}
-                          <span className="sr-only"> {h.newTab}</span>
-                        </a>
-                      ) : (
-                        `${source.publisher}, ${source.date}`
-                      )}
-                    </p>
-                  )}
-                </li>
-              )
-            })}
-          </ul>
+          <ReasonList reasons={report.result.reasons} />
+        </Why>
+      )}
+    </>
+  )
+}
+
+/** The rules met and where each comes from, for "Why this is flagged". */
+function ReasonList({ reasons }: { reasons: readonly RuleReason[] }) {
+  return (
+    <ul className="flex flex-col gap-3">
+      {reasons.map((reason) => {
+        const source = sourceById(reason.sourceId)
+        const published = reason.sourceId === SOURCES.pcmchPatientSheet.id
+        return (
+          <li key={reason.ruleId} className="flex flex-col gap-1">
+            <blockquote className="border-l-[3px] border-plum pl-3 font-semibold">{reason.text}</blockquote>
+            {source && (
+              <p className="pl-[15px] text-muted">
+                <span className={cx('font-semibold', published && 'text-ink')}>{published ? h.published : h.teamRule}</span>
+                {' · '}
+                <span className="sr-only">{h.source}: </span>
+                {source.url ? (
+                  <a href={source.url} target="_blank" rel="noreferrer" className="text-muted underline underline-offset-2">
+                    {source.publisher}, {source.date}
+                    <span className="sr-only"> {h.newTab}</span>
+                  </a>
+                ) : (
+                  `${source.publisher}, ${source.date}`
+                )}
+              </p>
+            )}
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+/** The question icons of her daily check-in, in the order she is asked. */
+const QUESTION_ICONS: { [Q in keyof DailyCheckInAnswers]-?: LucideIcon } = {
+  feeling: Smile,
+  bleeding: Droplet,
+  pain: Zap,
+  incision: Bandage,
+  fever: Thermometer,
+  rightNow: Siren,
+}
+
+/** Her answer in the check-in's own words, and whether it is anything but the everyday answer. */
+function answerWord<Q extends keyof DailyCheckInAnswers>(q: Q, a: NonNullable<DailyCheckInAnswers[Q]>): { word: string; notable: boolean } {
+  switch (q) {
+    case 'feeling':
+      return { word: strings.feeling[a as DailyCheckInAnswers['feeling']], notable: a !== 'good' }
+    case 'bleeding':
+      return { word: strings.bleedingTrend[a as NonNullable<DailyCheckInAnswers['bleeding']>], notable: a === 'heavier' }
+    case 'pain':
+      return { word: strings.newPain[a as NonNullable<DailyCheckInAnswers['pain']>], notable: a !== 'none' }
+    case 'incision':
+      return { word: strings.incisionLook[a as NonNullable<DailyCheckInAnswers['incision']>], notable: a === 'off' }
+    case 'fever':
+      return { word: strings.fever[a as NonNullable<DailyCheckInAnswers['fever']>], notable: a !== 'no' }
+    default:
+      return { word: strings.emergencySign[a as NonNullable<DailyCheckInAnswers['rightNow']>], notable: a !== 'none' }
+  }
+}
+
+/** Today's check-in: the outcome, her answers as one row of question icons, her call tap, and the lines met. */
+function CheckInItem({ checkIn, today }: { checkIn: CheckIn; today: IsoDate }) {
+  const { answers, result, callTappedAt } = checkIn
+  const reasons = checkInOwnReasons(checkIn)
+  const asked = answers ? (Object.keys(QUESTION_ICONS) as (keyof DailyCheckInAnswers)[]).filter((q) => answers[q] !== undefined) : []
+  return (
+    <>
+      <Title icon={ClipboardList} title={h.todaysCheckIn} when={checkIn.answeredAt ? shortWhen(checkIn.answeredAt, today) : undefined}>
+        {result ? (
+          <StatusChip
+            tone={toneForOutcome(result.outcome)}
+            // An okay check-in reads "Fine", the word Her week and the list use for the same day.
+            label={result.outcome === 'okay' ? t.checkIn[checkIn.status] : strings.outcome[result.outcome]}
+            size="sm"
+            className="text-small font-semibold"
+          />
+        ) : (
+          <StatusChip tone={toneOfCheckIn(checkIn.status)} label={t.checkIn[checkIn.status]} size="sm" className="text-small font-semibold" />
+        )}
+      </Title>
+      {answers && asked.length > 0 && (
+        <ul aria-label={h.answers} className="flex flex-wrap gap-x-4 gap-y-1 pl-8 text-small">
+          {asked.map((q) => {
+            const Icon = QUESTION_ICONS[q]
+            const { word, notable } = answerWord(q, answers[q]!)
+            return (
+              <li key={q} data-question={q} className={cx('inline-flex items-center gap-1.5', notable ? 'font-semibold' : 'text-muted')}>
+                <Icon aria-hidden="true" size={16} className="shrink-0" />
+                <span className="sr-only">{h.question[q]}: </span>
+                {word}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      {callTappedAt && (
+        <p className="pl-8 text-small">
+          <span className="inline-flex items-center gap-1.5">
+            <Phone aria-hidden="true" size={14} className="shrink-0" />
+            {h.callTapped(formatTimeOfDay(callTappedAt))}
+          </span>
+        </p>
+      )}
+      {reasons.length > 0 && (
+        <Why>
+          <ReasonList reasons={reasons} />
         </Why>
       )}
     </>
@@ -187,9 +290,10 @@ function ReportLines({ report }: { report: Report }) {
     const a = report.answers
     const marks = bleedingMarks(a)
     const b = h.bleeding
+    const { showPad, showClot } = bleedingRows(report)
     return (
       <>
-        {a.pad ? (
+        {showPad && a.pad ? (
           <Answer label={b.pad} mark={marks.pad}>
             <Word icon={padFillIcons[a.pad.fill]}>{strings.padFill[a.pad.fill]}</Word>
             <span aria-hidden="true" className="text-muted">
@@ -198,7 +302,7 @@ function ReportLines({ report }: { report: Report }) {
             <Word icon={timeOnPadIcons[a.pad.timeOnPad]}>{strings.timeOnPad[a.pad.timeOnPad]}</Word>
           </Answer>
         ) : null}
-        {(a.clot !== 'none' || !a.pad) && (
+        {showClot && (
           <Answer label={b.clot} mark={marks.clot}>
             <ClotSizeGlyph size={a.clot} pixels={20} />
             {strings.clotSize[a.clot]}

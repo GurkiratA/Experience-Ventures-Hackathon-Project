@@ -58,6 +58,8 @@ export const motherStrings = {
   },
 
   ask: 'Ask your nurse',
+  /** Screen-reader name of "Ask your nurse" while it shows the dot: her nurse replied since she last looked. */
+  askUnread: 'Ask your nurse, new reply',
 
   flow: {
     back: 'Back',

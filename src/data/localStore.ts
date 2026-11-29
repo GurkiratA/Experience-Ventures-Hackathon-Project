@@ -352,6 +352,15 @@ export function createLocalStore(options: LocalStoreOptions = {}): DemoStore {
       return saved!
     },
 
+    async markNurseMessagesRead({ motherId }) {
+      const unread = (m: NurseMessage) => m.motherId === motherId && m.from === 'nurse' && !m.readAt
+      if (!(load() ?? snapshot).nurseMessages.some(unread)) return
+      commit((d) => {
+        const at = nowIso(d)
+        for (const m of d.nurseMessages) if (unread(m)) m.readAt = at
+      })
+    },
+
     async nudgeCircle({ motherId, nurseId, wording, noteToMother }) {
       let action: NurseAction | undefined
       let recipients: CircleMember[] = []

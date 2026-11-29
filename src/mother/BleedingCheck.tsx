@@ -205,7 +205,8 @@ export function BleedingCheck() {
               <AnswerTile
                 key={size}
                 label={strings.clotSize[size]}
-                glyph={<ClotOutline size={size} />}
+                glyph={<ClotOutline size={size} width={60} />}
+                compact
                 selected={chosen(draft.clot) === size}
                 onClick={() => answer('clot', (d) => ({ ...d, clot: size }))}
               />

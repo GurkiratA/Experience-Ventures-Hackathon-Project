@@ -118,6 +118,47 @@ describe('nurse screen: one mother', () => {
     expect(screen.getAllByText('Red, hot or leaking at the wound.').length).toBeGreaterThan(0)
   })
 
+  it("today's check-in shows her answers as one row of icons, her call tap, and the line behind \"Why this is flagged\"", async () => {
+    const { store } = setup(`/nurse/mother/${DEMO_IDS.maya}`)
+    await act(async () => {
+      const c = await store.submitCheckIn({ motherId: DEMO_IDS.maya, answers: { feeling: 'good', bleeding: 'lighter', pain: 'none', fever: '38-or-higher', rightNow: 'none' } })
+      await store.recordCheckInCallTapped({ checkInId: c.id })
+    })
+    const happened = screen.getByRole('region', { name: 'What happened' })
+    expect(within(happened).getByText("Today's check-in")).toBeInTheDocument()
+    const answers = within(happened).getByRole('list', { name: 'Her answers' })
+    expect(within(answers).getAllByRole('listitem').map((li) => li.getAttribute('data-question'))).toEqual(['feeling', 'bleeding', 'pain', 'fever', 'rightNow'])
+    expect(answers).toHaveTextContent('Fever: 38°C or higher')
+    expect(within(happened).getByText('Tapped call 8 p.m.')).toBeInTheDocument()
+    expect(within(happened).getByText('A fever of 38°C (100.4°F) or higher.')).not.toBeVisible()
+    expect(screen.getByRole('heading', { level: 2, name: 'Maya R.' }).parentElement).toHaveTextContent('Contact now')
+  })
+
+  it('an incision report reads like the others: its label and her three answers', async () => {
+    const { store } = setup(`/nurse/mother/${DEMO_IDS.maya}`)
+    await act(async () => {
+      await store.submitIncisionReport({ motherId: DEMO_IDS.maya, answers: { redSwollenOrWarm: 'yes', leakingOrOpening: 'no', painWorse: 'not-sure' } })
+    })
+    const happened = screen.getByRole('region', { name: 'What happened' })
+    expect(within(happened).getByText('Incision check')).toBeInTheDocument()
+    for (const label of ['Red, swollen or warm', 'Leaking or opening', 'Pain getting worse']) expect(within(happened).getByText(label)).toBeInTheDocument()
+  })
+
+  it('a bleeding report shows only what she measured: a pad check has no clot row, a clot check no pad row', () => {
+    const mother: Mother = { id: 'm', name: 'Test M.', birthDate: '2026-11-20', birthType: 'c-section', dischargeDate: '2026-11-22', nurseId: 'n' }
+    const base = { id: 'r', motherId: 'm', kind: 'bleeding', submittedAt: '2026-11-28T20:00:00.000Z', result: { outcome: 'not-sure' as const, reasons: [] } }
+    const padOnly = { ...base, answers: { clot: 'none', pad: { fill: 'medium', timeOnPad: 'longer' }, rightNow: 'neither' }, measurement: { checked: 'pad', origin: { padFill: 'hand', timeOnPad: 'hand', rightNow: 'hand' } } } as unknown as Report
+    const { unmount } = render(<WhatHappened items={[{ kind: 'report', key: 'r', report: padOnly, open: true }]} mother={mother} today="2026-11-28" actions={[]} nurses={[]} />)
+    let lines = screen.getByText('Pad').closest('div')!
+    expect(lines).not.toHaveTextContent(/Clot/)
+    expect(lines).not.toHaveTextContent(/None/)
+    unmount()
+    const clotOnly = { ...base, answers: { clot: 'loonie', pad: null, rightNow: 'neither' }, measurement: { checked: 'clot', origin: { clot: 'hand', rightNow: 'hand' } } } as unknown as Report
+    render(<WhatHappened items={[{ kind: 'report', key: 'r', report: clotOnly, open: true }]} mother={mother} today="2026-11-28" actions={[]} nurses={[]} />)
+    lines = screen.getByText('Clot').closest('div')!
+    expect(lines).not.toHaveTextContent(/Pad|No pad/)
+  })
+
   it('history since birth sits behind "All days"', async () => {
     const { user } = setup(`/nurse/mother/${DEMO_IDS.maya}`)
     expect(screen.queryByText('Day 2: In hospital')).not.toBeInTheDocument()
@@ -158,6 +199,10 @@ describe('nurse screen: next step', () => {
     const happened = screen.getByRole('region', { name: 'What happened' })
     expect(happened).toHaveTextContent('No check-in for 3 days')
     expect(happened).toHaveTextContent('Texted Omar')
+    expect(happened).not.toHaveTextContent('checked on her')
+    // Omar was already texted this quiet run: the next step is to call her; nudging stays.
+    const stepButtons = within(screen.getByRole('region', { name: 'Next step' })).getAllByRole('button')
+    expect(stepButtons.map((b) => b.textContent)).toEqual(['Call her', 'Nudge her circle', 'Message her'])
     await user.click(screen.getByRole('button', { name: 'Nudge her circle' }))
     const step = screen.getByRole('form', { name: 'Nudge her circle' })
     await user.click(within(step).getByRole('radio', { name: 'Can you look in on Lena today?' }))
@@ -170,39 +215,37 @@ describe('nurse screen: next step', () => {
       await store.acknowledgeCircleMessage({ messageId: text.id })
     })
     expect(screen.getByRole('region', { name: 'Her circle' })).toHaveTextContent('Checked on her 8 p.m.')
+    expect(happened).toHaveTextContent('Omar checked on her')
   })
 
-  it('message her: a quick reply fills the box, Send writes it to her thread and records the step', async () => {
+  it('message her: opens the one reply box in Messages, focused; a quick reply and Send write to her thread and record the step', async () => {
     const { store, user } = setup('/nurse/mother/mother-rosa')
+    const messages = screen.getByRole('region', { name: 'Messages' })
+    expect(within(messages).getByRole('button', { name: /^Messages/ })).toHaveAttribute('aria-expanded', 'false')
     await user.click(screen.getByRole('button', { name: 'Message her' }))
-    const step = screen.getByRole('form', { name: 'Message her' })
-    await user.click(within(step).getByRole('button', { name: "I'll call you shortly." }))
-    expect(within(step).getByRole('textbox', { name: 'Message to Rosa' })).toHaveValue("I'll call you shortly.")
-    await user.click(within(step).getByRole('button', { name: 'Send' }))
+    expect(screen.queryByRole('form', { name: 'Message her' })).not.toBeInTheDocument()
+    expect(screen.getAllByRole('textbox')).toHaveLength(1)
+    const box = within(messages).getByRole('textbox', { name: 'Reply to Rosa' })
+    await waitFor(() => expect(box).toHaveFocus())
+    await user.click(within(messages).getByRole('button', { name: "I'll call you shortly." }))
+    expect(box).toHaveValue("I'll call you shortly.")
+    await user.click(within(messages).getByRole('button', { name: 'Send' }))
     await waitFor(() => expect(screen.getByRole('region', { name: 'Next step' })).toHaveTextContent(/Messaged her · Nurse Priya/))
     const s = store.getSnapshot()
     expect(nurseThreadFor(s, 'mother-rosa').at(-1)).toMatchObject({ from: 'nurse', nurseId: DEMO_IDS.priya, text: "I'll call you shortly." })
     expect(s.nurseActions.at(-1)).toMatchObject({ kind: 'messaged', reportId: 'report-rosa-headache' })
   })
 
-  it('message her: when recording fails after sending, cancel and reopen does not send the message again', async () => {
+  it('message her: when recording fails after sending, it says so and the message is sent once', async () => {
     const { store, user } = setup('/nurse/mother/mother-rosa')
-    const record = vi.spyOn(store, 'addNurseAction').mockRejectedValueOnce(new Error('offline'))
+    vi.spyOn(store, 'addNurseAction').mockRejectedValueOnce(new Error('offline'))
     const sentTexts = () => nurseThreadFor(store.getSnapshot(), 'mother-rosa').filter((m) => m.from === 'nurse' && m.text === 'On my way.')
     await user.click(screen.getByRole('button', { name: 'Message her' }))
-    await user.type(screen.getByRole('textbox', { name: 'Message to Rosa' }), 'On my way.')
-    await user.click(within(screen.getByRole('form', { name: 'Message her' })).getByRole('button', { name: 'Send' }))
-    await screen.findByRole('alert')
+    await user.type(screen.getByRole('textbox', { name: 'Reply to Rosa' }), 'On my way.')
+    await user.click(within(screen.getByRole('region', { name: 'Messages' })).getByRole('button', { name: 'Send' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Sent, but not marked done. offline')
     expect(sentTexts()).toHaveLength(1)
-    await user.click(screen.getByRole('button', { name: 'Cancel' }))
-    await user.click(screen.getByRole('button', { name: 'Message her' }))
-    const box = screen.getByRole('textbox', { name: 'Message to Rosa' })
-    expect(box).toHaveValue('On my way.')
-    expect(box).toHaveAttribute('readonly')
-    await user.click(within(screen.getByRole('form', { name: 'Message her' })).getByRole('button', { name: 'Send' }))
-    await waitFor(() => expect(screen.getByRole('region', { name: 'Next step' })).toHaveTextContent(/Messaged her/))
-    expect(sentTexts()).toHaveLength(1)
-    expect(record).toHaveBeenCalled()
+    expect(screen.getByRole('textbox', { name: 'Reply to Rosa' })).toHaveValue('')
   })
 
   it('books a visit and sends her in, each with one Done', async () => {
@@ -231,16 +274,58 @@ describe('nurse screen: next step', () => {
 })
 
 describe('nurse screen: messages', () => {
-  it('the reply box writes a nurse message; nothing is generated', async () => {
+  it('the reply box writes a nurse message and records "Messaged her"; nothing is generated', async () => {
     const { store, user } = setup('/nurse/mother/mother-jo')
     const messages = screen.getByRole('region', { name: 'Messages' })
     expect(within(messages).getByRole('log', { name: 'Messages with Jo' })).toHaveTextContent('Is it okay to drive yet?')
-    const before = store.getSnapshot().nurseActions.length
     await user.type(within(messages).getByRole('textbox', { name: 'Reply to Jo' }), 'Not for two weeks.')
     await user.click(within(messages).getByRole('button', { name: 'Send' }))
     await waitFor(() => expect(nurseThreadFor(store.getSnapshot(), 'mother-jo').at(-1)).toMatchObject({ from: 'nurse', text: 'Not for two weeks.' }))
-    expect(store.getSnapshot().nurseActions).toHaveLength(before)
-    expect(rowNames(group(/Look today/))).not.toContain('Jo T.')
+    await waitFor(() => expect(store.getSnapshot().nurseActions.at(-1)).toMatchObject({ motherId: 'mother-jo', kind: 'messaged', nurseId: DEMO_IDS.priya }))
+    // Handled: her row moves to the end of "Look today" with what was done.
+    await waitFor(() => expect(rowNames(group(/Look today/)).at(-1)).toBe('Jo T.'))
+  })
+
+  it('opens by itself while her question waits, with the count on its row', () => {
+    setup('/nurse/mother/mother-jo')
+    const toggle = within(screen.getByRole('region', { name: 'Messages' })).getByRole('button', { name: /^Messages/ })
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(toggle).toHaveAccessibleName(/1 message$/)
+  })
+
+  it('opens by itself when she asks while her panel is open', async () => {
+    const { store } = setup('/nurse/mother/mother-rosa')
+    const toggle = within(screen.getByRole('region', { name: 'Messages' })).getByRole('button', { name: /^Messages/ })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await act(async () => {
+      await store.sendNurseMessage({ motherId: 'mother-rosa', from: 'mother', text: 'Is this normal?' })
+    })
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('stays folded to one line when nothing waits, and opens in place', async () => {
+    const { user } = setup('/nurse/mother/mother-rosa')
+    const messages = screen.getByRole('region', { name: 'Messages' })
+    const toggle = within(messages).getByRole('button', { name: /^Messages/ })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(within(messages).queryByRole('textbox')).not.toBeInTheDocument()
+    await user.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(within(messages).getByRole('textbox', { name: 'Reply to Rosa' })).toBeVisible()
+  })
+})
+
+describe('nurse screen: her circle', () => {
+  it('is one closed row with the number of people, and opens on click', async () => {
+    const { user } = setup(`/nurse/mother/${DEMO_IDS.maya}`)
+    const circle = screen.getByRole('region', { name: 'Her circle' })
+    const toggle = within(circle).getByRole('button', { name: /^Her circle/ })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(toggle).toHaveTextContent(/people|person/)
+    expect(within(circle).queryByRole('listitem')).not.toBeInTheDocument()
+    await user.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(within(circle).getAllByRole('listitem').length).toBeGreaterThan(0)
   })
 })
 

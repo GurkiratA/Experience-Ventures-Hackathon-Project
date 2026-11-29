@@ -4,10 +4,8 @@ import { Link, Route, Routes, useSearchParams } from 'react-router'
 import type { To } from 'react-router'
 import { usePageTitle } from '@/app/usePageTitle'
 import type { CircleMember, Mother } from '@/domain'
-import { DEMO_LEAD_MOTHER_ID, circleOf, motherById, nurseById, useSnapshot } from '@/data'
-import { formatClockTime } from '@/lib/format'
-import type { CareTeamPerson } from '@/ui'
-import { Avatar, CareTeamSheet } from '@/ui'
+import { DEMO_LEAD_MOTHER_ID, circleOf, motherById, useSnapshot } from '@/data'
+import { Avatar } from '@/ui'
 import { AddPerson } from './AddPerson'
 import { CONSENT_CHOICES } from './consent'
 import { ChoicePage, PersonPage, RemovePage } from './MyCirclePerson'
@@ -66,16 +64,9 @@ function CircleList({ mother, flash }: CircleScreenProps) {
   const snapshot = useSnapshot()
   const keep = useKeepSearch()
   const members = circleOf(snapshot, mother.id)
-  const nurse = nurseById(snapshot, mother.nurseId)
-  const team: CareTeamPerson[] = [
-    ...(nurse ? [{ name: t.nurseName(nurse.name), detail: t.readsBy(formatClockTime(nurse.readsBy)), avatarTone: 'apricot' as const }] : []),
-    ...members
-      .filter((m) => m.consent.nudgeIfQuiet || m.consent.canBeAskedToHelp)
-      .map((m) => ({ name: m.name, detail: m.consent.nudgeIfQuiet ? t.ifYouGoQuiet : t.canHelp, avatarTone: 'sage' as const })),
-  ]
 
   return (
-    <PhoneScreen footer={<CareTeamSheet title={t.careTeamTitle} people={team} />}>
+    <PhoneScreen>
       <Link
         to={keep('/mother')}
         className="-ml-2 inline-flex min-h-tap items-center gap-2 self-start rounded-button px-2 pr-4 text-lead font-semibold text-ink"
@@ -83,10 +74,7 @@ function CircleList({ mother, flash }: CircleScreenProps) {
         <ArrowLeft aria-hidden="true" size={24} className="shrink-0" />
         {t.home}
       </Link>
-      <header className="flex flex-col gap-2">
-        <h1 className="font-heading text-title">{t.heading}</h1>
-        <p className="text-body text-muted">{t.intro}</p>
-      </header>
+      <h1 className="font-heading text-title">{t.heading}</h1>
       <Flash note={flash} />
       {members.length === 0 ? (
         <p className="text-lead">{t.empty}</p>

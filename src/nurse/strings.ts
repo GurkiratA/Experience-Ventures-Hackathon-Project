@@ -116,7 +116,18 @@ export const nurseStrings = {
     quietRule: (n: number) => `${n} missed check-ins in a row are flagged, and people she chose are texted.`,
     lastCheckIn: (status: string, when: string) => `Last: ${status}, ${when}`,
     texted: (names: string) => `Texted ${names}`,
+    checked: (names: string) => `${names} checked on her`,
     todaysCheckIn: "Today's check-in",
+    /** Screen-reader names for her check-in answers, shown as icons. */
+    answers: 'Her answers',
+    question: {
+      feeling: 'Feeling',
+      bleeding: 'Bleeding',
+      pain: 'New pain',
+      incision: 'Incision',
+      fever: 'Fever',
+      rightNow: 'Right now',
+    },
     nothing: 'Nothing new',
     nothingLast: (status: string, when: string) => `Last check-in: ${status}, ${when}`,
     teamRouting: 'Team routing, not clinical',
@@ -176,7 +187,6 @@ export const nurseStrings = {
       'obstetrical-triage': 'Obstetrical triage',
       emergency: 'Emergency',
     } satisfies Record<SendInPlace, string>,
-    messageLabel: (name: string) => `Message to ${name}`,
     nudgeWhich: 'Text',
     nudgeTo: (names: string) => `To ${names}`,
     nudgeNobody: 'She chose no one for nurse texts',
@@ -186,7 +196,7 @@ export const nurseStrings = {
       calledReached: (nurse: string) => `Nurse ${nurse} spoke with you.`,
       calledNoAnswer: (nurse: string) => `Nurse ${nurse} tried to call you. Please call back when you can.`,
       bookedVisit: (nurse: string, place: string, slot: string) => sentence(`Nurse ${nurse} booked a ${place} for you: ${slot}`),
-      sentIn: (nurse: string, place: string) => `Nurse ${nurse} asks you to go to ${place} now. Show them the recent birth summary in Vela.`,
+      sentIn: (nurse: string, place: string) => `Nurse ${nurse} asks you to go to ${place} now. Show them Recent birth in Vela.`,
       nudged: (nurse: string, names: string) => `Nurse ${nurse} texted ${names} to check on you.`,
     },
     placeInMessage: {
@@ -222,10 +232,13 @@ export const nurseStrings = {
     quick: 'Quick replies',
     quickReplies: ["I'll call you shortly.", 'Thanks, I read this.', 'Please do your check-in today.'],
     error: (message: string) => `Not sent. ${message}`,
+    notRecorded: (message: string) => `Sent, but not marked done. ${message}`,
+    count: (n: number) => (n === 1 ? '1 message' : `${n} messages`),
   },
 
   circle: {
     heading: 'Her circle',
+    people: (n: number) => (n === 1 ? '1 person' : `${n} people`),
     relationship: {
       partner: 'Partner',
       parent: 'Parent',

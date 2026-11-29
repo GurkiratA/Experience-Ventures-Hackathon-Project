@@ -1,9 +1,9 @@
 import type { LucideIcon } from 'lucide-react'
 import { CalendarPlus, CheckCircle2, Hospital, MessageCircle, Phone, Send, Users } from 'lucide-react'
-import { type FormEvent, type KeyboardEvent, type ReactNode, useId, useRef, useState } from 'react'
+import { type FormEvent, type KeyboardEvent, useId, useRef, useState } from 'react'
 import type { CircleMember, Mother, Nurse, NurseAction, NurseNudgeWording, Report } from '@/domain'
 import { NURSE_NUDGE_WORDINGS } from '@/domain'
-import { firstName, nurseNudgeLine, useNow, useStore } from '@/data'
+import { nurseNudgeLine, useNow, useStore } from '@/data'
 import { formatTimeOfDay } from '@/lib/format'
 import { Button, cx } from '@/ui'
 import { type NextStep as Step, type StepKind, visitSlots } from './nurseView'
@@ -29,17 +29,23 @@ export interface NextStepProps {
   members: readonly CircleMember[]
   /** Her latest nurse action today, shown as the done line. */
   latest?: NurseAction
+  /** "Message her": open the Messages card and its reply box (the only one on this screen). */
+  onMessage: () => void
 }
+
+/** The steps that open a short form here; "message" goes to the Messages card instead. */
+type FormKind = Exclude<StepKind, 'message'>
 
 /**
  * "Next step": one recommended button, visibly the biggest, and at most two more.
  * Each opens a short inline step ending in one "Done" (or "Send"), saved through the
- * store with the nurse's name and the demo-clock time. A report leaves the top of the
- * list only when the nurse's action answers it.
+ * store with the nurse's name and the demo-clock time; "Message her" opens the reply box
+ * in Messages. A report leaves the top of the list only when the nurse's action answers it.
  */
-export function NextStep({ mother, nurse, step, openReports, members, latest }: NextStepProps) {
-  const [open, setOpen] = useState<StepKind | null>(null)
-  const [sent, setSent] = useState<{ motherId: string; text: string } | null>(null)
+export function NextStep({ mother, nurse, step, openReports, members, latest, onMessage }: NextStepProps) {
+  const [open, setOpen] = useState<FormKind | null>(null)
+  const pick = (kind: StepKind) => (kind === 'message' ? onMessage() : setOpen(kind))
+  const primary = step.primary
   const baseId = useId()
   const doneRef = useRef<HTMLParagraphElement>(null)
   const buttonId = (kind: StepKind) => `${baseId}-${kind}`
@@ -50,7 +56,7 @@ export function NextStep({ mother, nurse, step, openReports, members, latest }: 
   }
 
   return (
-    <section aria-labelledby="nurse-step-heading" className="flex flex-col gap-4 rounded-card bg-card p-5 shadow-soft">
+    <section aria-labelledby="nurse-step-heading" className="flex flex-col gap-3 rounded-card bg-card p-4 shadow-soft">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <h3 id="nurse-step-heading" className="font-heading text-lead">
           {s.heading}
@@ -72,23 +78,18 @@ export function NextStep({ mother, nurse, step, openReports, members, latest }: 
           nurse={nurse}
           openReports={openReports}
           members={members}
-          sentText={sent?.motherId === mother.id ? sent.text : null}
-          onSent={(text) => setSent({ motherId: mother.id, text })}
           onCancel={() => close(open)}
-          onSaved={() => {
-            setSent(null)
-            close(open, true)
-          }}
+          onSaved={() => close(open, true)}
         />
       ) : (
         <div className="flex flex-wrap items-center gap-3">
-          {step.primary ? (
-            <StepButton id={buttonId(step.primary)} kind={step.primary} primary onClick={() => setOpen(step.primary)} />
+          {primary ? (
+            <StepButton id={buttonId(primary)} kind={primary} primary onClick={() => pick(primary)} />
           ) : (
             !latest && <p className="mr-2 text-body text-muted">{s.nothing}</p>
           )}
           {step.secondary.map((kind) => (
-            <StepButton key={kind} id={buttonId(kind)} kind={kind} onClick={() => setOpen(kind)} />
+            <StepButton key={kind} id={buttonId(kind)} kind={kind} onClick={() => pick(kind)} />
           ))}
         </div>
       )}
@@ -115,18 +116,16 @@ function StepButton({ id, kind, primary = false, onClick }: { id: string; kind: 
 }
 
 interface StepFormProps {
-  kind: StepKind
+  kind: FormKind
   mother: Mother
   nurse: Nurse
   openReports: readonly Report[]
   members: readonly CircleMember[]
-  sentText: string | null
-  onSent: (text: string) => void
   onCancel: () => void
   onSaved: () => void
 }
 
-function StepForm({ kind, mother, nurse, openReports, members, sentText, onSent, onCancel, onSaved }: StepFormProps) {
+function StepForm({ kind, mother, nurse, openReports, members, onCancel, onSaved }: StepFormProps) {
   const store = useStore()
   const now = useNow()
   const [slots] = useState(() => visitSlots(now))
@@ -135,11 +134,8 @@ function StepForm({ kind, mother, nurse, openReports, members, sentText, onSent,
   const [visitPlace, setVisitPlace] = useState<VisitPlace>('home')
   const [sendPlace, setSendPlace] = useState<SendInPlace>('obstetrical-triage')
   const [wording, setWording] = useState<NurseNudgeWording>(NURSE_NUDGE_WORDINGS[0])
-  const [text, setText] = useState(sentText ?? '')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const messageSent = sentText !== null
-  const name = firstName(mother)
   const recipients = members.filter((m) => m.consent.canBeAskedToHelp)
   const names = recipients.map((m) => m.name).join(', ')
   const reportIds = openReports.map((r) => r.id)
@@ -147,7 +143,6 @@ function StepForm({ kind, mother, nurse, openReports, members, sentText, onSent,
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     setError(null)
-    if (kind === 'message' && !text.trim()) return
     setBusy(true)
     try {
       const base = { motherId: mother.id, nurseId: nurse.id }
@@ -160,13 +155,6 @@ function StepForm({ kind, mother, nurse, openReports, members, sentText, onSent,
             noteToMother: callOutcome === 'reached' ? s.toMother.calledReached(nurse.name) : s.toMother.calledNoAnswer(nurse.name),
             reportIds: callOutcome === 'reached' ? reportIds : [],
           })
-          break
-        case 'message':
-          if (!messageSent) {
-            await store.sendNurseMessage({ ...base, from: 'nurse', text })
-            onSent(text)
-          }
-          await recordNurseAction(store, { ...base, kind: 'messaged', reportIds })
           break
         case 'nudge':
           await store.nudgeCircle({ ...base, wording, noteToMother: s.toMother.nudged(nurse.name, names) })
@@ -205,27 +193,13 @@ function StepForm({ kind, mother, nurse, openReports, members, sentText, onSent,
     onCancel()
   }
 
-  const sends = kind === 'message' || kind === 'nudge'
-  const disabled = busy || (kind === 'message' && !text.trim()) || (kind === 'nudge' && recipients.length === 0)
+  const sends = kind === 'nudge'
+  const disabled = busy || (kind === 'nudge' && recipients.length === 0)
 
   return (
     <form aria-label={s.button[kind]} onSubmit={submit} onKeyDown={onKeyDown} className="flex flex-col gap-4">
       {kind === 'call' && (
         <Choices legend={s.callWho(mother.name)} value={callOutcome} onChange={setCallOutcome} options={s.callOutcomes} autoFocus />
-      )}
-      {kind === 'message' && (
-        <div className="flex flex-col gap-2">
-          <Chips label={t.messages.quick} options={t.messages.quickReplies} onPick={(quick) => !messageSent && setText(quick)} />
-          <textarea
-            aria-label={s.messageLabel(name)}
-            value={text}
-            readOnly={messageSent}
-            onChange={(e) => setText(e.target.value)}
-            rows={2}
-            autoFocus
-            className="w-full resize-y rounded-button border border-muted bg-card px-3 py-2 text-body text-ink"
-          />
-        </div>
       )}
       {kind === 'nudge' && (
         <>
@@ -309,22 +283,5 @@ function Choices<T extends string>({
         ))}
       </div>
     </fieldset>
-  )
-}
-
-function Chips({ label, options, onPick }: { label: string; options: readonly string[]; onPick: (v: string) => void }): ReactNode {
-  return (
-    <div role="group" aria-label={label} className="flex flex-wrap gap-2">
-      {options.map((o) => (
-        <button
-          key={o}
-          type="button"
-          onClick={() => onPick(o)}
-          className="min-h-9 rounded-full border border-line bg-ground px-3 text-small font-semibold text-ink hover:border-muted"
-        >
-          {o}
-        </button>
-      ))}
-    </div>
   )
 }

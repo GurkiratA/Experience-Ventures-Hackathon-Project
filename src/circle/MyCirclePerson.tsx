@@ -110,7 +110,6 @@ export function ChoicePage({ mother, setFlash }: CircleScreenProps) {
           {t.previewLabel(member.name)}
         </h2>
         <TextBubble text={previewFor(key, mother, member, nurse)} />
-        {key === 'shareMood' && <p className="text-body text-muted">{t.nurseAlways}</p>}
       </section>
     </PhoneScreen>
   )

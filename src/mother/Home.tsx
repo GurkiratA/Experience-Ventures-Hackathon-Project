@@ -2,7 +2,7 @@ import type { LucideIcon } from 'lucide-react'
 import { Bandage, Brain, Droplet, MessageCircle } from 'lucide-react'
 import { useEffect } from 'react'
 import { Link } from 'react-router'
-import { checkInOn, checkInsFor, dayFor, firstName, nurseById, useNow, useSnapshot, useToday } from '@/data'
+import { checkInOn, checkInsFor, dayFor, firstName, hasUnreadNurseReply, nurseById, useNow, useSnapshot, useToday } from '@/data'
 import { cx } from '@/ui'
 import { CheckInCard } from './CheckInCard'
 import { checkInDue, weekDots } from './checkInDue'
@@ -30,6 +30,7 @@ export function Home() {
   const history = checkInsFor(snapshot, mother.id)
   const action = recentActionForHer(snapshot.nurseActions, mother.id, now)
   const cSection = mother.birthType === 'c-section'
+  const unread = hasUnreadNurseReply(snapshot, mother.id)
 
   // Back on home means she has left any single check the check-in sent her to.
   useEffect(() => {
@@ -72,10 +73,12 @@ export function Home() {
         <Link
           to={to('/mother/ask')}
           state={IN_APP}
+          aria-label={unread ? t.askUnread : undefined}
           className="mt-auto inline-flex min-h-tap w-full items-center justify-center gap-3 rounded-button border-2 border-line bg-card px-6 text-lead font-semibold text-ink no-underline hover:border-muted"
         >
           <MessageCircle aria-hidden="true" size={22} className="shrink-0" />
           {t.ask}
+          {unread && <span aria-hidden="true" data-unread="" className="size-3 shrink-0 rounded-full bg-apricot" />}
         </Link>
       </main>
     </MotherFrame>

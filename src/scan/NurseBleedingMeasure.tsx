@@ -41,11 +41,11 @@ export function BleedingMeasureBlock({ report }: { report: BleedingReport }) {
   const OriginIcon: LucideIcon = origin === 'hand' ? Hand : Camera
 
   return (
-    <section aria-labelledby={titleId} className="mt-2 rounded-tile border border-line bg-ground/60 p-4" data-measure={origin}>
+    <section aria-labelledby={titleId} className="mt-1 rounded-tile border border-line bg-ground/60 p-3" data-measure={origin}>
       <h5 id={titleId} className="sr-only">
         {t.region}
       </h5>
-      <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-small">
+      <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-small">
         <p className="m-0 inline-flex items-center gap-2 font-semibold">
           <OriginIcon aria-hidden="true" size={16} className="shrink-0" />
           {label}
@@ -58,15 +58,15 @@ export function BleedingMeasureBlock({ report }: { report: BleedingReport }) {
         )}
       </div>
 
-      <div className={cx('grid items-start gap-5', photo && 'sm:grid-cols-[minmax(0,13rem)_minmax(0,1fr)]')}>
+      <div className={cx('grid items-start gap-4', photo && 'sm:grid-cols-[minmax(0,9rem)_minmax(0,1fr)]')}>
         {photo && (
           <MeasuredPhoto
             photo={photo}
             alt={clotMeasure ? t.photoAlt.clot(mm) : t.photoAlt.pad(percent)}
-            className="w-full max-w-[13rem] shadow-soft"
+            className="w-full max-w-[9rem] shadow-soft"
           />
         )}
-        <div className="flex min-w-0 flex-col gap-5">
+        <div className="flex min-w-0 flex-col gap-3">
           {showClot && (
             <div className="flex flex-col gap-2">
               <h5 className="m-0 font-body text-small text-muted">{t.title.clot}</h5>

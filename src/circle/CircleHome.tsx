@@ -130,12 +130,9 @@ function Thread({ member }: { member: CircleMember }) {
         <span aria-hidden="true" className="shrink-0">
           <Logo variant="mark" height={44} />
         </span>
-        <span className="flex min-w-0 flex-col">
-          <h2 id="thread-sender" className="font-heading text-lead">
-            {t.sender}
-          </h2>
-          <span className="text-small text-muted">{t.senderNote}</span>
-        </span>
+        <h2 id="thread-sender" className="font-heading text-lead">
+          {t.sender}
+        </h2>
       </div>
       {texts.length === 0 ? (
         <p className="text-body text-muted">{t.noTexts}</p>

@@ -1,6 +1,8 @@
 import { CircleCheck, MessageSquareText } from 'lucide-react'
+import { useState } from 'react'
 import type { CircleMember, CircleMessage, IsoDate } from '@/domain'
 import { Avatar } from '@/ui'
+import { FoldCard } from './FoldCard'
 import { circleRows, shortWhen } from './nurseView'
 import { nurseStrings as t } from './strings'
 
@@ -14,16 +16,15 @@ export interface CirclePanelProps {
 /**
  * Her circle in one line per person: who, and their newest nudge ("Texted 10:02 a.m.",
  * "Checked on her 10:15 a.m."). Never her answers: the circle carries no health details.
+ * Folded to one line with the number of people; opens in place.
  */
 export function CirclePanel({ motherId, today, members, messages }: CirclePanelProps) {
   const rows = circleRows(members, messages, motherId)
   const c = t.circle
+  const [open, setOpen] = useState(false)
   if (rows.length === 0) return null
   return (
-    <section aria-labelledby="nurse-circle-heading" className="flex flex-col gap-3 rounded-card bg-card p-5 shadow-soft">
-      <h3 id="nurse-circle-heading" className="font-heading text-lead">
-        {c.heading}
-      </h3>
+    <FoldCard title={c.heading} summary={c.people(rows.length)} open={open} onToggle={() => setOpen((v) => !v)}>
       <ul className="flex flex-col gap-3">
         {rows.map(({ member, canNudge, latest }, i) => (
           <li key={member.id} className="flex items-center gap-3 text-body">
@@ -50,6 +51,6 @@ export function CirclePanel({ motherId, today, members, messages }: CirclePanelP
           </li>
         ))}
       </ul>
-    </section>
+    </FoldCard>
   )
 }

@@ -20,7 +20,7 @@ import type { StoreSnapshot } from './store'
  * Fictional demo data. Every person here is made up.
  * Dates are relative to the moment of reset so Maya is always on day 9.
  */
-export const STORE_VERSION = 2
+export const STORE_VERSION = 3
 
 export const DEMO_IDS = {
   maya: 'mother-maya',
@@ -191,7 +191,7 @@ export function createSeed(realNow: Date = new Date()): StoreSnapshot {
       kind: 'sent-in',
       at: at(fatimaReportDay, 20, 24),
       reportId: 'report-fatima-bleeding',
-      noteToMother: 'Nurse Priya asks you to go to obstetrical triage now. Show them the recent birth summary in Vela.',
+      noteToMother: 'Nurse Priya asks you to go to obstetrical triage now. Show them Recent birth in Vela.',
     },
   ]
 
@@ -220,7 +220,7 @@ export function createSeed(realNow: Date = new Date()): StoreSnapshot {
   // "Ask your nurse": a past exchange with Maya, and a question from Jo still waiting for an answer.
   const nurseMessages: NurseMessage[] = [
     { id: 'message-maya-1', motherId: maya.id, from: 'mother', text: 'Thanks for the call the other day. Feeling better.', at: at(addDays(today, -2), 19, 5) },
-    { id: 'message-maya-2', motherId: maya.id, from: 'nurse', nurseId: DEMO_IDS.priya, text: 'Glad to hear it, Maya. Message me any time.', at: at(addDays(today, -1), 8, 40) },
+    { id: 'message-maya-2', motherId: maya.id, from: 'nurse', nurseId: DEMO_IDS.priya, text: 'Glad to hear it, Maya. Message me any time.', at: at(addDays(today, -1), 8, 40), readAt: at(addDays(today, -1), 9, 15) },
     { id: 'message-jo-1', motherId: 'mother-jo', from: 'mother', text: 'Is it okay to drive yet?', at: at(addDays(today, -1), 21, 30) },
   ]
 
