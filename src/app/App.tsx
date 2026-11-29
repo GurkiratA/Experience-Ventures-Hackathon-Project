@@ -10,7 +10,7 @@ import { Gallery, ThemeProvider } from '@/ui'
 import { DemoWall } from './DemoWall'
 import { useFollowReset } from './followReset'
 import { NotFound } from './NotFound'
-import { PresenterHome } from './PresenterHome'
+import { StageStart } from './StageStart'
 
 /** Route table. Each feature area renders from its own folder. */
 export function AppRoutes() {
@@ -18,7 +18,7 @@ export function AppRoutes() {
   const run = useFollowReset()
   return (
     <Routes>
-      <Route path="/" element={<PresenterHome />} />
+      <Route path="/" element={<StageStart />} />
       <Route path="/mother/circle/*" element={<MyCircle key={run} />} />
       <Route path="/mother/ask" element={<AskNurse key={run} />} />
       <Route path="/mother/*" element={<MotherHome key={run} />} />

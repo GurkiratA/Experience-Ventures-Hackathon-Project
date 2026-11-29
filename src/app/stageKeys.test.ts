@@ -16,12 +16,18 @@ describe('stageKeyFor', () => {
     for (let n = 1; n <= 7; n++) expect(press(String(n))).toEqual({ kind: 'beat', number: n })
   })
 
-  it('enlarges, shrinks and resets', () => {
-    expect(press('f')).toEqual({ kind: 'enlarge' })
-    expect(press('F')).toEqual({ kind: 'enlarge' })
-    expect(press('Escape')).toEqual({ kind: 'shrink' })
+  it('switches screens, goes back to the opening screen and resets', () => {
+    expect(press('m')).toEqual({ kind: 'screen', screen: 'mother' })
+    expect(press('S')).toEqual({ kind: 'screen', screen: 'circle' })
+    expect(press('n')).toEqual({ kind: 'screen', screen: 'nurse' })
+    expect(press('a')).toEqual({ kind: 'screen', screen: 'all' })
+    expect(press('Escape')).toEqual({ kind: 'opening' })
     expect(press('r')).toEqual({ kind: 'reset' })
     expect(press('R')).toEqual({ kind: 'reset' })
+  })
+
+  it('no longer enlarges with F', () => {
+    expect(press('f')).toBeNull()
   })
 
   it('leaves Escape to the screen inside a frame', () => {
@@ -32,13 +38,14 @@ describe('stageKeyFor', () => {
   it('ignores shortcuts with modifiers and held keys', () => {
     expect(press('ArrowRight', { ctrlKey: true })).toBeNull()
     expect(press('r', { metaKey: true })).toBeNull()
-    expect(press('f', { altKey: true })).toBeNull()
+    expect(press('m', { altKey: true })).toBeNull()
     expect(press('PageDown', { repeat: true })).toBeNull()
   })
 
   it('ignores other keys', () => {
-    expect(press('a')).toBeNull()
+    expect(press('x')).toBeNull()
     expect(press('Enter')).toBeNull()
+    expect(press('Tab')).toBeNull()
   })
 
   it('leaves keys to fields and choice groups', () => {
@@ -48,6 +55,7 @@ describe('stageKeyFor', () => {
       const target = document.getElementById(id)
       expect(press('ArrowRight', { target })).toBeNull()
       expect(press('r', { target })).toBeNull()
+      expect(press('s', { target })).toBeNull()
     }
     document.body.innerHTML = ''
   })
@@ -60,6 +68,7 @@ describe('stageKeyFor', () => {
       expect(press('PageUp', { target })).toEqual({ kind: 'previous' })
       expect(press('r', { target })).toBeNull()
       expect(press('7', { target })).toBeNull()
+      expect(press('m', { target })).toBeNull()
     }
     document.body.innerHTML = ''
   })

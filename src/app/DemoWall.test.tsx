@@ -24,7 +24,11 @@ function renderWall(): { store: DemoStore; container: HTMLElement } {
 
 const figure = (container: HTMLElement, view: string) => container.querySelector<HTMLElement>(`figure[data-view="${view}"]`)!
 const stripButtons = () => within(screen.getByRole('navigation', { name: 'Story beats' })).getAllByRole('button')
+const switcher = () => within(screen.getByRole('group', { name: 'Screen' }))
 const key = (k: string) => fireEvent.keyDown(window, { key: k })
+/** The views on show: the others are hidden. */
+const shown = (container: HTMLElement) =>
+  ['mother', 'circle', 'nurse'].filter((view) => !figure(container, view).classList.contains('hidden'))
 
 beforeEach(() => {
   localStorage.clear()
@@ -32,13 +36,22 @@ beforeEach(() => {
 })
 
 describe('DemoWall', () => {
-  it('shows the three devices, each in its own frame', () => {
+  it('keeps the three devices, each in its own frame, with one on the stage', () => {
     const { container } = renderWall()
     const titles = Array.from(container.querySelectorAll('iframe')).map((f) => f.title)
     expect(titles).toEqual(["Maya's phone", "Sam's phone", "Nurse Priya's screen"])
+    expect(shown(container)).toEqual(['mother'])
   })
 
-  it('has a strip of seven beats under the three parts, by name', () => {
+  it('has a screen switcher at the top: the three screens and all three', () => {
+    renderWall()
+    expect(switcher().getAllByRole('button').map((b) => b.getAttribute('data-screen'))).toEqual(['mother', 'circle', 'nurse', 'all'])
+    for (const name of ["Maya's phone", "Sam's phone", 'Nurse Priya', 'All three']) {
+      expect(switcher().getByRole('button', { name: new RegExp(name) })).toBeInTheDocument()
+    }
+  })
+
+  it('has a strip of seven beats after the three parts, by name', () => {
     renderWall()
     expect(stripButtons()).toHaveLength(7)
     const parts = Array.from(screen.getByRole('navigation', { name: 'Story beats' }).querySelectorAll('[data-part]'))
@@ -64,38 +77,68 @@ describe('DemoWall', () => {
     expect(container.querySelector('[data-cue="slides"]')).toBeNull()
   })
 
-  it('loads a beat: its scene, its caption, and the views with nothing to do dimmed', async () => {
+  it('opens each beat on the screen where its action is, the others off the stage', async () => {
     const { store, container } = renderWall()
-    fireEvent.click(stripButtons()[1]!)
-
-    await waitFor(() => expect(store.getSnapshot().scene?.id).toBe('bleeding'))
-    expect(stripButtons()[1]).toHaveAttribute('aria-current', 'step')
-    expect(stripButtons()[0]).not.toHaveAttribute('aria-current')
-    expect(await screen.findByText("She doesn't have to judge it herself")).toBeInTheDocument()
-    expect(figure(container, 'mother')).not.toHaveAttribute('data-dimmed')
-    expect(figure(container, 'circle')).toHaveAttribute('data-dimmed')
-    expect(figure(container, 'nurse')).toHaveAttribute('data-dimmed')
+    const opening = { 'check-in': 'mother', bleeding: 'mother', quiet: 'circle', 'low-mood': 'nurse', nurse: 'nurse', ask: 'mother', setup: 'nurse' }
+    for (const [i, [scene, view]] of Object.entries(opening).entries()) {
+      fireEvent.click(stripButtons()[i]!)
+      await waitFor(() => expect(store.getSnapshot().scene?.id).toBe(scene))
+      expect(stripButtons()[i]).toHaveAttribute('aria-current', 'step')
+      await waitFor(() => expect(shown(container)).toEqual([view]))
+      expect(switcher().getByRole('button', { pressed: true })).toHaveAttribute('data-screen', view)
+    }
+    expect(await screen.findByText('Her nurse sets her up in a minute')).toBeInTheDocument()
   })
 
-  it("follows the presenter's keys: next beat, enlarge, back to all three", async () => {
+  it('switches screens with one press or one key, and Esc goes back to the opening screen', async () => {
     const { store, container } = renderWall()
-    fireEvent.click(stripButtons()[1]!)
-    await waitFor(() => expect(store.getSnapshot().scene?.id).toBe('bleeding'))
-
-    key('ArrowRight')
+    fireEvent.click(stripButtons()[2]!)
     await waitFor(() => expect(store.getSnapshot().scene?.id).toBe('quiet'))
-    await waitFor(() => expect(stripButtons()[2]).toHaveAttribute('aria-current', 'step'))
+    await waitFor(() => expect(shown(container)).toEqual(['circle']))
 
-    key('7')
-    await waitFor(() => expect(store.getSnapshot().scene?.id).toBe('setup'))
+    fireEvent.click(switcher().getByRole('button', { name: /Nurse Priya/ }))
+    expect(shown(container)).toEqual(['nurse'])
 
-    key('f')
-    expect(figure(container, 'mother')).toHaveClass('hidden')
-    expect(figure(container, 'circle')).toHaveClass('hidden')
-    expect(figure(container, 'nurse')).not.toHaveClass('hidden')
+    key('m')
+    expect(shown(container)).toEqual(['mother'])
 
+    key('a')
+    expect(shown(container)).toEqual(['mother', 'circle', 'nurse'])
+    // In all three, the views with nothing to do in the beat are dimmed.
+    expect(figure(container, 'mother')).toHaveAttribute('data-dimmed')
+    expect(figure(container, 'circle')).not.toHaveAttribute('data-dimmed')
+
+    // A second A, or Esc, goes back to the screen the beat opens on.
+    key('a')
+    expect(shown(container)).toEqual(['circle'])
+    key('n')
     key('Escape')
-    for (const view of ['mother', 'circle', 'nurse']) expect(figure(container, view)).not.toHaveClass('hidden')
+    expect(shown(container)).toEqual(['circle'])
+
+    // The next beat opens on its own screen again.
+    key('s')
+    key('ArrowRight')
+    await waitFor(() => expect(store.getSnapshot().scene?.id).toBe('low-mood'))
+    await waitFor(() => expect(shown(container)).toEqual(['nurse']))
+  })
+
+  it('marks a screen off the stage when something reaches it, until it is shown', async () => {
+    const { store } = renderWall()
+    fireEvent.click(stripButtons()[3]!)
+    await waitFor(() => expect(store.getSnapshot().scene?.id).toBe('low-mood'))
+    const sam = () => switcher().getByRole('button', { name: /Sam's phone/ })
+    await waitFor(() => expect(switcher().getByRole('button', { pressed: true })).toHaveAttribute('data-screen', 'nurse'))
+    expect(sam()).not.toHaveAttribute('data-news')
+
+    // Her nurse nudges Sam: a text reaches his phone, which is not on show.
+    await act(() => store.sendCircleMessage({ motherId: 'mother-maya', memberId: 'circle-sam', reason: 'nurse-nudge', text: 'Hi Sam' }))
+    await waitFor(() => expect(sam()).toHaveAttribute('data-news'))
+    expect(sam()).toHaveAccessibleName(/something new/)
+
+    key('s')
+    expect(sam()).not.toHaveAttribute('data-news')
+    key('n')
+    expect(sam()).not.toHaveAttribute('data-news')
   })
 
   it('resets only on a second R', async () => {

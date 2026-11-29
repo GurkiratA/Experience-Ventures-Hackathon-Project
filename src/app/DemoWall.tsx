@@ -1,11 +1,13 @@
 import { Presentation } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { useLocation } from 'react-router'
 import { useDemoControls, useSnapshot } from '@/data'
-import { Logo, cx, useTheme } from '@/ui'
+import { cx, useTheme } from '@/ui'
 import { BEATS, VIEW_IDS, beatFor, startPathFor, type Beat, type ViewId } from './beats'
-import { BeatStrip, StageControls } from './DemoControls'
+import { useScreenNews } from './screenNews'
+import { BeatStrip, ScreenSwitcher, StageTools } from './DemoControls'
 import { prepareStageFrame } from './stageFrame'
-import { type StageKey, stageKeyFor } from './stageKeys'
+import { type StageKey, type StageScreen, stageKeyFor } from './stageKeys'
 import { useLoadBeat, useResetPress } from './stageHooks'
 import { BEZEL, type FrameBox, stageLayout } from './stageLayout'
 import { appStrings } from './strings'
@@ -14,10 +16,15 @@ import { usePageTitle } from './usePageTitle'
 const d = appStrings.demo
 const TITLES: Record<ViewId, string> = { mother: d.mother, circle: d.circle, nurse: d.nurse }
 
-/** Height of the name above each frame, gap included, in wall pixels. */
+/** Height of the name above each frame in "All three", gap included, in wall pixels. */
 const LABEL_HEIGHT = 40
 /** Used until the stage is measured (and in tests): the frame area of a 1920 x 1080 wall. */
-const UNMEASURED = { width: 1872, height: 908 }
+const UNMEASURED = { width: 1888, height: 940 }
+
+/** Set by `/` when it could not load beat 1 before opening the stage. */
+export interface StageEntryState {
+  startFailed?: boolean
+}
 
 function useElementSize(ref: RefObject<HTMLElement | null>) {
   const [size, setSize] = useState(UNMEASURED)
@@ -41,7 +48,7 @@ function StageFrame({
   box,
   dimmed,
   hidden,
-  enlarged,
+  labelled,
   onLabel,
   onKey,
 }: {
@@ -50,7 +57,8 @@ function StageFrame({
   box: FrameBox
   dimmed: boolean
   hidden: boolean
-  enlarged: boolean
+  /** All three: each frame has its name above it, which shows that screen alone. */
+  labelled: boolean
   onLabel: () => void
   onKey: (key: StageKey) => void
 }) {
@@ -62,17 +70,18 @@ function StageFrame({
       data-dimmed={dimmed || undefined}
       className={cx('flex min-w-0 shrink-0 flex-col items-center gap-2 transition-opacity duration-500', dimmed && 'opacity-35', hidden && 'hidden')}
     >
-      <figcaption className="flex h-8 items-center">
-        <button
-          type="button"
-          onClick={onLabel}
-          aria-pressed={enlarged}
-          title={enlarged ? d.shrink(title) : d.enlarge(title)}
-          className="rounded-button px-2 font-heading text-heading leading-none text-ink"
-        >
-          {title}
-        </button>
-      </figcaption>
+      {labelled && (
+        <figcaption className="flex h-8 items-center">
+          <button
+            type="button"
+            onClick={onLabel}
+            title={d.showScreen(d.screens[view])}
+            className="rounded-button px-2 font-heading text-heading leading-none text-ink"
+          >
+            {title}
+          </button>
+        </figcaption>
+      )}
       <div
         className={cx(
           'overflow-hidden bg-ground shadow-soft',
@@ -94,17 +103,33 @@ function StageFrame({
 }
 
 /**
- * `/demo`: the projector wall. Each view is the real route in its own frame, so the three talk
- * only through the store, as three devices would. The strip of beats loads each beat's starting
- * state and screen; within a beat the presenter taps the screens live.
+ * Keys typed into a screen that has gone off the stage would land in it unseen: when the focused
+ * frame is hidden, give the keys back to the stage.
+ */
+function useKeysFollowScreen(screen: StageScreen) {
+  useEffect(() => {
+    const focused = document.activeElement
+    if (focused instanceof HTMLIFrameElement && focused.getClientRects().length === 0) {
+      focused.blur()
+      window.focus()
+    }
+  }, [screen])
+}
+
+/**
+ * `/demo`: the projector stage. One screen holds the room at a time, large in the middle; the
+ * presenter switches screens and beats from one slim bar at the top, under which the beat's
+ * caption is the largest text. Each screen is the real route in its own frame, so the three talk
+ * only through the store, as three devices would; a screen off the stage keeps running.
  */
 export function DemoWall() {
-  usePageTitle(appStrings.home.views.demo.title)
+  usePageTitle(d.title)
   const { mode } = useTheme()
   const snapshot = useSnapshot()
   const { reset } = useDemoControls()
   const resetPress = useResetPress(reset)
   const beats = useLoadBeat()
+  const startFailed = (useLocation().state as StageEntryState | null)?.startFailed === true
   const beat = beatFor(snapshot.scene?.id)
   const loadedAt = snapshot.scene?.loadedAt ?? snapshot.seededAt
 
@@ -116,16 +141,18 @@ export function DemoWall() {
     return Object.fromEntries(VIEW_IDS.map((view) => [view, `${startPathFor(view, snapshot.scene?.id)}${q}`])) as Record<ViewId, string>
   })
 
-  // One view large in the middle, until the presenter goes back or loads another beat.
-  const [enlargedAt, setEnlargedAt] = useState<{ view: ViewId; loadedAt: string } | null>(null)
-  const enlarged = enlargedAt?.loadedAt === loadedAt ? enlargedAt.view : null
-  const toggle = (view: ViewId) => setEnlargedAt(enlarged === view ? null : { view, loadedAt })
+  // Each beat opens on the screen where its action is; the presenter's choice lasts until the next load.
+  const opening: ViewId = beat?.active[0] ?? 'mother'
+  const [chosen, setChosen] = useState<{ screen: StageScreen; loadedAt: string } | null>(null)
+  const screen: StageScreen = chosen?.loadedAt === loadedAt ? chosen.screen : opening
+  const show = (next: StageScreen) => setChosen({ screen: next === 'all' && screen === 'all' ? opening : next, loadedAt })
+  const focus = screen === 'all' ? null : screen
+  const news = useScreenNews(snapshot, focus ? [focus] : VIEW_IDS)
+  useKeysFollowScreen(screen)
 
   const stageRef = useRef<HTMLDivElement>(null)
   const size = useElementSize(stageRef)
-  const layout = stageLayout(size.width, size.height - LABEL_HEIGHT, enlarged)
-  // An enlarged phone takes the full height; its caption moves beside it.
-  const captionBeside = enlarged !== null && enlarged !== 'nurse'
+  const layout = stageLayout(size.width, size.height - (focus ? 0 : LABEL_HEIGHT), focus)
 
   const go = (target: Beat | undefined) => {
     if (target) void beats.load(target)
@@ -139,10 +166,10 @@ export function DemoWall() {
         return go(BEATS[index - 1])
       case 'beat':
         return go(BEATS[key.number - 1])
-      case 'enlarge':
-        return toggle(beat?.active[0] ?? 'mother')
-      case 'shrink':
-        return setEnlargedAt(null)
+      case 'screen':
+        return show(key.screen)
+      case 'opening':
+        return setChosen(null)
       case 'reset':
         return void resetPress.press()
     }
@@ -165,69 +192,56 @@ export function DemoWall() {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [])
 
-  const caption = beat && (
-    <div key={beat.scene} className={cx('flex flex-col', captionBeside ? 'gap-6' : 'items-center gap-1.5')}>
-      <p
-        aria-live="polite"
-        className={cx('font-heading text-ink', captionBeside ? 'text-[56px] leading-[1.1] text-balance' : 'text-[44px] leading-none')}
-      >
-        {beat.caption}
-      </p>
-      {/* After a part's last beat: a quiet cue to go back to the slides. Nothing to press. */}
-      {beat.endsPart && (
-        <p data-cue="slides" className="flex items-center gap-1.5 text-small font-semibold text-muted">
-          <Presentation aria-hidden="true" size={16} className="shrink-0" />
-          {d.backToSlides}
-        </p>
-      )}
-    </div>
-  )
+  const failed = beats.failed?.number ?? (startFailed && !beat ? 1 : null)
 
   return (
-    <main className="relative flex h-dvh flex-col overflow-hidden bg-ground font-body text-ink">
-      {!captionBeside && (
-        <header className="grid h-[84px] shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-6 px-6">
-          <h1>
-            <Logo height={30} />
-          </h1>
-          <div className="text-center">{caption}</div>
-        </header>
-      )}
+    <main className="flex h-dvh flex-col overflow-hidden bg-ground font-body text-ink">
+      <header className="flex shrink-0 flex-col gap-1 px-4 pt-3">
+        <div className="flex items-center justify-between gap-4">
+          <BeatStrip current={beat?.scene} onPick={go} />
+          <div className="flex shrink-0 items-center gap-3">
+            <ScreenSwitcher current={screen} news={news} onPick={show} />
+            <StageTools reset={resetPress} />
+          </div>
+        </div>
+        <div className="grid min-h-16 grid-cols-[1fr_auto_1fr] items-center gap-6">
+          <div>
+            {failed && (
+              <p role="alert" className="text-small font-semibold text-urgent">
+                {d.beatFailed(failed)}
+              </p>
+            )}
+          </div>
+          <p key={beat?.scene} aria-live="polite" data-caption className="text-center font-heading text-[44px] leading-none text-ink">
+            {beat?.caption}
+          </p>
+          <div>
+            {/* After a part's last beat: a quiet cue to go back to the slides. Nothing to press. */}
+            {beat?.endsPart && (
+              <p data-cue="slides" className="flex items-center gap-1.5 text-lead font-semibold text-muted">
+                <Presentation aria-hidden="true" size={20} className="shrink-0" />
+                {d.backToSlides}
+              </p>
+            )}
+          </div>
+        </div>
+      </header>
 
-      <div ref={stageRef} className={cx('flex min-h-0 flex-1 items-start justify-center gap-6 px-6', captionBeside && 'pt-4')}>
+      <div ref={stageRef} className="flex min-h-0 flex-1 items-start justify-center gap-6 px-4 pb-4">
         {VIEW_IDS.map((view) => (
           <StageFrame
             key={view}
             view={view}
             src={sources[view]}
             box={layout[view]}
-            dimmed={!enlarged && !!beat && !beat.active.includes(view)}
-            hidden={enlarged !== null && enlarged !== view}
-            enlarged={enlarged === view}
-            onLabel={() => toggle(view)}
+            dimmed={!focus && !!beat && !beat.active.includes(view)}
+            hidden={focus !== null && focus !== view}
+            labelled={!focus}
+            onLabel={() => show(view)}
             onKey={frameKey}
           />
         ))}
       </div>
-
-      {captionBeside && (
-        <div className="pointer-events-none absolute inset-y-0 left-0 flex w-[calc(50%-300px)] flex-col justify-center gap-8 pr-10 pl-12">
-          <h1>
-            <Logo height={30} />
-          </h1>
-          {caption}
-        </div>
-      )}
-
-      <footer className="flex h-14 shrink-0 items-center justify-between gap-4 px-6">
-        <BeatStrip current={beat?.scene} onPick={go} />
-        {beats.failed && (
-          <p role="alert" className="text-small font-semibold text-urgent">
-            {d.beatFailed(beats.failed.number)}
-          </p>
-        )}
-        <StageControls reset={resetPress} />
-      </footer>
     </main>
   )
 }
