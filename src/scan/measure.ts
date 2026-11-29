@@ -3,7 +3,7 @@ import { CARD_MM, type ClotStep } from './cardGeometry'
 import { type CardFix, findCard } from './findCard'
 import { type Point, applyHomography, areaScale } from './homography'
 import { clotNearEdge, clotStepFor, padFillFor, padNearEdge } from './steps'
-import { type RgbaImage, diameter, labelComponents, polygonArea, regionStats, simplifyClosed, smoothRgb, traceOuter } from './vision'
+import { type RgbaImage, diameter, labelComponents, openMask, polygonArea, regionStats, simplifyClosed, smoothRgb, traceOuter } from './vision'
 
 /**
  * Measuring a clot or a pad from one photo taken beside the printed card. Plain
@@ -19,15 +19,20 @@ export type ScanProblem =
   | 'no-card'
   /** Nothing red beside the card. */
   | 'nothing'
-  /** The clot or pad runs off the edge of the photo. */
+  /** The red runs off the edge of the photo. */
   | 'cut-off'
+  /** The red touches the card or the gap round it. */
+  | 'touches-card'
+  /** The red is too far from the card to measure. */
+  | 'too-far'
+  /** A stain on white that does not close into a pad: the pad runs off the photo. */
+  | 'pad-cut-off'
   /**
-   * Red on a white surface with no edge between: a clot on white tile, or a stain on a pad
-   * lying on a white sheet, look the same, so it is not measured. She can move it onto
-   * something darker.
+   * A stain on a pad that lies on something as white as the pad, so the pad's outline is
+   * not found and its stained share is unknown. She chooses the pad picture by hand.
    */
-  | 'on-white'
-  /** Something is there but it does not measure cleanly (touching the card, odd shape). */
+  | 'pad-on-white'
+  /** Something red, but neither a clot's shape nor on a pad: she answers by hand. */
   | 'unclear'
 
 export interface ClotReading {
@@ -69,8 +74,11 @@ const MIN_RED_MM2 = 3
 const CARD_MARGIN_MM = 4
 /** A pad's plausible area, in mm² (a liner to an overnight pad). */
 const PAD_AREA_MM2 = { min: 2500, max: 90_000 }
-/** A pad is long and narrow: longest width² / area at least this (a square is 2). */
-const PAD_ELONGATION = 2.3
+/**
+ * A pad is long and narrow: longest width² / area at least this. A square is 2, a letter
+ * sheet 2.06, a pad opened flat with its wings out about 2.3, a pad without wings 3 or more.
+ */
+const PAD_ELONGATION = 2.2
 /** A clot's area at least this share of a circle as wide as its longest width. */
 const CLOT_FILL = 0.25
 const CLOT_MAX_MM = 150
@@ -122,21 +130,32 @@ export function measurePhoto(img: RgbaImage): ScanResult {
   if (mainMm2 < MIN_RED_MM2) return fail('nothing')
   if (rs.border[main]) return fail('cut-off')
   const centre = applyHomography(fix.toCard, { x: rs.cx[main]!, y: rs.cy[main]! })
-  if (Math.hypot(centre.x - CARD_MM.width / 2, centre.y - CARD_MM.height / 2) > MAX_REACH_MM) return fail('unclear')
+  if (Math.hypot(centre.x - CARD_MM.width / 2, centre.y - CARD_MM.height / 2) > MAX_REACH_MM) return fail('too-far')
 
   const inMain = (x: number, y: number) => x >= 0 && y >= 0 && x < w && y < h && reds.labels[y * w + x] === main
-  if (touches(inMain, rs, main, (x, y) => px.blocked[y * w + x] === 1)) return fail('unclear')
+  if (touches(inMain, rs, main, (x, y) => px.blocked[y * w + x] === 1)) return fail('touches-card')
 
   const pad = findPad(img, fix, px, reds.labels, main, rs)
   if (pad.kind === 'pad') {
     const status = padNearEdge(pad.reading.share) ? 'unsure' : 'measured'
     return { status, reading: pad.reading, card }
   }
-  if (pad.kind === 'on-white') return fail('on-white')
-
   const clot = measureClot(fix, inMain, rs, main)
-  if (!clot) return fail('unclear')
-  return { status: clotNearEdge(clot.longestMm) ? 'unsure' : 'measured', reading: clot, card }
+  const asClot = (c: ClotReading): ScanResult => ({ status: clotNearEdge(c.longestMm) ? 'unsure' : 'measured', reading: c, card })
+  if (pad.kind === 'open') {
+    // Pale surface all round that never closes. On grey it is the surface, not a pad: a
+    // clot's shape is a clot, anything else a pad running off the photo. On white it is a
+    // clot on a plate or counter, or a stain on a pad that runs off the photo or lies on
+    // something as white as itself: only a clot's shape on white smooth enough to be
+    // plainly not a pad is measured as a clot; otherwise she chooses the pad picture.
+    if (!pad.bright) return clot ? asClot(clot) : fail('pad-cut-off')
+    const smooth = fix.pxPerMm >= ROUGH_MIN_PX_PER_MM && pad.roughness < SMOOTH_WHITE
+    if (clot && smooth && clot.longestMm <= CLOT_ON_WHITE_MAX_MM) return asClot(clot)
+    // The card lies on the same surface: white round the card means a pad on white,
+    // anything else a pad running off the photo.
+    return fail(whiteAroundCard(px, fix, w, h) ? 'pad-on-white' : 'pad-cut-off')
+  }
+  return clot ? asClot(clot) : fail('unclear')
 }
 
 interface PixelClasses {
@@ -144,6 +163,12 @@ interface PixelClasses {
   red: Uint8Array
   /** Pale red: where a stain fades into the pad's white. */
   pink: Uint8Array
+  /**
+   * Orange-red, like ketchup or a stain drying at its edge. Wood and skin can look the
+   * same, so it only ever joins a red stain it touches, and only when the whole stain
+   * closes clear of the photo's edge and the card (findPad). 1 = strong, 2 = pale.
+   */
+  warm: Uint8Array
   /** Near-colourless and not dark, like paper or a pad. */
   neutral: Uint8Array
   /** Brightness against the card's paper: 0 to 1.7 stored as 0 to 255. */
@@ -154,6 +179,22 @@ interface PixelClasses {
 
 /** `value` units: the card's paper is VALUE_WHITE. */
 const VALUE_WHITE = 150
+/** Roughness compares each white pixel with the pixels this far around it, in mm (a pad's embossing). */
+const ROUGH_STEP_MM = 1.2
+/**
+ * White beside a stain this smooth or smoother is a plate, a counter or tile, not a pad.
+ * Measured: generated clots on a white counter or tile 0.003 to 0.006; generated pads 0.0085
+ * (a drawn pad, smoother than any real one) to 0.048; a real pad on a white table (IMG_1258) 0.027.
+ */
+const SMOOTH_WHITE = 0.0075
+/** On white, red longer than this is more likely a stain on a pad than a clot, in mm. */
+const CLOT_ON_WHITE_MAX_MM = 80
+/** Below this many pixels per mm a pad's embossing is too fine to see, so white never counts as smooth. */
+const ROUGH_MIN_PX_PER_MM = 2.5
+/** White this many mm across or narrower, like flecks in a carpet, is not a pad's white. */
+const SOLID_MM = 0.6
+/** Orange-red up to this hue (degrees) can join a stain: ketchup reads 15 to 28. */
+const WARM_HUE_MAX = 32
 
 /**
  * Colours are read against the card's own paper, so warm lamps, cool daylight and
@@ -166,6 +207,7 @@ export function pixelClasses(img: RgbaImage, fix: CardFix): PixelClasses {
   const n = w * h
   const red = new Uint8Array(n)
   const pink = new Uint8Array(n)
+  const warm = new Uint8Array(n)
   const neutral = new Uint8Array(n)
   const value = new Uint8Array(n)
   const blocked = new Uint8Array(n)
@@ -212,6 +254,9 @@ export function pixelClasses(img: RgbaImage, fix: CardFix): PixelClasses {
             pink[i] = 1
             continue
           }
+        } else if (hue > 15 && hue <= WARM_HUE_MAX && s >= 0.25 && max >= 0.35) {
+          warm[i] = s >= 0.45 ? 1 : 2
+          continue
         }
       }
       // Clipped to white by the camera: its true colour is lost, but it is white.
@@ -219,7 +264,31 @@ export function pixelClasses(img: RgbaImage, fix: CardFix): PixelClasses {
       if ((s <= 0.12 || clipped) && max >= 0.4) neutral[i] = 1
     }
   }
-  return { red, pink, neutral, value, blocked }
+  // A pad's white is solid; carpet, towel loops and wood grain are only flecked with white.
+  // Keep the solid white only, so the pad cannot be followed out across a flecked surface.
+  const solid = openMask(neutral, w, h, Math.max(1, Math.round(fix.pxPerMm * SOLID_MM)))
+  return { red, pink, warm, neutral: solid, value, blocked }
+}
+
+/** Whether the surface just round the card is white (most of a ring 6 to 14 mm out from the card). */
+function whiteAroundCard(px: PixelClasses, fix: CardFix, w: number, h: number): boolean {
+  let seen = 0
+  let white = 0
+  for (const out of [CARD_MARGIN_MM + 2, CARD_MARGIN_MM + 6, CARD_MARGIN_MM + 10]) {
+    const W = CARD_MM.width + 2 * out
+    const H = CARD_MM.height + 2 * out
+    for (let t = 0; t < 2 * (W + H); t += 2) {
+      const p =
+        t < W ? { x: t - out, y: -out } : t < W + H ? { x: W - out, y: t - W - out } : t < 2 * W + H ? { x: 2 * W + H - t - out, y: H - out } : { x: -out, y: 2 * (W + H) - t - out }
+      const q = applyHomography(fix.toImage, p)
+      const x = Math.round(q.x)
+      const y = Math.round(q.y)
+      if (x < 0 || y < 0 || x >= w || y >= h) continue
+      seen++
+      if (px.neutral[y * w + x] && px.value[y * w + x]! >= VALUE_WHITE * 0.75) white++
+    }
+  }
+  return seen > 0 && white >= seen * 0.6
 }
 
 function insideEdges(edges: { ax: number; ay: number; dx: number; dy: number }[], x: number, y: number): boolean {
@@ -250,7 +319,11 @@ function touches(
   return false
 }
 
-type PadSearch = { kind: 'pad'; reading: PadReading } | { kind: 'not-a-pad' } | { kind: 'on-white' }
+type PadSearch =
+  | { kind: 'pad'; reading: PadReading }
+  | { kind: 'not-a-pad' }
+  /** White round the stain that runs off the photo; `bright` when as white as paper. */
+  | { kind: 'open'; roughness: number; bright: boolean }
 
 /** Brightest share of the white that touches the stain, taken as the pad's own white. */
 const PAD_LEVEL_QUANTILE = 0.8
@@ -273,34 +346,15 @@ function findPad(img: RgbaImage, fix: CardFix, px: PixelClasses, redLabels: Int3
   // The pad's white: the brightest of the colourless pixels just outside the stain's faded
   // edge. A stain can fade into the pad over many pixels, so walk out through the pale red
   // first and take the white that borders it, however wide the fade.
-  const edge = new Uint8Array(w * h)
-  const walk = new Int32Array(w * h)
-  let wHead = 0
-  let wTail = 0
-  for (let y = rs.minY[main]!; y <= rs.maxY[main]!; y++)
-    for (let x = rs.minX[main]!; x <= rs.maxX[main]!; x++) {
-      const i = y * w + x
-      if (redLabels[i] === main) {
-        edge[i] = 1
-        walk[wTail++] = i
-      }
-    }
-  const touching: number[] = []
-  while (wHead < wTail) {
-    const i = walk[wHead++]!
-    const x = i % w
-    if (x === 0 || x === w - 1 || i < w || i >= w * (h - 1)) continue
-    for (const j of [i - 1, i + 1, i - w, i + w]) {
-      if (edge[j] || px.blocked[j]) continue
-      if (px.pink[j]) {
-        edge[j] = 1
-        walk[wTail++] = j
-      } else if (px.neutral[j]) {
-        edge[j] = 2
-        touching.push(px.value[j]!)
-      }
-    }
+  // Orange joins the stain only if the stain then closes clear of the photo's edge and the
+  // card: orange that runs on is the surface (a wooden table), so walk again without it.
+  let warm = px.warm
+  let walked = walkStain(px, warm, redLabels, main, rs, w, h)
+  if (walked.open) {
+    warm = new Uint8Array(w * h)
+    walked = walkStain(px, warm, redLabels, main, rs, w, h)
   }
+  const { edge, touching } = walked
   if (touching.length < 12) return { kind: 'not-a-pad' }
   touching.sort((a, b) => a - b)
   const padLevel = touching[Math.floor(touching.length * PAD_LEVEL_QUANTILE)]!
@@ -337,11 +391,12 @@ function findPad(img: RgbaImage, fix: CardFix, px: PixelClasses, redLabels: Int3
       leaked = true
       break
     }
-    const fromStain = px.red[i] === 1 || px.pink[i] === 1
+    const fromStain = px.red[i] === 1 || px.pink[i] === 1 || warm[i]! > 0
     const v = px.value[i]!
     for (const j of [i - 1, i + 1, i - w, i + w]) {
       if (region[j] || px.blocked[j]) continue
-      let ok = px.red[j] === 1 || px.pink[j] === 1
+      // Orange joins only from the stain: from the pad's white it would be the table beside it.
+      let ok = px.red[j] === 1 || px.pink[j] === 1 || (fromStain && warm[j]! > 0 && edge[j] === 1)
       if (!ok && px.neutral[j]) {
         const vj = px.value[j]!
         ok = fromStain ? vj >= entry : Math.abs(vj - v) <= v * PAD_STEP && vj >= padLevel * PAD_FLOOR
@@ -353,10 +408,15 @@ function findPad(img: RgbaImage, fix: CardFix, px: PixelClasses, redLabels: Int3
     }
   }
   // No closed pad around a stain on white: a white surface, or a pad running off the photo.
-  if (leaked) return padLevel >= VALUE_WHITE * 0.75 ? { kind: 'on-white' } : { kind: 'not-a-pad' }
+  if (leaked) {
+    const r = roughness(px, edge, w, h, fix.pxPerMm, padLevel, { x: rs.cx[main]!, y: rs.cy[main]! })
+    return { kind: 'open', roughness: r, bright: padLevel >= VALUE_WHITE * 0.75 }
+  }
   if (tail - stainPixels < 12) return { kind: 'not-a-pad' } // nothing white around it
 
   fillHoles(region, w, minX, maxX, minY, maxY)
+  // The stain is everything red, orange or pink on the pad, however many patches.
+  const stain = new Uint8Array(w * h)
   let padMm2 = 0
   let stainMm2 = 0
   for (let y = minY; y <= maxY; y++)
@@ -365,8 +425,10 @@ function findPad(img: RgbaImage, fix: CardFix, px: PixelClasses, redLabels: Int3
       if (!region[i]) continue
       const a = areaScale(fix.toCard, x, y)
       padMm2 += a
+      if (px.red[i] || warm[i] || px.pink[i]) stain[i] = 1
       if (px.red[i]) stainMm2 += a
-      else if (px.pink[i]) stainMm2 += a / 2
+      else if (warm[i] === 1) stainMm2 += a
+      else if (px.pink[i] || warm[i]) stainMm2 += a / 2
     }
   if (padMm2 < PAD_AREA_MM2.min || padMm2 > PAD_AREA_MM2.max) return { kind: 'not-a-pad' }
 
@@ -384,9 +446,100 @@ function findPad(img: RgbaImage, fix: CardFix, px: PixelClasses, redLabels: Int3
       share,
       fill: padFillFor(share),
       padOutline: simplifyClosed(outline, 1.2),
-      stainOutlines: stainOutlines(redLabels, rs, region, w, h, fix),
+      stainOutlines: stainOutlines(stain, w, h, fix),
     },
   }
+}
+
+/**
+ * How rough the white just beside a stain is: the mean brightness difference between
+ * each white pixel 1 to 6 mm from the stain and the pixels half a millimetre around it,
+ * as a share of the white's brightness, on whichever of eight sides round the stain is
+ * roughest. A plate, a counter or tile is smooth; a pad's fibres and embossing are not,
+ * and a stain on a pad has pad on at least one side, however much of the pad it covers.
+ */
+function roughness(px: PixelClasses, edge: Uint8Array, w: number, h: number, pxPerMm: number, level: number, centre: Point): number {
+  const reach = Math.max(2, Math.round(6 * pxPerMm))
+  const near = Math.max(1, Math.round(pxPerMm))
+  const k = Math.max(1, Math.round(ROUGH_STEP_MM * pxPerMm))
+  const dist = new Int32Array(w * h).fill(-1)
+  const queue = new Int32Array(w * h)
+  let tail = 0
+  for (let i = 0; i < w * h; i++)
+    if (edge[i] === 1) {
+      dist[i] = 0
+      queue[tail++] = i
+    }
+  const sum = new Float64Array(8)
+  const count = new Float64Array(8)
+  for (let head = 0; head < tail; head++) {
+    const i = queue[head]!
+    const d = dist[i]!
+    const x = i % w
+    const y = (i - x) / w
+    const inside = x >= k && y >= k && x < w - k && y < h - k
+    if (d >= near && inside && px.neutral[i] && px.neutral[i - k] && px.neutral[i + k] && px.neutral[i - k * w] && px.neutral[i + k * w]) {
+      const v = px.value[i]!
+      const around = (px.value[i - k]! + px.value[i + k]! + px.value[i - k * w]! + px.value[i + k * w]!) / 4
+      const side = Math.floor(((Math.atan2(y - centre.y, x - centre.x) + Math.PI) / (2 * Math.PI)) * 8) % 8
+      sum[side]! += Math.abs(v - around)
+      count[side]!++
+    }
+    if (d >= reach || x === 0 || y === 0 || x === w - 1 || y === h - 1) continue
+    for (const j of [i - 1, i + 1, i - w, i + w]) {
+      if (dist[j]! >= 0 || px.blocked[j]) continue
+      dist[j] = d + 1
+      queue[tail++] = j
+    }
+  }
+  let roughest = 0
+  for (let k8 = 0; k8 < 8; k8++) if (count[k8]! >= 40) roughest = Math.max(roughest, sum[k8]! / count[k8]! / level)
+  return roughest
+}
+
+/**
+ * Walks out from the stain's red through pale red and orange to the white that borders it.
+ * `edge` marks the stain 1 and the bordering white 2; `open` when the stain reaches the
+ * photo's edge or the card.
+ */
+function walkStain(px: PixelClasses, warm: Uint8Array, redLabels: Int32Array, main: number, rs: ReturnType<typeof regionStats>, w: number, h: number) {
+  const edge = new Uint8Array(w * h)
+  const walk = new Int32Array(w * h)
+  let head = 0
+  let tail = 0
+  for (let y = rs.minY[main]!; y <= rs.maxY[main]!; y++)
+    for (let x = rs.minX[main]!; x <= rs.maxX[main]!; x++) {
+      const i = y * w + x
+      if (redLabels[i] === main) {
+        edge[i] = 1
+        walk[tail++] = i
+      }
+    }
+  const touching: number[] = []
+  let open = false
+  while (head < tail) {
+    const i = walk[head++]!
+    const x = i % w
+    if (x === 0 || x === w - 1 || i < w || i >= w * (h - 1)) {
+      open = true
+      continue
+    }
+    for (const j of [i - 1, i + 1, i - w, i + w]) {
+      if (edge[j]) continue
+      if (px.blocked[j]) {
+        open = true
+        continue
+      }
+      if (px.pink[j] || warm[j] || px.red[j]) {
+        edge[j] = 1
+        walk[tail++] = j
+      } else if (px.neutral[j]) {
+        edge[j] = 2
+        touching.push(px.value[j]!)
+      }
+    }
+  }
+  return { edge, touching, open }
 }
 
 /** Marks every pixel enclosed by the region as part of it. */
@@ -428,18 +581,19 @@ function firstIn(mask: Uint8Array, w: number, minX: number, maxX: number, minY: 
   return { x: minX, y: minY }
 }
 
-/** Outlines of the red regions inside the pad, largest first (at most six). */
-function stainOutlines(labels: Int32Array, rs: ReturnType<typeof regionStats>, region: Uint8Array, w: number, h: number, fix: CardFix): Point[][] {
-  const inside: number[] = []
-  for (let l = 1; l < rs.area.length; l++) {
-    if (!rs.area[l] || rs.first[l]! < 0 || !region[rs.first[l]!]) continue
-    if (rs.area[l]! * areaScale(fix.toCard, rs.cx[l]!, rs.cy[l]!) >= MIN_RED_MM2) inside.push(l)
+/** Outlines of the stain's patches on the pad, largest first (at most six). */
+function stainOutlines(stain: Uint8Array, w: number, h: number, fix: CardFix): Point[][] {
+  const labels = labelComponents(stain, w, h, true)
+  const rs = regionStats(labels, w, h)
+  const patches: number[] = []
+  for (let l = 1; l <= labels.count; l++) {
+    if (rs.area[l]! * areaScale(fix.toCard, rs.cx[l]!, rs.cy[l]!) >= MIN_RED_MM2) patches.push(l)
   }
-  inside.sort((a, b) => rs.area[b]! - rs.area[a]!)
-  return inside.slice(0, 6).map((l) => {
+  patches.sort((a, b) => rs.area[b]! - rs.area[a]!)
+  return patches.slice(0, 6).map((l) => {
     const first = rs.first[l]!
     const start = { x: first % w, y: Math.floor(first / w) }
-    const inL = (x: number, y: number) => x >= 0 && y >= 0 && x < w && y < h && labels[y * w + x] === l
+    const inL = (x: number, y: number) => x >= 0 && y >= 0 && x < w && y < h && labels.labels[y * w + x] === l
     return simplifyClosed(traceOuter(inL, start), 1)
   })
 }

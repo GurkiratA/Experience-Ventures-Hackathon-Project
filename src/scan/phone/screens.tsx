@@ -6,7 +6,7 @@ import { CheckStep } from '@/mother/CheckStep'
 import { MeasuredPhoto } from '@/scan/MeasuredPhoto'
 import type { ScanSample } from '@/scan/samples'
 import type { PhotoScan } from '@/scan/scanPhoto'
-import { scanStrings as s } from '../strings'
+import { BY_HAND_FIRST, scanStrings as s } from '../strings'
 import { ByHandLink, PhotoButton, PhotoChoice, PhotoThumb, SampleRow } from './controls'
 import { HowToPicture } from './HowToPicture'
 import './measuring.css'
@@ -139,7 +139,10 @@ export function MeasuredStep({
   )
 }
 
-/** The photo could not be measured: say why in a few words, then retake or answer by hand. */
+/**
+ * The photo could not be measured: say what to change in a few words, then retake or
+ * answer by hand. When a retake is unlikely to help, answering by hand is the main button.
+ */
 export function ScanFailedStep({
   frame,
   scan,
@@ -155,8 +158,17 @@ export function ScanFailedStep({
     <CheckStep {...frame} question={s.problem[scan.problem]} picture={<PhotoThumb photo={scan.photo} />} fill>
       <PhotoScreen picture={<HowToPanel />}>
         <SampleRow onSample={onSample} />
-        <PhotoButton label={s.retake} icon={Camera} onFile={onFile} />
-        <ByHandLink label={s.answerByHand} />
+        {BY_HAND_FIRST.includes(scan.problem) ? (
+          <>
+            <ByHandLink label={s.answerByHand} primary />
+            <PhotoButton label={s.retake} icon={Camera} onFile={onFile} quiet />
+          </>
+        ) : (
+          <>
+            <PhotoButton label={s.retake} icon={Camera} onFile={onFile} />
+            <ByHandLink label={s.answerByHand} />
+          </>
+        )}
       </PhotoScreen>
     </CheckStep>
   )

@@ -23,7 +23,7 @@ import { blob, rng, valueNoise } from './synth'
 
 type Rgb = [number, number, number]
 
-export type Surface = 'wood' | 'darkWood' | 'bedsheet' | 'tile' | 'towel' | 'redTowel'
+export type Surface = 'wood' | 'darkWood' | 'bedsheet' | 'tile' | 'towel' | 'redTowel' | 'carpet' | 'whiteCounter' | 'slate'
 
 export interface PhoneCamera {
   /** Degrees the phone leans away from straight down. */
@@ -69,6 +69,8 @@ export type PhoneObject =
       rim?: number
       /** Number of small wet glints. */
       glints?: number
+      /** Blood (default), ketchup (orange-red) or jam (dark berry red): the demo's stand-ins. */
+      look?: 'blood' | 'ketchup' | 'jam'
     }
   | { kind: 'disc'; at: Point; /** Long and short diameters, mm. */ w: number; h: number; turn: number; colour: Rgb }
   | {
@@ -81,8 +83,22 @@ export type PhoneObject =
       seed: number
       /** Width of the stain's fade into the pad, mm. */
       feather?: number
-      /** Stain colour at its edge (the core is darker). */
+      /** Stain colour at its edge (the core is darker). Overrides `look`. */
       stain?: Rgb
+      /** What the stain is: blood (default), ketchup (orange-red with a thin see-through tail) or dried blood (dark brown). */
+      look?: 'blood' | 'ketchup' | 'dried'
+      /** The stain's shape: one blob (default), a thick line, a zigzag, three separate patches, or a blob running to the pad's edge. */
+      shape?: 'blob' | 'line' | 'zigzag' | 'patches' | 'edge'
+      /** Wet and glossy: small white highlights on the stain. */
+      gloss?: boolean
+      /** Wings spread out at the middle, with a crease where they fold. */
+      wings?: boolean
+      /** Top sheet: white (default), off-white, or white with pale blue dots printed on the core. */
+      top?: 'white' | 'cream' | 'printed'
+      /** Embossed channels: an oval round the core and two lines along it, in shadow. */
+      channels?: boolean
+      /** The opened wrapper lying under the pad, its colour. */
+      wrapper?: Rgb
     }
 
 export interface PhoneShot {
@@ -100,6 +116,8 @@ export interface PhoneShot {
   greyscale?: boolean
   /** A finger lying over the card's edge: the tip's position and the direction the finger comes from. */
   finger?: { tip: Point; from: number; tone: 'light' | 'dark' }
+  /** A plate on the table under the object: its centre and radius in mm, and its colour. */
+  plate?: { at: Point; radiusMm: number; colour: Rgb }
   /** Scraps of paper on the card, rectangles in card mm (to cover a mark). */
   covers?: { x: number; y: number; w: number; h: number }[]
   /** The card's right edge lifts off the table, bending round a cylinder of this radius from `startMm` across. */
@@ -247,6 +265,27 @@ function surfacePaint(kind: Surface, seed: number): (x: number, y: number) => Rg
         return [238 * t, 238 * t, 234 * t]
       }
     }
+    case 'carpet':
+      return (x, y) => {
+        // Grey loop carpet flecked with beige, like a hotel or office floor.
+        const fleck = n1(x / 1.3, y / 1.3)
+        const tuft = 0.85 + 0.3 * n2(x / 0.5, y / 0.5)
+        const patch = 0.9 + 0.2 * n3(x / 120, y / 120)
+        const c: Rgb = fleck > 0.62 ? [196, 184, 166] : fleck < 0.3 ? [58, 56, 56] : [112, 108, 104]
+        return [c[0] * tuft * patch, c[1] * tuft * patch, c[2] * tuft * patch]
+      }
+    case 'whiteCounter':
+      return (x, y) => {
+        // Smooth white laminate: barely any texture.
+        const t = 0.97 + 0.03 * n1(x / 90, y / 90)
+        return [240 * t, 240 * t, 237 * t]
+      }
+    case 'slate':
+      return (x, y) => {
+        // A dark grey stoneware plate or slate board.
+        const t = 0.9 + 0.1 * n1(x / 20, y / 20) + 0.04 * (n2(x / 0.6, y / 0.6) - 0.5)
+        return [50 * t, 50 * t, 56 * t]
+      }
     case 'towel':
     case 'redTowel': {
       // Terry towel in wide stripes, with loop texture.
@@ -291,6 +330,8 @@ function clotPaint(o: Extract<PhoneObject, { kind: 'clot' }>): ObjectPaint {
   const r = rng(o.seed + 5)
   const glints = Array.from({ length: o.glints ?? 3 }, () => ({ u: (r() - 0.5) * 1.1, v: (r() - 0.5) * 1.1, s: 0.04 + r() * 0.06 }))
   const rim = o.rim ?? 0.4
+  const look: [Rgb, Rgb] =
+    o.look === 'ketchup' ? [[170, 34, 18], [212, 74, 32]] : o.look === 'jam' ? [[96, 8, 26], [150, 18, 40]] : [[84, 6, 16], [146, 20, 30]]
   return {
     truth: { longestMm: o.longestMm },
     at: (x, y) => {
@@ -303,7 +344,7 @@ function clotPaint(o: Extract<PhoneObject, { kind: 'clot' }>): ObjectPaint {
       if (rr > edge) return null
       const depth = rr / edge
       // Dark core, redder edge, a translucent rim the last `rim` mm.
-      let c = mix([84, 6, 16], [146, 20, 30], depth ** 2)
+      let c = mix(look[0], look[1], depth ** 2)
       for (const g of glints) {
         const d = Math.hypot(u - g.u * edge, v - g.v * edge) / g.s
         if (d < 1) c = mix(c, [240, 214, 216], (1 - d) ** 1.5)
@@ -342,22 +383,72 @@ function padPaint(o: Extract<PhoneObject, { kind: 'pad' }>): ObjectPaint {
   }
   const halfL = o.length / 2
   const halfW = o.width / 2
-  const padHalfWidth = (v: number) => {
+  const coreHalfWidth = (v: number) => {
     if (Math.abs(v) > halfL) return -1
     const waist = 1 - 0.12 * Math.cos((Math.PI * v) / halfL) ** 2
     const endTaper = Math.sqrt(Math.max(0, 1 - Math.max(0, (Math.abs(v) - (halfL - halfW)) / halfW) ** 2))
     return halfW * waist * endTaper
   }
-  const inPad = (u: number, v: number) => Math.abs(u) <= padHalfWidth(v)
-  const shape = blob(o.seed, 2.6)
-  const stainAt = (u: number, v: number, s: number) => {
-    const du = u / s
-    const dv = v / s
-    return Math.hypot(du, dv) <= shape(Math.atan2(dv, du) + Math.PI / 2)
+  // Wings: flaps over the middle third, reaching out half the pad's width on each side, rounded.
+  const wingHalf = o.length * 0.17
+  const wingOut = o.width * 0.5
+  const wingHalfWidth = (v: number) => {
+    const t = Math.abs(v) / wingHalf
+    return o.wings && t < 1 ? halfW * 0.9 + wingOut * Math.sqrt(1 - t * t) : -1
   }
+  const halfWidth = (v: number) => Math.max(coreHalfWidth(v), wingHalfWidth(v))
+  const inPad = (u: number, v: number) => Math.abs(u) <= halfWidth(v)
+
+  // The stain as a signed distance in mm (negative inside), at scale `s`.
+  const long = blob(o.seed, 2.6)
+  const round = blob(o.seed + 3, 1.4)
+  const blobSd = (u: number, v: number, cu: number, cv: number, s: number, shape = long, spin = 0) => {
+    const du = (u - cu) / s
+    const dv = (v - cv) / s
+    // The blob's long axis runs along the pad, as a real stain spreads.
+    return (Math.hypot(du, dv) - shape(Math.atan2(dv, du) + spin)) * s
+  }
+  const segment = (u: number, v: number, a: Point, b: Point) => {
+    const ex = b.x - a.x
+    const ey = b.y - a.y
+    const t = Math.max(0, Math.min(1, ((u - a.x) * ex + (v - a.y) * ey) / (ex * ex + ey * ey)))
+    return Math.hypot(u - a.x - t * ex, v - a.y - t * ey)
+  }
+  const along = (s: number) => Math.min(halfL * 0.85, 2 * s)
+  const stainSd = (u: number, v: number, s: number): number => {
+    switch (o.shape ?? 'blob') {
+      case 'blob':
+        return blobSd(u, v, 0, 0, s)
+      case 'edge':
+        return blobSd(u, v, halfW * 0.6, 0, s)
+      case 'patches':
+        return Math.min(
+          blobSd(u, v, 0, -halfL * 0.55, s * 0.45, round, 1),
+          blobSd(u, v, halfW * 0.15, 0, s * 0.5, round, 2),
+          blobSd(u, v, -halfW * 0.1, halfL * 0.55, s * 0.4, round, 3),
+        )
+      case 'line': {
+        // A thick line of it squeezed along the pad, slightly askew.
+        const l = along(s)
+        return segment(u, v, { x: -l * 0.12, y: -l }, { x: l * 0.12, y: l }) - s * 0.2
+      }
+      case 'zigzag': {
+        const l = along(s)
+        const a = halfW * 0.35
+        const pts: Point[] = [-1, -0.5, 0, 0.5, 1].map((k, i) => ({ x: i % 2 ? a : -a, y: k * l }))
+        let d = Infinity
+        for (let i = 0; i < pts.length - 1; i++) d = Math.min(d, segment(u, v, pts[i]!, pts[i + 1]!))
+        return d - s * 0.14
+      }
+    }
+  }
+  // Ketchup: a thinner, see-through tail smeared off to one side.
+  const tailSd = (u: number, v: number, s: number) =>
+    o.look === 'ketchup' ? segment(u, v, { x: 0, y: -s * 0.2 }, { x: halfW * 0.85, y: -s * 0.75 }) - s * 0.17 : Infinity
+
   const cells: Point[] = []
-  for (let v = -halfL; v <= halfL; v += 0.5) for (let u = -halfW; u <= halfW; u += 0.5) if (inPad(u, v)) cells.push({ x: u, y: v })
-  const shareFor = (s: number) => cells.filter((p) => stainAt(p.x, p.y, s)).length / cells.length
+  for (let v = -halfL; v <= halfL; v += 0.5) for (let u = -halfW - wingOut; u <= halfW + wingOut; u += 0.5) if (inPad(u, v)) cells.push({ x: u, y: v })
+  const shareFor = (s: number) => cells.filter((p) => stainSd(p.x, p.y, s) <= 0 || tailSd(p.x, p.y, s) <= 0).length / cells.length
   let lo = 0.5
   let hi = o.length
   for (let k = 0; k < 30; k++) {
@@ -366,39 +457,80 @@ function padPaint(o: Extract<PhoneObject, { kind: 'pad' }>): ObjectPaint {
     else hi = mid
   }
   const s = (lo + hi) / 2
-  const stainEdge: Rgb = o.stain ?? [158, 30, 36]
+
+  const looks: Record<'blood' | 'ketchup' | 'dried', Rgb> = { blood: [158, 30, 36], ketchup: [214, 78, 34], dried: [104, 40, 30] }
+  const stainEdge: Rgb = o.stain ?? looks[o.look ?? 'blood']
   const stainCore: Rgb = [stainEdge[0] * 0.72, stainEdge[1] * 0.55, stainEdge[2] * 0.66]
+  const tailColour: Rgb = [228, 150, 104]
   const f = o.feather ?? 0
+  // Wet gloss: a few small highlights well inside the stain.
+  const r = rng(o.seed + 11)
+  const glints: { u: number; v: number; rad: number }[] = []
+  for (let tries = 0; o.gloss && glints.length < 9 && tries < 2000; tries++) {
+    const u = (r() - 0.5) * 2 * halfW
+    const v = (r() - 0.5) * 2 * halfL
+    if (stainSd(u, v, s) < -2) glints.push({ u, v, rad: 0.7 + r() * 1.2 })
+  }
+  const fibre = valueNoise(o.seed + 23)
+  const tops: Record<'white' | 'cream' | 'printed', Rgb> = { white: [250, 249, 246], cream: [241, 234, 220], printed: [250, 249, 246] }
+  const top = tops[o.top ?? 'white']
+  const wrapHalfW = halfW + (o.wings ? wingOut : 0) + 25
+  const wrapHalfL = halfL + 25
+
+  const shadowAt = (x: number, y: number) => {
+    const { u, v } = local(x - 1.2, y - 1.2)
+    const hw = halfWidth(Math.max(-halfL, Math.min(halfL, v)))
+    const out = Math.max(Math.abs(u) - Math.max(0, hw), Math.abs(v) - halfL)
+    return out <= 0 ? 0.72 : out < 3 ? 0.72 + (0.28 * out) / 3 : 1
+  }
+
   return {
     truth: { share: shareFor(s) },
     at: (x, y) => {
       const { u, v } = local(x, y)
-      if (!inPad(u, v)) return null
-      const quilt = Math.abs((((u + v) % 9) + 9) % 9) < 0.35 || Math.abs((((u - v) % 9) + 9) % 9) < 0.35 ? 0.93 : 1
-      // The pad's raised edge catches less light.
-      const edgeShade = 0.9 + 0.1 * Math.min(1, (padHalfWidth(v) - Math.abs(u)) / 3)
-      const q = quilt * edgeShade
-      const white: Rgb = [250 * q, 249 * q, 246 * q]
-      const du = u / s
-      const dv = v / s
-      const edge = shape(Math.atan2(dv, du) + Math.PI / 2)
-      const rr = Math.hypot(du, dv)
-      const stain = mix(stainCore, stainEdge, Math.min(1, rr / edge))
-      const past = (rr - edge) * s
-      if (f > 0) {
-        if (past < -f / 2) return { c: stain, a: 1 }
-        if (past > f / 2) return { c: white, a: 1 }
-        return { c: mix(stain, white, (past + f / 2) / f), a: 1 }
+      if (!inPad(u, v)) {
+        if (!o.wrapper || Math.abs(u) > wrapHalfW || Math.abs(v) > wrapHalfL) return null
+        // The opened plastic wrapper: folds every 60 mm, the pad's shadow on it.
+        const fold = 0.92 + 0.1 * Math.cos((v * Math.PI) / 30) ** 8
+        const k = fold * shadowAt(x, y)
+        return { c: [o.wrapper[0] * k, o.wrapper[1] * k, o.wrapper[2] * k], a: 1 }
       }
-      return { c: past <= 0 ? stain : white, a: 1 }
+      const core = coreHalfWidth(v)
+      const onWing = Math.abs(u) > core
+      let q = Math.abs((((u + v) % 9) + 9) % 9) < 0.35 || Math.abs((((u - v) % 9) + 9) % 9) < 0.35 ? 0.93 : 1
+      if (o.channels && !onWing) {
+        const e = Math.hypot(u / (halfW * 0.62), v / (halfL * 0.6))
+        if (Math.abs(e - 1) * halfW * 0.62 < 0.6) q *= 0.76
+        if (Math.abs(Math.abs(u) - core * 0.82) < 0.5 && Math.abs(v) < halfL * 0.8) q *= 0.84
+      }
+      if (onWing) q *= Math.abs(u) - core < 0.8 ? 0.8 : 0.95
+      // Nonwoven fibres: a fine uneven texture (a real pad measured about 0.01 roughness, see measure.ts).
+      q *= 1 + 0.07 * (fibre(u / 0.35, v / 0.35) - 0.5) + 0.04 * (fibre(u / 0.9 + 50, v / 0.9) - 0.5)
+      // The pad's raised edge catches less light.
+      q *= 0.86 + 0.14 * Math.min(1, (halfWidth(v) - Math.abs(u)) / 3)
+      let white: Rgb = [top[0] * q, top[1] * q, top[2] * q]
+      if (o.top === 'printed' && !onWing && Math.hypot(u / (halfW * 0.55), v / (halfL * 0.5)) < 1) {
+        const gu = ((u % 4) + 4) % 4
+        const gv = ((v % 4) + 4) % 4
+        if (Math.hypot(gu - 2, gv - 2) < 0.9) white = [186 * q, 204 * q, 240 * q]
+      }
+      const sd = stainSd(u, v, s)
+      const inside = Math.min(1, Math.max(0, -sd / 4))
+      let stain = mix(stainEdge, stainCore, inside)
+      for (const g of glints) {
+        const d = Math.hypot(u - g.u, v - g.v) / g.rad
+        if (d < 1) stain = mix(stain, [252, 246, 242], (1 - d) ** 1.2)
+      }
+      if (sd > 0 && tailSd(u, v, s) <= 0) return { c: mix(white, tailColour, 0.85), a: 1 }
+      if (f > 0) {
+        if (sd < -f / 2) return { c: stain, a: 1 }
+        if (sd > f / 2) return { c: white, a: 1 }
+        return { c: mix(stain, white, (sd + f / 2) / f), a: 1 }
+      }
+      return { c: sd <= 0 ? stain : white, a: 1 }
     },
     // A pad is a few mm thick: a soft shadow just outside its edge.
-    shadow: (x, y) => {
-      const { u, v } = local(x - 1.2, y - 1.2)
-      const hw = padHalfWidth(Math.max(-halfL, Math.min(halfL, v)))
-      const out = Math.max(Math.abs(u) - Math.max(0, hw), Math.abs(v) - halfL)
-      return out <= 0 ? 0.72 : out < 3 ? 0.72 + (0.28 * out) / 3 : 1
-    },
+    shadow: shadowAt,
   }
 }
 
@@ -411,6 +543,18 @@ function objectPaint(o: PhoneObject | null): ObjectPaint | null {
 
 /** Corners of a box round the object on the table, for framing. */
 function objectBox(o: PhoneObject): Point[] {
+  if (o.kind === 'pad' && (o.wings || o.wrapper)) {
+    // The pad's own outline, turned: a pad opened flat is wide, but not as wide as it is long.
+    const hu = o.width / 2 + (o.wings ? o.width / 2 : 0) + (o.wrapper ? 25 : 0) + 5
+    const hv = o.length / 2 + (o.wrapper ? 25 : 0) + 5
+    const t = (o.turn * Math.PI) / 180
+    return [
+      [-hu, -hv],
+      [hu, -hv],
+      [hu, hv],
+      [-hu, hv],
+    ].map(([u, v]) => ({ x: o.at.x + u! * Math.cos(t) - v! * Math.sin(t), y: o.at.y + u! * Math.sin(t) + v! * Math.cos(t) }))
+  }
   const r = o.kind === 'clot' ? o.longestMm * 0.6 : o.kind === 'disc' ? Math.max(o.w, o.h) * 0.6 : o.length * 0.55
   return [
     { x: o.at.x - r, y: o.at.y - r },
@@ -601,7 +745,14 @@ export function renderPhone(shot: PhoneShot, side = PHONE_SIDE): PhonePhoto {
         writeLit(out, (py * W + px) * 3, [card[0]!, card[1]!, card[2]!], L, tint, ga, sa, X, Y, aim, shadow, 1)
         continue
       }
-      const base = surface(X, Y)
+      let base = surface(X, Y)
+      if (shot.plate) {
+        // A plate: its rim a little darker, a soft shadow just outside it.
+        const pl = shot.plate
+        const d = Math.hypot(X - pl.at.x, Y - pl.at.y) / pl.radiusMm
+        if (d <= 1) base = d > 0.82 ? mix(pl.colour, [pl.colour[0] * 0.86, pl.colour[1] * 0.86, pl.colour[2] * 0.86], (d - 0.82) / 0.18) : pl.colour
+        else if (d < 1.04) lit *= 0.8 + (0.2 * (d - 1)) / 0.04
+      }
       c = base
       if (obj) {
         const hit = obj.at(X, Y)

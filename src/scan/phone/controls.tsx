@@ -19,7 +19,18 @@ const focusWithin = 'has-[:focus-visible]:outline-3 has-[:focus-visible]:outline
  * camera and her photo library both work. The input stays in the tab order and
  * its focus ring shows on the label.
  */
-export function PhotoButton({ label, icon: Icon, onFile }: { label: string; icon: LucideIcon; onFile: (file: File) => void }) {
+export function PhotoButton({
+  label,
+  icon: Icon,
+  onFile,
+  quiet = false,
+}: {
+  label: string
+  icon: LucideIcon
+  onFile: (file: File) => void
+  /** Second choice on the screen: outlined, not filled. */
+  quiet?: boolean
+}) {
   function picked(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
     e.target.value = ''
@@ -28,8 +39,10 @@ export function PhotoButton({ label, icon: Icon, onFile }: { label: string; icon
   return (
     <label
       className={cx(
-        'flex min-h-[72px] w-full cursor-pointer items-center justify-center gap-3 rounded-button bg-primary px-6',
-        'font-heading text-heading text-on-primary shadow-soft transition-[filter] hover:brightness-95',
+        'flex min-h-[72px] w-full cursor-pointer items-center justify-center gap-3 rounded-button px-6',
+        quiet
+          ? 'border-2 border-line bg-card text-lead font-semibold text-ink hover:border-muted'
+          : 'bg-primary font-heading text-heading text-on-primary shadow-soft transition-[filter] hover:brightness-95',
         focusWithin,
       )}
     >
@@ -40,16 +53,20 @@ export function PhotoButton({ label, icon: Icon, onFile }: { label: string; icon
   )
 }
 
-/** The quiet way out to the by-hand tiles. */
-export function ByHandLink({ label = s.byHand }: { label?: string }) {
+/** The way out to the by-hand tiles: a quiet link, or the main button when a photo cannot help. */
+export function ByHandLink({ label = s.byHand, primary = false }: { label?: string; primary?: boolean }) {
   const { to } = useMother()
   return (
     <Link
       to={to('/mother/bleeding/hand')}
       state={IN_APP}
-      className="inline-flex min-h-tap items-center justify-center gap-2 self-center rounded-button px-4 text-lead font-semibold text-ink underline underline-offset-4"
+      className={
+        primary
+          ? 'flex min-h-[72px] w-full items-center justify-center gap-3 rounded-button bg-primary px-6 font-heading text-heading text-on-primary shadow-soft transition-[filter] hover:brightness-95'
+          : 'inline-flex min-h-tap items-center justify-center gap-2 self-center rounded-button px-4 text-lead font-semibold text-ink underline underline-offset-4'
+      }
     >
-      <Hand aria-hidden="true" size={22} className="shrink-0" />
+      <Hand aria-hidden="true" size={primary ? 30 : 22} className="shrink-0" />
       {label}
     </Link>
   )

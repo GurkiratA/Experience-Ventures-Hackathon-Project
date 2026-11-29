@@ -26,8 +26,27 @@ describe('pads in phone photos of the printed card', () => {
     SLOW,
   )
 
-  it('tells her to use a darker surface for a pad on a pale bedsheet', () => {
-    expect(judge('pad-bedsheet')).toMatchObject({ status: 'failed', problem: 'on-white' })
+  it.each([['pad-bedsheet'], ['pad-white-counter'], ['pad-white-counter-blood']])('asks her to choose the pad picture for %s, a pad as white as what it lies on', (id) => {
+    expect(judge(id)).toMatchObject({ status: 'failed', problem: 'pad-on-white' })
+  }, SLOW)
+})
+
+describe('pads as they really look', () => {
+  it.each([
+    ['pad-ketchup-carpet'],
+    ['pad-ketchup-line'],
+    ['pad-zigzag-towel'],
+    ['pad-patches-darkwood'],
+    ['pad-wet-gloss'],
+    ['pad-dried'],
+    ['pad-stain-to-edge'],
+    ['pad-wrapper-lilac'],
+    ['pad-wrapper-teal'],
+    ['pad-printed-soaked-dim'],
+  ])('measures %s within 3 points of stained share, or asks at a picture edge', (id) => {
+    const r = judge(id)
+    expect(r.status === 'measured' || r.status === 'unsure').toBe(true)
+    expect(Math.abs(r.error!)).toBeLessThan(0.03)
   }, SLOW)
 })
 

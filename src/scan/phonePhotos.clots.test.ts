@@ -42,7 +42,13 @@ describe('clots in phone photos of the printed card', () => {
     expect(judge('near-grape-loonie').status).toBe('unsure')
   }, SLOW)
 
-  it('tells her to use a darker surface for a clot on white tile', () => {
-    expect(judge('tile-grape-yellow')).toMatchObject({ status: 'failed', problem: 'on-white' })
-  }, SLOW)
+  it.each([['ketchup-dark-plate'], ['jam-dark-plate'], ['ketchup-white-plate'], ['clot-white-counter'], ['ketchup-white-counter'], ['tile-grape-yellow']])(
+    'measures %s, the demo\'s stand-ins and clots on white, within 1 mm',
+    (id) => {
+      const r = judge(id)
+      expect(r.status === 'measured' || r.status === 'unsure').toBe(true)
+      expect(Math.abs(r.error!)).toBeLessThan(1)
+    },
+    SLOW,
+  )
 })
