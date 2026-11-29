@@ -101,7 +101,7 @@ function closeToWords(scan: ReadScan): string | undefined {
   return m.kind === 'clot' ? s.clotCloseTo(m.closeTo) : s.padCloseTo(m.closeTo)
 }
 
-/** What the photo measured, drawn on it, to keep or change. Too close to call, the higher step, naming the lower one. */
+/** What the photo measured, drawn on it, to keep or change. Too close to call, it names the step on the other side of the edge. */
 export function MeasuredStep({
   frame,
   scan,

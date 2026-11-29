@@ -26,8 +26,8 @@ const loonieScan: PhotoScan = {
   photo,
 }
 const soakedScan: PhotoScan = { status: 'measured', measure: { kind: 'pad', fill: 'soaked', share: 0.9 }, biggerThanEgg: false, photo }
-/** Too close to call: shown as the higher step (loonie), close to grape. */
-const unsureClot: PhotoScan = { ...loonieScan, status: 'unsure', measure: { kind: 'clot', size: 'loonie', longestMm: 25, outlineMm: [], closeTo: 'grape' } }
+/** Too close to call: measured as a loonie at 26 mm, close to grape. */
+const unsureClot: PhotoScan = { ...loonieScan, status: 'unsure', measure: { kind: 'clot', size: 'loonie', longestMm: 26, outlineMm: [], closeTo: 'grape' } }
 const noCard: PhotoScan = { status: 'failed', problem: 'no-card', photo }
 
 const hand = (d: BleedingDraft): BleedingDraft => ({ mode: 'hand', ...d })
@@ -135,7 +135,7 @@ describe('bleeding check steps from a photo', () => {
     expect(toBleedingMeasurement({ ...withScan(unsureClot), clot: 'grape', sendPhoto: true })).toEqual({
       checked: 'clot',
       origin: { clot: 'photo-changed', rightNow: 'hand' },
-      measured: { kind: 'clot', size: 'loonie', longestMm: 25, outlineMm: [], closeTo: 'grape' },
+      measured: { kind: 'clot', size: 'loonie', longestMm: 26, outlineMm: [], closeTo: 'grape' },
       photo,
     })
     expect(toBleedingMeasurement({ ...confirmMeasured(withScan(soakedScan)), timeOnPad: 'longer' })).toEqual({

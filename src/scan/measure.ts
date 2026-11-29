@@ -64,7 +64,7 @@ export type Reading = ClotReading | PadReading
 export type ScanResult =
   /** Measured, and clear of every step edge. */
   | { status: 'measured'; reading: Reading; card: Point[] }
-  /** Measured, but too close to the edge between two steps to call: shown as the higher step (steps.ts). */
+  /** Measured, but too close to the edge between two steps to call: shown as measured, naming the other step (steps.ts). */
   | { status: 'unsure'; reading: Reading; card: Point[] }
   | { status: 'failed'; problem: ScanProblem; card?: Point[] }
 

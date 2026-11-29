@@ -23,8 +23,8 @@ describe('real photos', () => {
     expect(result.reading.share).toBeLessThan(0.22)
     expect(result.status).toBe('unsure')
     expect(result.reading.stainOutlines.length).toBeGreaterThan(0)
-    // She is still shown a result: the higher picture, naming the lower one (team draft).
-    expect(toMeasure(result.reading, true)).toMatchObject({ kind: 'pad', fill: 'medium', closeTo: 'light' })
+    // She is still shown a result: the measured picture, naming the one across the cut-off.
+    expect(toMeasure(result.reading, true)).toMatchObject({ kind: 'pad', fill: 'light', closeTo: 'medium' })
   }, SLOW)
 
   it('asks her to choose the pad picture for the same pad on a white table', () => {

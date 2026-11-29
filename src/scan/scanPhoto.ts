@@ -1,7 +1,7 @@
 import type { BleedingPhoto, PhotoMeasure, PhotoPoint } from '@/domain'
 import type { Point } from './homography'
 import { type Reading, type ScanProblem, measureAtPhotoSize } from './measure'
-import { biggerThanEgg, clotStepNearEdge, padStepNearEdge } from './steps'
+import { biggerThanEgg, clotCloseTo, padCloseTo } from './steps'
 import type { RgbaImage } from './vision'
 
 /**
@@ -18,7 +18,7 @@ export const PHOTO_MAX_CHARS = 100_000
 
 export type PhotoScan =
   | {
-      /** unsure: too close to a step edge; the measure then holds the higher step and names the lower one. */
+      /** unsure: too close to a step edge; the measure then names the step on the other side of it. */
       status: 'measured' | 'unsure'
       measure: PhotoMeasure
       /** "Bigger than an egg" rather than "about the size of an egg". */
@@ -100,18 +100,18 @@ function outlinesOf(r: Reading): Point[][] {
   return r.kind === 'clot' ? [r.outline] : [r.padOutline, ...r.stainOutlines]
 }
 
-/** What she is shown and her nurse gets. Too close to call, it is the higher step, naming the lower one (steps.ts, team draft). */
+/** What she is shown and her nurse gets: the measured step, and too close to call, the step on the other side of the edge. */
 export function toMeasure(r: Reading, unsure: boolean): PhotoMeasure {
   if (r.kind === 'clot') {
-    const near = unsure ? clotStepNearEdge(r.longestMm) : undefined
+    const closeTo = unsure ? clotCloseTo(r.longestMm) : undefined
     return {
       kind: 'clot',
-      size: near?.shown ?? r.step,
+      size: r.step,
       longestMm: Math.round(r.longestMm * 10) / 10,
       outlineMm: r.outlineMm.map((p) => ({ x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10 })),
-      ...(near && { closeTo: near.closeTo }),
+      ...(closeTo && { closeTo }),
     }
   }
-  const near = unsure ? padStepNearEdge(r.share) : undefined
-  return { kind: 'pad', fill: near?.shown ?? r.fill, share: Math.round(r.share * 1000) / 1000, ...(near && { closeTo: near.closeTo }) }
+  const closeTo = unsure ? padCloseTo(r.share) : undefined
+  return { kind: 'pad', fill: r.fill, share: Math.round(r.share * 1000) / 1000, ...(closeTo && { closeTo }) }
 }

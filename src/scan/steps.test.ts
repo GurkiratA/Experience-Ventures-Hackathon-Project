@@ -6,10 +6,10 @@ import {
   biggerThanEgg,
   clotNearEdge,
   clotStepFor,
-  clotStepNearEdge,
+  clotCloseTo,
   padFillFor,
   padNearEdge,
-  padStepNearEdge,
+  padCloseTo,
 } from './steps'
 import { polygonArea } from './vision'
 
@@ -35,13 +35,17 @@ describe('clot steps from the card sizes', () => {
     expect(clotNearEdge(41)).toBe(true)
   })
 
-  it('near an edge shows the higher step and names the lower one (team draft)', () => {
-    expect(clotStepNearEdge(16)).toEqual({ shown: 'grape', closeTo: 'pea' })
-    expect(clotStepNearEdge(25)).toEqual({ shown: 'loonie', closeTo: 'grape' })
-    expect(clotStepNearEdge(26)).toEqual({ shown: 'loonie', closeTo: 'grape' })
-    expect(clotStepNearEdge(41)).toEqual({ shown: 'egg-or-bigger', closeTo: 'loonie' })
-    expect(clotStepNearEdge(31)).toBeUndefined()
-    expect(clotStepNearEdge(70)).toBeUndefined()
+  it('near an edge shows the measured step and names the one across the edge', () => {
+    // Edges halfway between outlines: pea|grape 16.5 mm, grape|loonie 25.25 mm, loonie|egg 41.75 mm.
+    const near = (mm: number) => [clotStepFor(mm), clotCloseTo(mm)]
+    expect(near(16)).toEqual(['pea', 'grape'])
+    expect(near(17)).toEqual(['grape', 'pea'])
+    expect(near(25)).toEqual(['grape', 'loonie'])
+    expect(near(26)).toEqual(['loonie', 'grape'])
+    expect(near(41)).toEqual(['loonie', 'egg-or-bigger'])
+    expect(near(42)).toEqual(['egg-or-bigger', 'loonie'])
+    expect(clotCloseTo(31)).toBeUndefined()
+    expect(clotCloseTo(70)).toBeUndefined()
   })
 })
 
@@ -69,14 +73,15 @@ describe('pad pictures from the stained share (team draft)', () => {
     expect(padNearEdge(0.9)).toBe(false)
   })
 
-  it('near a cut-off shows the higher picture and names the lower one', () => {
-    // The presenter's real carpet photo measured about 16%: shown as medium, close to light.
-    expect(padStepNearEdge(0.16)).toEqual({ shown: 'medium', closeTo: 'light' })
-    expect(padStepNearEdge(0.22)).toEqual({ shown: 'medium', closeTo: 'light' })
-    expect(padStepNearEdge(0.6)).toEqual({ shown: 'soaked', closeTo: 'medium' })
-    expect(padStepNearEdge(0.7)).toEqual({ shown: 'soaked', closeTo: 'medium' })
-    expect(padStepNearEdge(0.05)).toBeUndefined()
-    expect(padStepNearEdge(0.4)).toBeUndefined()
+  it('near a cut-off shows the measured picture and names the one across the cut-off', () => {
+    const near = (share: number) => [padFillFor(share), padCloseTo(share)]
+    // The presenter's real carpet photo measured about 16%: light, close to medium.
+    expect(near(0.16)).toEqual(['light', 'medium'])
+    expect(near(0.22)).toEqual(['medium', 'light'])
+    expect(near(0.6)).toEqual(['medium', 'soaked'])
+    expect(near(0.7)).toEqual(['soaked', 'medium'])
+    expect(padCloseTo(0.05)).toBeUndefined()
+    expect(padCloseTo(0.4)).toBeUndefined()
   })
 })
 

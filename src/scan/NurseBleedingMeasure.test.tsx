@@ -90,8 +90,8 @@ describe('BleedingMeasureBlock', () => {
   })
 
   it('a measure too close to call says so in a few words', () => {
-    const answers: BleedingAnswers = { clot: 'none', pad: { fill: 'medium', timeOnPad: '1-to-2-hours' }, rightNow: 'neither' }
-    const measured = { kind: 'pad', fill: 'medium', share: 0.16, closeTo: 'light' } as const
+    const answers: BleedingAnswers = { clot: 'none', pad: { fill: 'light', timeOnPad: '1-to-2-hours' }, rightNow: 'neither' }
+    const measured = { kind: 'pad', fill: 'light', share: 0.16, closeTo: 'medium' } as const
     render(<BleedingMeasureBlock report={report(answers, { checked: 'pad', origin: { padFill: 'photo', timeOnPad: 'hand', rightNow: 'hand' }, measured })} />)
     expect(screen.getByText('Measured from photo, confirmed by her')).toBeInTheDocument()
     expect(screen.getByText('about 16% stained')).toBeInTheDocument()
@@ -99,7 +99,7 @@ describe('BleedingMeasureBlock', () => {
     cleanup()
     render(
       <BleedingMeasureBlock
-        report={report(clotOnly('grape'), { checked: 'clot', origin: { clot: 'photo-changed', rightNow: 'hand' }, measured: { ...clotMeasured, longestMm: 25, closeTo: 'grape' } })}
+        report={report(clotOnly('grape'), { checked: 'clot', origin: { clot: 'photo-changed', rightNow: 'hand' }, measured: { ...clotMeasured, longestMm: 26, closeTo: 'grape' } })}
       />,
     )
     expect(screen.getByText('Measured from photo, changed by her to grape')).toBeInTheDocument()

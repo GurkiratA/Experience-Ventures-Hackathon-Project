@@ -111,10 +111,7 @@ export function withScan(scan: PhotoScan): BleedingDraft {
   return scan.status === 'failed' ? { mode: 'photo', scan } : { mode: 'photo', path: scan.measure.kind, scan }
 }
 
-/**
- * The measured value she is asked to confirm, as the card's step. Too close to call,
- * it is the higher of the two steps (see padStepNearEdge in src/scan/steps.ts).
- */
+/** The measured value she is asked to confirm, as the card's step, even when too close to call. */
 export function measuredAnswer(scan: PhotoScan | undefined): ClotSize | PadFill | undefined {
   if (!scan || scan.status === 'failed') return undefined
   return scan.measure.kind === 'clot' ? scan.measure.size : scan.measure.fill

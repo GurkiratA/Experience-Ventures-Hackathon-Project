@@ -23,9 +23,9 @@ const clot = (size: 'loonie' | 'egg-or-bigger', status: 'measured' | 'unsure' = 
   photo,
 })
 const pad = (fill: 'light' | 'soaked'): PhotoScan => ({ status: 'measured', measure: { kind: 'pad', fill, share: 0.9 }, biggerThanEgg: false, photo })
-/** Too close to call: the higher step, naming the lower one, as scanPhoto gives it. */
-const unsureClot: PhotoScan = { status: 'unsure', measure: { kind: 'clot', size: 'loonie', longestMm: 25, outlineMm: [], closeTo: 'grape' }, biggerThanEgg: false, photo }
-const unsurePad: PhotoScan = { status: 'unsure', measure: { kind: 'pad', fill: 'medium', share: 0.16, closeTo: 'light' }, biggerThanEgg: false, photo }
+/** Too close to call: the measured step, naming the one across the edge, as scanPhoto gives it. */
+const unsureClot: PhotoScan = { status: 'unsure', measure: { kind: 'clot', size: 'loonie', longestMm: 26, outlineMm: [], closeTo: 'grape' }, biggerThanEgg: false, photo }
+const unsurePad: PhotoScan = { status: 'unsure', measure: { kind: 'pad', fill: 'light', share: 0.16, closeTo: 'medium' }, biggerThanEgg: false, photo }
 
 function renderAt(path: string): DemoStore {
   const store = createLocalStore({ storage: localStorage, channel: null, realNow })
@@ -121,11 +121,11 @@ describe('bleeding check from a photo', () => {
     expect(lastReport(store)?.measurement?.origin.clot).toBe('photo')
   })
 
-  it('a pad too close to call still shows its result, the higher picture, naming the lower one', async () => {
+  it('a pad too close to call still shows its measured result, naming the picture across the cut-off', async () => {
     const store = renderAt('/mother/bleeding')
     await takePhoto(unsurePad)
-    expect(await heading('Pad: medium')).toBeInTheDocument()
-    expect(screen.getByText('Close to light')).toBeInTheDocument()
+    expect(await heading('Pad: light')).toBeInTheDocument()
+    expect(screen.getByText('Close to medium')).toBeInTheDocument()
     expect(screen.getByRole('img', { name: 'Your photo' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Which picture looks like your pad?' })).not.toBeInTheDocument()
     await tap(/Looks right/)
@@ -133,15 +133,15 @@ describe('bleeding check from a photo', () => {
     await tap(/1 to 2 hours/)
     await tap(/Neither/)
     await screen.findByText(/will look at this|All good/)
-    expect(lastReport(store)?.answers.pad?.fill).toBe('medium')
+    expect(lastReport(store)?.answers.pad?.fill).toBe('light')
     expect(lastReport(store)?.measurement).toEqual({
       checked: 'pad',
       origin: { padFill: 'photo', timeOnPad: 'hand', rightNow: 'hand' },
-      measured: { kind: 'pad', fill: 'medium', share: 0.16, closeTo: 'light' },
+      measured: { kind: 'pad', fill: 'light', share: 0.16, closeTo: 'medium' },
     })
   })
 
-  it('a clot too close to call: Change opens the tiles with the shown size chosen; the lower size is recorded as changed', async () => {
+  it('a clot too close to call: Change opens the tiles with the measured size chosen; the size across the edge is recorded as changed', async () => {
     const store = renderAt('/mother/bleeding')
     await takePhoto(unsureClot)
     expect(await heading('Clot: about the size of a loonie')).toBeInTheDocument()
@@ -155,7 +155,7 @@ describe('bleeding check from a photo', () => {
     expect(lastReport(store)?.measurement).toEqual({
       checked: 'clot',
       origin: { clot: 'photo-changed', rightNow: 'hand' },
-      measured: { kind: 'clot', size: 'loonie', longestMm: 25, outlineMm: [], closeTo: 'grape' },
+      measured: { kind: 'clot', size: 'loonie', longestMm: 26, outlineMm: [], closeTo: 'grape' },
     })
   })
 

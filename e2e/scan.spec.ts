@@ -36,9 +36,9 @@ const realPhoto = (name: string) => fileURLToPath(new URL(`../src/scan/testing/r
 test('a real pad on carpet, close to a cut-off, still shows its own result to keep or change', async ({ page }) => {
   await page.goto('/mother/bleeding')
   await page.getByLabel('Take a photo', { exact: true }).setInputFiles(realPhoto('pad-ketchup-carpet.png'))
-  // About 16% stained, close to the light/medium cut-off: the higher picture, naming the lower.
-  await expect(page.getByRole('heading', { name: 'Pad: medium' })).toBeVisible({ timeout: 15_000 })
-  await expect(page.getByText('Close to light')).toBeVisible()
+  // About 16% stained, close to the light/medium cut-off: the measured picture, naming the one across it.
+  await expect(page.getByRole('heading', { name: 'Pad: light' })).toBeVisible({ timeout: 15_000 })
+  await expect(page.getByText('Close to medium')).toBeVisible()
   await expect(page.getByRole('img', { name: 'Your photo' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Change' })).toBeVisible()
   await page.getByRole('button', { name: 'Looks right' }).click()

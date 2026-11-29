@@ -14,7 +14,7 @@ export const nurseMeasureStrings = {
   photoNotSent: 'Photo not sent',
   longest: (mm: number) => `Longest width about ${mm} mm`,
   stained: (percent: number) => `about ${percent}% stained`,
-  /** The photo was too close to a step edge to be sure; she was shown the higher step. */
+  /** The photo was too close to a step edge to be sure: the two steps either side, lower first. */
   closeTo: (lower: string, higher: string) => `Close to the ${lower}/${higher} line`,
   hers: 'Hers',
   herAnswer: 'Her answer',

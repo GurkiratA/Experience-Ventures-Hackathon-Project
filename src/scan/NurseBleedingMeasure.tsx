@@ -32,9 +32,9 @@ export function BleedingMeasureBlock({ report }: { report: BleedingReport }) {
   const percent = padMeasure ? Math.round(padMeasure.share * 100) : 0
   const mm = clotMeasure ? Math.round(clotMeasure.longestMm) : 0
   const closeTo = clotMeasure?.closeTo
-    ? t.closeTo(stepName(clotMeasure.closeTo), stepName(clotMeasure.size))
+    ? closeToLine(lowerFirst<ClotSize>(CLOT_STEPS, clotMeasure.size, clotMeasure.closeTo), stepName)
     : padMeasure?.closeTo
-      ? t.closeTo(strings.padFill[padMeasure.closeTo].toLowerCase(), strings.padFill[padMeasure.fill].toLowerCase())
+      ? closeToLine(lowerFirst(PAD_FILLS, padMeasure.fill, padMeasure.closeTo), (fill) => strings.padFill[fill].toLowerCase())
       : undefined
 
   const label =
@@ -93,6 +93,10 @@ export function BleedingMeasureBlock({ report }: { report: BleedingReport }) {
     </section>
   )
 }
+
+/** Two neighbouring steps, the lower one first. */
+const lowerFirst = <T,>(order: readonly T[], a: T, b: T): [T, T] => (order.indexOf(a) <= order.indexOf(b) ? [a, b] : [b, a])
+const closeToLine = <T,>([lower, higher]: [T, T], name: (step: T) => string) => t.closeTo(name(lower), name(higher))
 
 /** A clot step as the card's outline is named, in lower case: "grape", "egg". */
 const stepName = (size: ClotSize) => (size === 'none' ? t.noClot : t.outline[size]).toLowerCase()
