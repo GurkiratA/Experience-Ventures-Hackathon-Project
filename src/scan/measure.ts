@@ -21,7 +21,13 @@ export type ScanProblem =
   | 'nothing'
   /** The clot or pad runs off the edge of the photo. */
   | 'cut-off'
-  /** Something is there but it does not measure cleanly (touching the card, on a white surface, odd shape). */
+  /**
+   * Red on a white surface with no edge between: a clot on white tile, or a stain on a pad
+   * lying on a white sheet, look the same, so it is not measured. She can move it onto
+   * something darker.
+   */
+  | 'on-white'
+  /** Something is there but it does not measure cleanly (touching the card, odd shape). */
   | 'unclear'
 
 export interface ClotReading {
@@ -126,7 +132,7 @@ export function measurePhoto(img: RgbaImage): ScanResult {
     const status = padNearEdge(pad.reading.share) ? 'unsure' : 'measured'
     return { status, reading: pad.reading, card }
   }
-  if (pad.kind === 'on-white') return fail('unclear')
+  if (pad.kind === 'on-white') return fail('on-white')
 
   const clot = measureClot(fix, inMain, rs, main)
   if (!clot) return fail('unclear')

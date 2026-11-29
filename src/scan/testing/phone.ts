@@ -1,3 +1,4 @@
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { CARD_MM } from '../cardGeometry'
 import type { Point } from '../homography'
@@ -127,8 +128,12 @@ const toLinear = new Float32Array(256).map((_, i) => {
   const c = i / 255
   return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
 })
-const lin = (c: Rgb): Rgb => c.map((v) => toLinear[Math.max(0, Math.min(255, Math.round(v)))]!) as Rgb
-const toSrgb = (v: number) => 255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * Math.max(0, v) ** (1 / 2.4) - 0.055)
+const lin1 = (v: number) => toLinear[v <= 0 ? 0 : v >= 255 ? 255 : Math.round(v)]!
+const lin = (c: Rgb): Rgb => [lin1(c[0]), lin1(c[1]), lin1(c[2])]
+const srgbOf = (v: number) => 255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * Math.max(0, v) ** (1 / 2.4) - 0.055)
+/** Linear 0..2 to sRGB levels, by table (4096 steps per unit is finer than a level). */
+const SRGB = Float32Array.from({ length: 8193 }, (_, i) => srgbOf(i / 4096))
+const toSrgb = (v: number) => (v <= 0 ? 0 : v >= 2 ? srgbOf(v) : SRGB[Math.round(v * 4096)]!)
 
 // ---------------------------------------------------------------------------
 // The printed card, from the rasterised print file
@@ -145,7 +150,7 @@ function cardTexture(face: 'front' | 'back', greyscale: boolean): Texture {
   const key = `${face}${greyscale ? '-grey' : ''}`
   const cached = textures.get(key)
   if (cached) return cached
-  const png = readPng(fileURLToPath(new URL(`card-${face}.png`, import.meta.url)))
+  const png = readPng(join(dirname(fileURLToPath(import.meta.url)), `card-${face}.png`))
   const paper = lin([243, 241, 236])
   // Ink never prints as dark as the screen colour: lift it a little towards the paper.
   const inkStrength = 0.9
@@ -481,8 +486,8 @@ function project(cam: Cam, p: Vec): Point {
   return { x: cam.cx + cam.focal * x, y: cam.cy + cam.focal * y }
 }
 
-/** The ray through a pixel, as direction (camera centre is cam.c). */
-function ray(cam: Cam, px: number, py: number): Vec {
+/** The ray through a pixel, as a direction into `out` (the camera centre is cam.c). */
+function ray(cam: Cam, px: number, py: number, out: Vec) {
   let x = (px - cam.cx) / cam.focal
   let y = (py - cam.cy) / cam.focal
   if (cam.k1) {
@@ -490,7 +495,9 @@ function ray(cam: Cam, px: number, py: number): Vec {
     x *= s
     y *= s
   }
-  return { x: cam.f.x + x * cam.r.x + y * cam.d.x, y: cam.f.y + x * cam.r.y + y * cam.d.y, z: cam.f.z + x * cam.r.z + y * cam.d.z }
+  out.x = cam.f.x + x * cam.r.x + y * cam.d.x
+  out.y = cam.f.y + x * cam.r.y + y * cam.d.y
+  out.z = cam.f.z + x * cam.r.z + y * cam.d.z
 }
 
 // ---------------------------------------------------------------------------
@@ -537,11 +544,12 @@ export function renderPhone(shot: PhoneShot, side = PHONE_SIDE): PhonePhoto {
   const skin: Rgb = finger?.tone === 'dark' ? [128, 80, 58] : [226, 176, 150]
   const curl = shot.curl
   const card = new Float32Array(3)
+  const dir: Vec = { x: 0, y: 0, z: 0 }
   const out = new Float32Array(W * H * 3)
 
   for (let py = 0; py < H; py++) {
     for (let px = 0; px < W; px++) {
-      const dir = ray(cam, px + 0.5, py + 0.5)
+      ray(cam, px + 0.5, py + 0.5, dir)
       // Hit the table (z = 0) first, then, for a curled card, walk onto the lifted paper.
       let t = -cam.c.z / dir.z
       let X = cam.c.x + t * dir.x
@@ -687,24 +695,33 @@ function gaussianBlur(src: Float32Array, w: number, h: number, sigma: number): F
   const r = Math.ceil(sigma * 3)
   const k = Array.from({ length: 2 * r + 1 }, (_, i) => Math.exp(-((i - r) ** 2) / (2 * sigma * sigma)))
   const ks = k.reduce((s, v) => s + v, 0)
-  const kern = k.map((v) => v / ks)
-  const tmp = new Float32Array(src.length)
-  const out = new Float32Array(src.length)
-  for (let y = 0; y < h; y++)
-    for (let x = 0; x < w; x++)
-      for (let ch = 0; ch < 3; ch++) {
-        let s = 0
-        for (let j = -r; j <= r; j++) s += src[(y * w + Math.min(w - 1, Math.max(0, x + j))) * 3 + ch]! * kern[j + r]!
-        tmp[(y * w + x) * 3 + ch] = s
+  const kern = Float32Array.from(k, (v) => v / ks)
+  const pass = (from: Float32Array, n: number, lines: number, at: (line: number, i: number) => number) => {
+    const to = new Float32Array(from.length)
+    const idx = new Int32Array(n + 2 * r)
+    for (let line = 0; line < lines; line++) {
+      for (let i = -r; i < n + r; i++) idx[i + r] = at(line, Math.min(n - 1, Math.max(0, i))) * 3
+      for (let i = 0; i < n; i++) {
+        let a = 0
+        let b = 0
+        let c = 0
+        for (let j = 0; j <= 2 * r; j++) {
+          const o = idx[i + j]!
+          const kv = kern[j]!
+          a += from[o]! * kv
+          b += from[o + 1]! * kv
+          c += from[o + 2]! * kv
+        }
+        const o = idx[i + r]!
+        to[o] = a
+        to[o + 1] = b
+        to[o + 2] = c
       }
-  for (let y = 0; y < h; y++)
-    for (let x = 0; x < w; x++)
-      for (let ch = 0; ch < 3; ch++) {
-        let s = 0
-        for (let j = -r; j <= r; j++) s += tmp[(Math.min(h - 1, Math.max(0, y + j)) * w + x) * 3 + ch]! * kern[j + r]!
-        out[(y * w + x) * 3 + ch] = s
-      }
-  return out
+    }
+    return to
+  }
+  const across = pass(src, w, h, (y, x) => y * w + x)
+  return pass(across, h, w, (x, y) => y * w + x)
 }
 
 // ---------------------------------------------------------------------------
@@ -730,35 +747,44 @@ function quantTable(base: number[], quality: number): number[] {
   return base.map((b) => Math.max(1, Math.min(255, Math.floor((b * s + 50) / 100))))
 }
 
-/** Quantises one plane in 8 x 8 blocks in place. */
+/** Quantises one plane in 8 x 8 blocks in place (separable DCT: rows, then columns). */
 function dctPlane(p: Float32Array, w: number, h: number, table: number[]) {
   const block = new Float64Array(64)
+  const tmp = new Float64Array(64)
   const coef = new Float64Array(64)
   for (let by = 0; by < h; by += 8)
     for (let bx = 0; bx < w; bx += 8) {
       for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) block[y * 8 + x] = p[Math.min(h - 1, by + y) * w + Math.min(w - 1, bx + x)]! - 128
-      // Forward DCT, rows then columns.
+      // Forward: along each row (x -> u), then down each column (y -> v), then quantise.
+      for (let y = 0; y < 8; y++)
+        for (let u = 0; u < 8; u++) {
+          let s = 0
+          for (let x = 0; x < 8; x++) s += block[y * 8 + x]! * COS[x * 8 + u]!
+          tmp[y * 8 + u] = s
+        }
       for (let v = 0; v < 8; v++)
         for (let u = 0; u < 8; u++) {
           let s = 0
-          for (let y = 0; y < 8; y++) {
-            let r = 0
-            for (let x = 0; x < 8; x++) r += block[y * 8 + x]! * COS[x * 8 + u]!
-            s += r * COS[y * 8 + v]!
-          }
-          coef[v * 8 + u] = Math.round(s / table[v * 8 + u]!) * table[v * 8 + u]!
+          for (let y = 0; y < 8; y++) s += tmp[y * 8 + u]! * COS[y * 8 + v]!
+          const q = table[v * 8 + u]!
+          coef[v * 8 + u] = Math.round(s / q) * q
         }
+      // Inverse: columns (v -> y), then rows (u -> x).
       for (let y = 0; y < 8; y++)
-        for (let x = 0; x < 8; x++) {
-          if (by + y >= h || bx + x >= w) continue
+        for (let u = 0; u < 8; u++) {
           let s = 0
-          for (let v = 0; v < 8; v++) {
-            let r = 0
-            for (let u = 0; u < 8; u++) r += coef[v * 8 + u]! * COS[x * 8 + u]!
-            s += r * COS[y * 8 + v]!
-          }
+          for (let v = 0; v < 8; v++) s += coef[v * 8 + u]! * COS[y * 8 + v]!
+          tmp[y * 8 + u] = s
+        }
+      for (let y = 0; y < 8; y++) {
+        if (by + y >= h) break
+        for (let x = 0; x < 8; x++) {
+          if (bx + x >= w) break
+          let s = 0
+          for (let u = 0; u < 8; u++) s += tmp[y * 8 + u]! * COS[x * 8 + u]!
           p[(by + y) * w + bx + x] = s + 128
         }
+      }
     }
 }
 

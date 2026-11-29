@@ -36,6 +36,13 @@ const FACTORS = [0.8, 0.88, 0.7] as const
 /** Area of the white square including its centre, in mm² (SCAN_MARK.white squared). */
 const MARK_AREA_MM2 = SCAN_MARK.white * SCAN_MARK.white
 const MAX_CANDIDATES = 14
+/**
+ * White-to-centre area ratio a mark may show. Printed it is 3 (12 mm² of white round a
+ * 4 mm² centre), but when the card is small in the photo, blur eats into the 2 mm centre
+ * in the ink mask and the ratio climbs (8.7 seen at 4 px/mm). The four marks must still
+ * fit the card's layout and size (bestCard), which rejects look-alikes.
+ */
+const MARK_RATIO = { min: 0.9, max: 14 }
 
 /**
  * Find the printed card by its four corner marks. Each mark is an ink dot inside a
@@ -109,7 +116,7 @@ function markCandidates(dark: Uint8Array, w: number, h: number): MarkCandidate[]
     if (nc[wl] !== 2 || stats.border[wl]) continue
     const wArea = stats.area[wl]!
     const ratio = wArea / dArea
-    if (ratio < 0.9 || ratio > 7) continue
+    if (ratio < MARK_RATIO.min || ratio > MARK_RATIO.max) continue
     const bw = stats.maxX[d]! - stats.minX[d]! + 1
     const bh = stats.maxY[d]! - stats.minY[d]! + 1
     if (Math.max(bw, bh) / Math.min(bw, bh) > 3 || dArea / (bw * bh) < 0.4) continue
