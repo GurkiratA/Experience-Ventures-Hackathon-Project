@@ -51,7 +51,7 @@ afterEach(() => {
 async function device(site: Site, role: RelayRole, realNow: () => Date, room?: string | null) {
   const storage = memoryStorage()
   const rooms = localRoomMemory(storage)
-  if (room) rooms.set(room)
+  if (room) rooms.set({ room })
   const target = new EventTarget()
   const storeChannel = { addEventListener: target.addEventListener.bind(target), postMessage: () => {} } as unknown as BroadcastChannel
   const linkChannel = { postMessage: () => target.dispatchEvent(new MessageEvent('message')), close: () => {} }
@@ -60,7 +60,7 @@ async function device(site: Site, role: RelayRole, realNow: () => Date, room?: s
     storage,
     channel: linkChannel,
     retryMs: 10,
-    transport: (clientId) => createHostedTransport({ role, clientId, rooms, fetch: site.fetch, pollMs: 5, retryMs: 10 }),
+    transport: () => createHostedTransport({ role, rooms, fetch: site.fetch, pollMs: 5, retryMs: 10 }),
   })
   links.push(link)
   await link.ready(200)
@@ -96,7 +96,7 @@ describe('hosted phone link', () => {
   it('the laptop makes a room and gives it its demo; a phone with that room opens on it', async () => {
     const { laptop, phone, room } = await laptopAndPhone()
     expect(room).toMatch(/^[A-Za-z0-9_-]{22}$/)
-    expect(laptop.rooms.get()).toBe(room)
+    expect(laptop.rooms.get()).toEqual({ room, key: expect.stringMatching(/^[A-Za-z0-9_-]{22}$/) })
     expect(phone.store.getSnapshot().seededAt).toBe(laptop.store.getSnapshot().seededAt)
     expect(phone.link.getStatus()).toMatchObject({ connection: 'connected', hasDemo: true, room })
     await until(() => laptop.link.getStatus().phones === 1)
@@ -155,6 +155,53 @@ describe('hosted phone link', () => {
     expect(phone.link.getStatus()).toMatchObject({ hasDemo: false, room: null })
   })
 
+  it('takes one phone: another that scans the same code is told so, and never sees or changes the demo', async () => {
+    const { site, laptop, phone, room } = await laptopAndPhone()
+    const strangerNow = () => new Date('2026-11-29T09:00:00Z')
+    const stranger = await device(site, 'phone', strangerNow, room)
+    await until(() => stranger.link.getStatus().connection === 'refused')
+    const spam = await stranger.store.submitBleedingReport({ motherId: DEMO_LEAD_MOTHER_ID, answers: ANSWERS })
+    await new Promise((resolve) => setTimeout(resolve, 30))
+    expect(stranger.link.getStatus()).toMatchObject({ hasDemo: false, phones: 0 })
+    expect(stranger.store.getSnapshot().seededAt).not.toBe(laptop.store.getSnapshot().seededAt)
+    expect(laptop.store.getSnapshot().reports.some((r) => r.id === spam.id)).toBe(false)
+    expect(laptop.link.getStatus()).toMatchObject({ seated: true, phones: 1 })
+
+    // The presenter's phone is put away and the laptop lets another phone in: the next phone to scan the code joins.
+    phone.link.close()
+    await laptop.link.letAnotherPhoneIn()
+    await until(() => !laptop.link.getStatus().seated)
+    const next = await device(site, 'phone', phoneNow, room)
+    await until(() => next.link.getStatus().hasDemo)
+    expect(next.store.getSnapshot().seededAt).toBe(laptop.store.getSnapshot().seededAt)
+  })
+
+  it('a hidden laptop tab stops asking the relay, and asks at once when shown', async () => {
+    let hidden = false
+    const visibility = vi.spyOn(document, 'hidden', 'get').mockImplementation(() => hidden)
+    try {
+      const site = new Site()
+      let polls = 0
+      const counted = site.fetch
+      site.fetch = (input, init) => {
+        if (!init?.method) polls++
+        return counted(input, init)
+      }
+      const laptop = await device(site, 'laptop', laptopNow)
+      await until(() => laptop.link.getStatus().hasDemo)
+      hidden = true
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      const whileHidden = polls
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      expect(polls).toBe(whileHidden)
+      hidden = false
+      document.dispatchEvent(new Event('visibilitychange'))
+      await until(() => polls > whileHidden + 2)
+    } finally {
+      visibility.mockRestore()
+    }
+  })
+
   it('when its room expires, the laptop makes a new one and gives it the demo; the old phone is told it is not connected', async () => {
     const { site, laptop, phone, room } = await laptopAndPhone()
     site.t += RELAY_ROOM_TTL_MS + 1
@@ -167,13 +214,54 @@ describe('hosted phone link', () => {
   })
 })
 
+describe('a change in flight when the room is lost', () => {
+  it('does not throw away the room the laptop made meanwhile', async () => {
+    const R1 = 'R1'.padEnd(22, 'a')
+    const R2 = 'R2'.padEnd(22, 'a')
+    const K = 'K'.padEnd(22, 'k')
+    const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status })
+    let answerPush!: (res: Response) => void
+    const fetch: typeof window.fetch = async (input, init) => {
+      const url = new URL(String(input), 'https://vela.test')
+      const room = url.searchParams.get('room')
+      if (init?.method === 'POST' && url.searchParams.get('op') === 'room') return json(201, { room: R2, key: K })
+      if (init?.method === 'POST') return new Promise((resolve) => (answerPush = resolve))
+      if (room === R1) return json(404, { error: 'room-gone', message: 'gone' })
+      return json(200, { rev: 0, phones: 0, seated: false, snapshot: null })
+    }
+    const rooms = localRoomMemory(memoryStorage())
+    rooms.set({ room: R1, key: K })
+    const transport = createHostedTransport({ role: 'laptop', rooms, fetch, pollMs: 5, retryMs: 10 })
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      const sent = transport.push('{}')
+      transport.start({ event: () => {}, open: () => {}, down: () => {}, room: () => {} })
+      await until(() => rooms.get()?.room === R2)
+      answerPush(json(404, { error: 'room-gone', message: 'gone' }))
+      await expect(sent).rejects.toThrow(/HTTP 404/)
+      expect(rooms.get()?.room).toBe(R2)
+    } finally {
+      transport.close()
+      warn.mockRestore()
+    }
+  })
+})
+
 describe('the room in the address', () => {
   it('joins the QR code’s room and takes it out of the address', () => {
     const rooms: RoomMemory = { get: () => null, set: vi.fn() }
     window.history.replaceState(null, '', '/phone?room=abcdefghijklmnopqrstuv&x=1#top')
     takeRoomFromAddress(rooms)
-    expect(rooms.set).toHaveBeenCalledWith('abcdefghijklmnopqrstuv')
+    expect(rooms.set).toHaveBeenCalledWith({ room: 'abcdefghijklmnopqrstuv' })
     expect(`${window.location.pathname}${window.location.search}${window.location.hash}`).toBe('/phone?x=1#top')
+  })
+
+  it('scanning the same room’s code again keeps this phone’s key to it', () => {
+    const rooms = localRoomMemory(memoryStorage())
+    rooms.set({ room: 'abcdefghijklmnopqrstuv', key: 'k'.repeat(22) })
+    window.history.replaceState(null, '', '/phone?room=abcdefghijklmnopqrstuv')
+    takeRoomFromAddress(rooms)
+    expect(rooms.get()).toEqual({ room: 'abcdefghijklmnopqrstuv', key: 'k'.repeat(22) })
   })
 
   it('ignores a room code that is not one', () => {

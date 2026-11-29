@@ -9,7 +9,8 @@ export const CONNECTED_NOTE_MS = 2500
 
 /**
  * One line on the phone entry saying whether it is joined to the laptop's demo. While it is not,
- * a strip above her screen says "Not connected to the demo", so the presenter knows a report will
+ * a strip above her screen says "Not connected to the demo" (or, online, that another phone is
+ * already in the demo), so the presenter knows a report will
  * not reach the projector (the check itself still works on the phone); it takes its own space so
  * it never covers Back, 911 or a button. After it joins, a small "Connected" note shows briefly
  * over the top edge, between Back and 911.
@@ -36,7 +37,7 @@ export function PhoneStatus({ link }: { link: PhoneLink }) {
         className="flex items-center justify-center gap-2 bg-sheet px-4 pt-[max(6px,env(safe-area-inset-top))] pb-1.5 font-body text-small font-semibold text-on-sheet"
       >
         <WifiOff aria-hidden="true" size={16} />
-        {t.phone.notConnected}
+        {status.connection === 'refused' ? t.phone.refused : t.phone.notConnected}
       </p>
     )
   }

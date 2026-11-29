@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { HostedError, HostedInfo, HostedPoll, HostedRoom, RelayPushReply } from '../relayProtocol.js'
-import { RELAY_MAX_PHOTO_CHARS, RELAY_MAX_ROOM_EVENTS, RELAY_ROOM_TTL_MS } from '../relayProtocol.js'
+import { RELAY_MAX_PHOTO_CHARS, RELAY_MAX_ROOM_EVENTS, RELAY_MAX_ROOMS_PER_HOUR, RELAY_ROOM_TTL_MS } from '../relayProtocol.js'
 import { FakeUpstash } from './fakeUpstash.js'
 import { PRESENCE_MS, createHostedRelay, storeFromEnv, type RelayHandler } from './hostedRelay.js'
 import { createRedisRoomStore } from './redisRoomStore.js'
@@ -25,19 +25,39 @@ const stores: Array<[string, (clock: Clock) => { store: RoomStore; upstash?: Fak
   ],
 ]
 
+/** A browser's way into a room: its role, and its key once it has one (the laptop's, or the seat's). */
+interface Pass {
+  room: string
+  role: 'phone' | 'laptop'
+  key?: string
+}
+
 function api(handle: RelayHandler) {
-  const call = async <T>(method: string, query: string, body?: unknown) => {
-    const res = await handle(new Request(`https://vela.test/api/relay${query}`, { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }))
+  const call = async <T>(method: string, query: string, body?: unknown, headers?: Record<string, string>) => {
+    const res = await handle(
+      new Request(`https://vela.test/api/relay${query}`, { method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }),
+    )
     return { status: res.status, body: (await res.json()) as T }
   }
+  const keyOf = (pass: Pass) => (pass.key ? `&key=${pass.key}` : '')
   return {
     call,
     info: () => call<HostedInfo>('GET', ''),
-    room: async () => (await call<HostedRoom>('POST', '?op=room')).body.room,
-    poll: (room: string, client: string, role: 'phone' | 'laptop', since = -1) =>
-      call<HostedPoll>('GET', `?room=${room}&client=${client}&role=${role}&since=${since}`),
-    push: (room: string, client: string, baseRev: number, snapshot: object) =>
-      call<RelayPushReply & HostedError>('POST', `?room=${room}`, { client, baseRev, snapshot }),
+    /** A new room, and the laptop's pass to it. */
+    room: async (): Promise<Pass> => {
+      const made = (await call<HostedRoom>('POST', '?op=room')).body
+      return { room: made.room, role: 'laptop', key: made.key }
+    },
+    phone: (room: string): Pass => ({ room, role: 'phone' }),
+    /** Polls; a phone that is given the seat keeps its key in its pass, as the browser does. */
+    poll: async (pass: Pass, since = -1) => {
+      const res = await call<HostedPoll & HostedError>('GET', `?room=${pass.room}&role=${pass.role}&since=${since}${keyOf(pass)}`)
+      if (res.body.key) pass.key = res.body.key
+      return res
+    },
+    push: (pass: Pass, baseRev: number, snapshot: object) =>
+      call<RelayPushReply & HostedError>('POST', `?room=${pass.room}${keyOf(pass)}`, { client: pass.role, baseRev, snapshot }),
+    free: (pass: Pass) => call<HostedError>('POST', `?room=${pass.room}&op=free${keyOf(pass)}`),
   }
 }
 
@@ -50,95 +70,167 @@ describe.each(stores)('hosted relay, %s store', (_name, make) => {
     return { clock, upstash, relay: api(createHostedRelay(store, { now: clock.now, log: quiet })) }
   }
 
-  it('says sharing is on, and makes rooms with unguessable codes', async () => {
+  it('says sharing is on, and makes rooms with unguessable codes and keys', async () => {
     const { relay } = setup()
     expect((await relay.info()).body).toEqual({ relay: 'vela', shared: true })
     const a = await relay.room()
     const b = await relay.room()
-    expect(a).toMatch(/^[A-Za-z0-9_-]{22}$/)
-    expect(a).not.toBe(b)
+    expect(a.room).toMatch(/^[A-Za-z0-9_-]{22}$/)
+    expect(a.key).toMatch(/^[A-Za-z0-9_-]{22}$/)
+    expect(a.room).not.toBe(b.room)
+    expect(a.key).not.toBe(a.room)
   })
 
   it('a new room has no demo; the laptop gives it one and a phone polling it gets it', async () => {
     const { relay } = setup()
-    const room = await relay.room()
-    expect((await relay.poll(room, 'laptop1', 'laptop')).body).toEqual({ rev: 0, phones: 0, snapshot: null })
+    const laptop = await relay.room()
+    expect((await relay.poll(laptop)).body).toEqual({ rev: 0, phones: 0, seated: false, snapshot: null })
 
-    const pushed = await relay.push(room, 'laptop1', 0, demo('A'))
+    const pushed = await relay.push(laptop, 0, demo('A'))
     expect(pushed.body).toEqual({ rev: 1, outcome: 'replaced' })
-    expect((await relay.poll(room, 'phone1', 'phone')).body).toEqual({ rev: 1, phones: 1, snapshot: demo('A') })
+    const phone = relay.phone(laptop.room)
+    expect((await relay.poll(phone)).body).toEqual({ rev: 1, phones: 1, seated: true, key: phone.key, snapshot: demo('A') })
+    expect(phone.key).toMatch(/^[A-Za-z0-9_-]{22}$/)
     // Nothing newer: no snapshot sent.
-    expect((await relay.poll(room, 'phone1', 'phone', 1)).body).toEqual({ rev: 1, phones: 1 })
+    expect((await relay.poll(phone, 1)).body).toEqual({ rev: 1, phones: 1, seated: true })
   })
 
   it('merges a phone’s report into a laptop that moved on, and keeps the laptop’s reset', async () => {
     const { relay } = setup()
-    const room = await relay.room()
-    await relay.push(room, 'laptop', 0, demo('A'))
+    const laptop = await relay.room()
+    const phone = relay.phone(laptop.room)
+    await relay.push(laptop, 0, demo('A'))
+    await relay.poll(phone)
     // The laptop changes something while the phone sends a report from revision 1.
-    await relay.push(room, 'laptop', 1, demo('A', [{ id: 'l1' }]))
-    const merged = await relay.push(room, 'phone', 1, demo('A', [{ id: 'p1' }]))
+    await relay.push(laptop, 1, demo('A', [{ id: 'l1' }]))
+    const merged = await relay.push(phone, 1, demo('A', [{ id: 'p1' }]))
     expect(merged.body.outcome).toBe('merged')
     expect(merged.body.snapshot).toEqual(demo('A', [{ id: 'l1' }, { id: 'p1' }]))
 
     // The laptop resets; a phone change made before the reset is dropped.
-    const reset = await relay.push(room, 'laptop', 3, demo('B'))
+    const reset = await relay.push(laptop, 3, demo('B'))
     expect(reset.body.outcome).toBe('replaced')
-    const late = await relay.push(room, 'phone', 3, demo('A', [{ id: 'l1' }, { id: 'p1' }, { id: 'p2' }]))
+    await relay.poll(phone)
+    const late = await relay.push(phone, 3, demo('A', [{ id: 'l1' }, { id: 'p1' }, { id: 'p2' }]))
     expect(late.body).toMatchObject({ outcome: 'stale', snapshot: demo('B') })
   })
 
-  it('counts a phone as connected for a while after its last poll', async () => {
-    const { relay, clock } = setup()
-    const room = await relay.room()
-    await relay.poll(room, 'phone1', 'phone')
-    clock.t += PRESENCE_MS - 1000
-    expect((await relay.poll(room, 'laptop', 'laptop')).body.phones).toBe(1)
-    clock.t += 2000
-    expect((await relay.poll(room, 'laptop', 'laptop')).body.phones).toBe(0)
+  it('takes one phone: any other is refused, and can neither read the demo nor change it', async () => {
+    const { relay } = setup()
+    const laptop = await relay.room()
+    await relay.push(laptop, 0, demo('A', [{ id: 'photo', dataUrl: 'data:image/jpeg;base64,AAAA' }]))
+    const presenter = relay.phone(laptop.room)
+    await relay.poll(presenter)
+
+    const stranger = relay.phone(laptop.room)
+    const looked = await relay.poll(stranger)
+    expect(looked.status).toBe(403)
+    expect(looked.body).toEqual({ error: 'seat-taken', message: expect.stringMatching(/another phone is already in this demo/) })
+    expect(stranger.key).toBeUndefined()
+    const wrote = await relay.push(stranger, 1, demo('A', [{ id: 'spam' }]))
+    expect(wrote.status).toBe(403)
+    // Claiming to be the laptop, or guessing a key, does not help either.
+    expect((await relay.poll({ room: laptop.room, role: 'laptop' })).status).toBe(403)
+    expect((await relay.push({ room: laptop.room, role: 'laptop', key: 'A'.repeat(22) }, 1, demo('A'))).status).toBe(403)
+    expect((await relay.free(stranger)).status).toBe(403)
+
+    // The presenter's phone keeps its seat across a reload (its key), and nothing of the stranger's got in.
+    const reloaded = { ...presenter }
+    expect((await relay.poll(reloaded)).body).toMatchObject({ rev: 1, phones: 1, seated: true, snapshot: demo('A', [{ id: 'photo', dataUrl: 'data:image/jpeg;base64,AAAA' }]) })
   })
 
-  it('forgets a room a day after it was made', async () => {
-    const { relay, clock, upstash } = setup()
-    const room = await relay.room()
-    await relay.push(room, 'laptop', 0, demo('A'))
-    clock.t += RELAY_ROOM_TTL_MS - 1000
-    expect((await relay.poll(room, 'laptop', 'laptop')).status).toBe(200)
+  it('the laptop lets another phone in, and its reset frees the seat too; a beat does not', async () => {
+    const { relay } = setup()
+    const laptop = await relay.room()
+    await relay.push(laptop, 0, demo('A'))
+    const first = relay.phone(laptop.room)
+    await relay.poll(first)
+
+    expect((await relay.free(laptop)).status).toBe(200)
+    expect((await relay.poll(laptop)).body).toMatchObject({ phones: 0, seated: false })
+    const second = relay.phone(laptop.room)
+    expect((await relay.poll(second)).status).toBe(200)
+    expect((await relay.poll(first)).status).toBe(403)
+
+    // A beat (a scene loaded) keeps the phone in its seat.
+    await relay.push(laptop, 1, { seededAt: 'B', scene: { id: 'beat-2', loadedAt: 'x' }, reports: [] })
+    expect((await relay.poll(laptop)).body.seated).toBe(true)
+    // A reset (new seed data, no scene) frees it: the next phone to poll takes it.
+    await relay.push(laptop, 2, demo('C'))
+    expect((await relay.poll(laptop)).body.seated).toBe(false)
+    expect((await relay.poll(first)).status).toBe(200)
+    expect((await relay.poll(second)).status).toBe(403)
+  })
+
+  it('counts the seated phone as connected for a while after its last poll', async () => {
+    const { relay, clock } = setup()
+    const laptop = await relay.room()
+    await relay.poll(relay.phone(laptop.room))
+    clock.t += PRESENCE_MS - 1000
+    expect((await relay.poll(laptop)).body).toMatchObject({ phones: 1, seated: true })
     clock.t += 2000
-    const gone = await relay.poll(room, 'laptop', 'laptop')
+    expect((await relay.poll(laptop)).body).toMatchObject({ phones: 0, seated: true })
+  })
+
+  it('keeps a room in use; forgets one nobody used for a day', async () => {
+    const { relay, clock, upstash } = setup()
+    const laptop = await relay.room()
+    await relay.push(laptop, 0, demo('A'))
+    // Used every so often for two days: still there.
+    for (let i = 0; i < 4; i++) {
+      clock.t += RELAY_ROOM_TTL_MS / 2
+      expect((await relay.poll(laptop)).status).toBe(200)
+    }
+    clock.t += RELAY_ROOM_TTL_MS - 1000
+    expect((await relay.push(laptop, 1, demo('A', [{ id: 'x' }]))).status).toBe(200)
+    clock.t += RELAY_ROOM_TTL_MS + 1
+    const gone = await relay.poll(laptop)
     expect(gone.status).toBe(404)
     expect((gone.body as unknown as HostedError).error).toBe('room-gone')
-    expect((await relay.push(room, 'laptop', 1, demo('A', [{ id: 'x' }]))).status).toBe(404)
-    if (upstash) expect(upstash.keys().filter((k) => k.includes(room) && !k.endsWith(':phones'))).toEqual([])
+    expect((await relay.push(laptop, 2, demo('A', [{ id: 'y' }]))).status).toBe(404)
+    if (upstash) expect(upstash.keys().filter((k) => k.includes(laptop.room))).toEqual([])
   })
 
   it('keeps only recent revisions', async () => {
     const { relay, upstash } = setup()
-    const room = await relay.room()
-    for (let i = 0; i < ROOM_HISTORY + 5; i++) await relay.push(room, 'laptop', i, demo('A', [{ id: `r${i}` }]))
+    const laptop = await relay.room()
+    const phone = relay.phone(laptop.room)
+    await relay.poll(phone)
+    for (let i = 0; i < ROOM_HISTORY + 5; i++) await relay.push(laptop, i, demo('A', [{ id: `r${i}` }]))
     // A change from before the kept revisions cannot be merged: dropped.
-    expect((await relay.push(room, 'phone', 2, demo('A', [{ id: 'late' }]))).body.outcome).toBe('stale')
-    if (upstash) expect(upstash.ttl(`vela:room:${room}`)).toBeGreaterThan(0)
+    expect((await relay.push(phone, 2, demo('A', [{ id: 'late' }]))).body.outcome).toBe('stale')
+    if (upstash) expect(upstash.ttl(`vela:room:${laptop.room}`)).toBeGreaterThan(0)
   })
 
-  it('refuses a photo larger than the phone ever sends, and a room that took too many changes', async () => {
+  it('refuses a photo larger than the phone ever sends', async () => {
     const { relay } = setup()
-    const room = await relay.room()
+    const laptop = await relay.room()
     const big = { dataUrl: `data:image/jpeg;base64,${'A'.repeat(RELAY_MAX_PHOTO_CHARS)}` }
-    const refused = await relay.push(room, 'laptop', 0, demo('A', [{ id: 'r', measurement: { photo: big } }]))
+    const refused = await relay.push(laptop, 0, demo('A', [{ id: 'r', measurement: { photo: big } }]))
     expect(refused.status).toBe(413)
     expect(refused.body.error).toBe('too-large')
     const fits = { dataUrl: `data:image/jpeg;base64,${'A'.repeat(RELAY_MAX_PHOTO_CHARS - 30)}` }
-    expect((await relay.push(room, 'laptop', 0, demo('A', [{ id: 'r', measurement: { photo: fits } }]))).status).toBe(200)
+    expect((await relay.push(laptop, 0, demo('A', [{ id: 'r', measurement: { photo: fits } }]))).status).toBe(200)
+  })
+
+  it('makes only so many rooms an hour for one address', async () => {
+    const { relay, clock } = setup()
+    const from = (address: string) => relay.call<HostedRoom & HostedError>('POST', '?op=room', undefined, { 'x-forwarded-for': `${address}, 10.0.0.1` })
+    for (let i = 0; i < RELAY_MAX_ROOMS_PER_HOUR; i++) expect((await from('203.0.113.7')).status).toBe(201)
+    const refused = await from('203.0.113.7')
+    expect(refused.status).toBe(429)
+    expect(refused.body.error).toBe('too-many-rooms')
+    expect((await from('198.51.100.2')).status).toBe(201)
+    clock.t += 60 * 60 * 1000 + 1
+    expect((await from('203.0.113.7')).status).toBe(201)
   })
 
   it('answers bad requests plainly', async () => {
     const { relay } = setup()
-    expect((await relay.poll('not-a-room', 'c', 'phone')).status).toBe(400)
-    const room = await relay.room()
-    expect((await relay.call<HostedError>('POST', `?room=${room}`, { client: 'c' })).body.error).toBe('bad-request')
-    expect((await relay.poll(room, '', 'phone')).status).toBe(400)
-    expect((await relay.poll('A'.repeat(22), 'c', 'laptop')).status).toBe(404)
+    expect((await relay.poll(relay.phone('not-a-room'))).status).toBe(400)
+    const laptop = await relay.room()
+    expect((await relay.call<HostedError>('POST', `?room=${laptop.room}&key=${laptop.key}`, { client: 'c' })).body.error).toBe('bad-request')
+    expect((await relay.poll({ room: 'A'.repeat(22), role: 'laptop', key: laptop.key })).status).toBe(404)
   })
 })
 
@@ -146,10 +238,12 @@ describe('hosted relay limits and setup', () => {
   it('a room is full after its changes cap', async () => {
     const store = createMemoryRoomStore()
     const relay = api(createHostedRelay(store, { log: quiet }))
-    const room = await relay.room()
+    const laptop = await relay.room()
     // Fill the room through the store, as that many pushes would.
-    for (let i = 0; i < RELAY_MAX_ROOM_EVENTS; i++) await store.commit(room, i, () => ({ write: JSON.stringify(demo('A', [{ id: `r${i}` }])), result: null }))
-    const full = await relay.push(room, 'laptop', RELAY_MAX_ROOM_EVENTS, demo('A'))
+    for (let i = 0; i < RELAY_MAX_ROOM_EVENTS; i++) {
+      await store.commit(laptop.room, laptop.key!, i, () => ({ write: JSON.stringify(demo('A', [{ id: `r${i}` }])), result: null }))
+    }
+    const full = await relay.push(laptop, RELAY_MAX_ROOM_EVENTS, demo('A'))
     expect(full.status).toBe(429)
     expect(full.body.error).toBe('room-full')
   })
@@ -185,14 +279,16 @@ describe('hosted relay limits and setup', () => {
     const upstash = new FakeUpstash()
     const store = createRedisRoomStore(upstash, { fetch: upstash.fetch })
     const relay = api(createHostedRelay(store, { log: quiet }))
-    const room = await relay.room()
-    await relay.push(room, 'laptop', 0, demo('A'))
+    const laptop = await relay.room()
+    const phone = relay.phone(laptop.room)
+    await relay.push(laptop, 0, demo('A'))
+    await relay.poll(phone)
     const [a, b] = await Promise.all([
-      relay.push(room, 'laptop', 1, demo('A', [{ id: 'l' }])),
-      relay.push(room, 'phone', 1, demo('A', [{ id: 'p' }])),
+      relay.push(laptop, 1, demo('A', [{ id: 'l' }])),
+      relay.push(phone, 1, demo('A', [{ id: 'p' }])),
     ])
     expect([a.body.rev, b.body.rev].sort()).toEqual([2, 3])
-    const last = await relay.poll(room, 'x', 'laptop')
+    const last = await relay.poll(laptop)
     expect(last.body.snapshot).toEqual({ seededAt: 'A', scene: null, reports: expect.arrayContaining([{ id: 'l' }, { id: 'p' }]) })
   })
 })

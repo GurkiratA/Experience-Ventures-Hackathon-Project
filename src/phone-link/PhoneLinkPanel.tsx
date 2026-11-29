@@ -14,7 +14,9 @@ import { usePhoneLinkStatus, useRelayInfo } from './usePhoneLink'
  * The phone link panel: a QR code and short address for the phone entry, and a live line
  * saying whether a phone is connected. When none is, it says the one thing that usually fixes
  * it at a venue: guest Wi-Fi often stops devices reaching each other, so use the phone's hotspot.
- * On the copy online the code carries the public address and the demo's room, and any network works.
+ * On the copy online the code carries the public address and the demo's room, and any network works;
+ * once a phone holds the room's one seat the code is hidden (it is on the projector), and one quiet
+ * control lets another phone in.
  * Stands alone at /demo/phone; the projector can show it over the stage.
  */
 export function PhoneLinkPanel({ link, className }: { link: PhoneLink | null; className?: string }) {
@@ -30,21 +32,33 @@ export function PhoneLinkPanel({ link, className }: { link: PhoneLink | null; cl
 function HostedPanel({ link, className }: { link: PhoneLink | null; className?: string }) {
   const status = usePhoneLinkStatus(link)
   const entry = status.room ? hostedEntryUrl(window.location.origin, PHONE_ENTRY_PATH, status.room) : undefined
+  const seated = status.connection === 'connected' && status.seated
   const line =
     status.connection === 'unshared'
       ? t.hosted.notShared
       : status.connection === 'offline'
         ? t.hosted.serverDown
-        : status.phones > 0
-          ? t.connected(status.phones)
+        : seated
+          ? status.phones > 0
+            ? t.connected(status.phones)
+            : t.hosted.phoneAway
           : entry
             ? t.hosted.noPhone
             : t.hosted.starting
   return (
     <Panel className={className}>
       <p className="text-body text-muted">{t.intro}</p>
-      {entry && status.connection !== 'unshared' && <Code entry={entry} />}
+      {entry && status.connection !== 'unshared' && !seated && <Code entry={entry} />}
       <StatusLine status={status} text={line} />
+      {seated && link && (
+        <button
+          type="button"
+          onClick={() => void link.letAnotherPhoneIn().catch((error: unknown) => console.warn('phone link: could not let another phone in', error))}
+          className="min-h-11 self-start rounded-button border border-line px-3 text-small text-muted"
+        >
+          {t.hosted.letAnotherIn}
+        </button>
+      )}
     </Panel>
   )
 }

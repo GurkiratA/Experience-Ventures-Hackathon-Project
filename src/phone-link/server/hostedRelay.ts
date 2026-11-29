@@ -3,7 +3,7 @@ import {
   RELAY_MAX_PHOTO_CHARS,
   RELAY_MAX_PUSH_CHARS,
   RELAY_MAX_ROOM_EVENTS,
-  RELAY_ROOM_TTL_MS,
+  RELAY_MAX_ROOMS_PER_HOUR,
   ROOM_CODE_PATTERN,
   type HostedError,
   type HostedErrorCode,
@@ -23,7 +23,7 @@ import { createMemoryRoomStore, randomCode, type RoomStore } from './roomStore.j
  */
 export type RelayHandler = (request: Request) => Promise<Response>
 
-/** A phone that polled within this long counts as connected. Long, because a phone's page sleeps while its camera is open. */
+/** The phone in the seat counts as connected this long after its last poll. Long, because a phone's page sleeps while its camera is open. */
 export const PRESENCE_MS = 60_000
 
 export interface HostedRelayOptions {
@@ -45,10 +45,13 @@ export function createHostedRelay(store: RoomStore | null, options: HostedRelayO
       if (!store) {
         return fail(503, 'not-set-up', 'phone link: this copy has no shared store, so a phone cannot join the demo. Add a Redis store to the project (DEMO.md, "Putting it online") and deploy again.')
       }
-      if (request.method === 'POST' && op === 'room') return await createRoom(store)
+      if (request.method === 'POST' && op === 'room') return await createRoom(store, request)
       if (!room || !ROOM_CODE_PATTERN.test(room)) return fail(400, 'bad-request', `phone link: "${room ?? ''}" is not a room code; scan the QR code on the laptop again.`)
-      if (request.method === 'GET') return await poll(store, room, url.searchParams)
-      if (request.method === 'POST') return await push(store, room, request)
+      const given = url.searchParams.get('key')
+      const key = given && ROOM_CODE_PATTERN.test(given) ? given : null
+      if (request.method === 'GET') return await poll(store, room, key, url.searchParams)
+      if (request.method === 'POST' && op === 'free') return await freeSeat(store, room, key)
+      if (request.method === 'POST') return await push(store, room, key, request)
       return fail(404, 'not-found', `phone link: no ${request.method} ${url.pathname} here.`)
     } catch (error) {
       log.error(`phone link: the ${store?.kind ?? 'room'} store failed on ${request.method} ${url.pathname}${room ? ` (room ${room.slice(0, 4)}…)` : ''}`, error)
@@ -56,26 +59,41 @@ export function createHostedRelay(store: RoomStore | null, options: HostedRelayO
     }
   }
 
-  async function createRoom(store: RoomStore): Promise<Response> {
+  async function createRoom(store: RoomStore, request: Request): Promise<Response> {
+    const made = await store.countRoom(await addressOf(request))
+    if (made > RELAY_MAX_ROOMS_PER_HOUR) {
+      log.warn(`phone link: refused a room to an address that made ${made - 1} this hour`)
+      return fail(429, 'too-many-rooms', `phone link: this network made ${RELAY_MAX_ROOMS_PER_HOUR} demo rooms in the last hour; try again within the hour.`)
+    }
     const room = randomCode(16)
-    await store.create(room, now() + RELAY_ROOM_TTL_MS)
+    const key = randomCode(16)
+    await store.create(room, key)
     log.info(`phone link: started room ${room.slice(0, 4)}… (${store.kind} store)`)
-    return json<HostedRoom>(201, { room })
+    return json<HostedRoom>(201, { room, key })
   }
 
-  async function poll(store: RoomStore, room: string, params: URLSearchParams): Promise<Response> {
-    const client = params.get('client') ?? ''
-    if (!client || client.length > 64) return fail(400, 'bad-request', 'phone link: a poll needs ?client=<id>.')
+  async function poll(store: RoomStore, room: string, key: string | null, params: URLSearchParams): Promise<Response> {
     const since = Number(params.get('since') ?? -1)
     const role = params.get('role') === 'phone' ? 'phone' : 'laptop'
-    const found = await store.poll(room, { client, role, since: Number.isFinite(since) ? since : -1, now: now(), presenceMs: PRESENCE_MS })
+    const found = await store.poll(room, { key, role, since: Number.isFinite(since) ? since : -1, now: now(), presenceMs: PRESENCE_MS })
     if (!found) return roomGone()
-    const reply: HostedPoll = { rev: found.rev, phones: found.phones }
+    if (found === 'refused') return seatTaken()
+    if (found.key) log.info(`phone link: a phone took the seat in room ${room.slice(0, 4)}…`)
+    const reply: HostedPoll = { rev: found.rev, phones: found.phones, seated: found.seated }
+    if (found.key) reply.key = found.key
     if (found.snapshot !== undefined) reply.snapshot = found.snapshot === null ? null : (JSON.parse(found.snapshot) as RelaySnapshot)
     return json(200, reply)
   }
 
-  async function push(store: RoomStore, room: string, request: Request): Promise<Response> {
+  async function freeSeat(store: RoomStore, room: string, key: string | null): Promise<Response> {
+    const freed = await store.freeSeat(room, key)
+    if (!freed) return roomGone()
+    if (freed === 'refused') return fail(403, 'seat-taken', 'phone link: only the laptop that made this demo room can let another phone in.')
+    log.info(`phone link: the laptop freed the phone seat in room ${room.slice(0, 4)}…`)
+    return json(200, { seated: false })
+  }
+
+  async function push(store: RoomStore, room: string, key: string | null, request: Request): Promise<Response> {
     const text = await request.text()
     if (text.length > RELAY_MAX_PUSH_CHARS) {
       return fail(413, 'too-large', `phone link: a change of ${text.length} characters is over the ${RELAY_MAX_PUSH_CHARS} limit; it stays on this device.`)
@@ -96,7 +114,8 @@ export function createHostedRelay(store: RoomStore | null, options: HostedRelayO
     }
 
     const pushed = snapshot as RelaySnapshot
-    const result = await store.commit<RelayPushReply | 'full'>(room, baseRev, (current) => {
+    let reset = false
+    const result = await store.commit<RelayPushReply | 'full'>(room, key, baseRev, (current) => {
       if (current.events >= RELAY_MAX_ROOM_EVENTS) return { result: 'full' }
       const state: RelayState = {
         rev: current.rev,
@@ -105,6 +124,7 @@ export function createHostedRelay(store: RoomStore | null, options: HostedRelayO
       }
       const applied = applyPush(state, { baseRev, snapshot: pushed })
       const changed = applied.state.rev !== current.rev
+      reset = changed && isReset(state.snapshot, pushed)
       const reply: RelayPushReply = {
         rev: applied.state.rev,
         outcome: applied.outcome,
@@ -114,6 +134,9 @@ export function createHostedRelay(store: RoomStore | null, options: HostedRelayO
       return changed ? { write: JSON.stringify(applied.state.snapshot), result: reply } : { result: reply }
     })
     if (result === null) return roomGone()
+    if (result === 'refused') return seatTaken()
+    // A reset starts the demo over: another phone may take the seat (the laptop's key alone frees it).
+    if (reset && (await store.freeSeat(room, key)) === true) log.info(`phone link: a reset freed the phone seat in room ${room.slice(0, 4)}…`)
     if (result === 'full') {
       return fail(429, 'room-full', `phone link: this demo room took its ${RELAY_MAX_ROOM_EVENTS} changes; the laptop starts a new room, so scan its QR code again.`)
     }
@@ -135,6 +158,22 @@ export function storeFromEnv(env: Record<string, string | undefined>, log: Pick<
     log.warn('phone link: REDIS_URL is set but not KV_REST_API_URL and KV_REST_API_TOKEN; this relay speaks the Upstash REST API, so phones cannot join. Add an Upstash Redis store (DEMO.md, "Putting it online").')
   }
   return null
+}
+
+function seatTaken(): Response {
+  return fail(403, 'seat-taken', 'phone link: another phone is already in this demo; the presenter can let another phone in from the laptop’s Phone panel.')
+}
+
+/** A reset (not a beat): new seed data and no scene loaded. */
+function isReset(before: RelaySnapshot | null, after: RelaySnapshot): boolean {
+  return before !== null && !after.scene && after.seededAt !== before.seededAt
+}
+
+/** Who made a room, for the hourly cap: a hash of the address Vercel saw, never the address itself. */
+async function addressOf(request: Request): Promise<string> {
+  const address = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown'
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`vela-room-cap|${address}`))
+  return btoa(String.fromCharCode(...new Uint8Array(digest).slice(0, 12)))
 }
 
 function roomGone(): Response {

@@ -2,13 +2,18 @@ import { CHANNEL_NAME, STORAGE_KEY, type DemoStore } from '@/data'
 import type { RelaySnapshot } from './relayMerge'
 import { RELAY_PATHS, type RelayEvent, type RelayPushReply, type RelayRole } from './relayProtocol'
 
-/** `unshared`: a hosted copy with no shared store set up, so this browser keeps its own demo. */
-export type LinkConnection = 'connecting' | 'connected' | 'offline' | 'unshared'
+/**
+ * `unshared`: a hosted copy with no shared store set up, so this browser keeps its own demo.
+ * `refused`: another phone holds the hosted room's one phone seat.
+ */
+export type LinkConnection = 'connecting' | 'connected' | 'offline' | 'unshared' | 'refused'
 
 export interface PhoneLinkStatus {
   connection: LinkConnection
   /** Phones on the phone entry connected to the relay right now. */
   phones: number
+  /** A phone holds the hosted room's one phone seat, connected lately or not. Always false on the local relay. */
+  seated: boolean
   /** The relay holds the laptop's demo. A phone without it works on its own copy. */
   hasDemo: boolean
   /** The hosted relay's room this browser is in; null on the local relay, or before the laptop has one. */
@@ -20,6 +25,8 @@ export interface RelayTransport {
   start(on: RelayTransportHandlers): void
   /** Sends `{ client, baseRev, snapshot }` as JSON; throws when the relay did not take it. */
   push(body: string): Promise<RelayPushReply>
+  /** Frees the hosted room's phone seat; only the hosted relay has one. */
+  freeSeat?(): Promise<void>
   close(): void
 }
 
@@ -27,8 +34,8 @@ export interface RelayTransportHandlers {
   event(event: RelayEvent): void
   /** The relay answered. */
   open(): void
-  /** The relay stopped answering; `unshared` when it says sharing is not set up. */
-  down(why?: 'unshared'): void
+  /** The relay stopped answering; `unshared` when it says sharing is not set up, `refused` when another phone holds the seat. */
+  down(why?: 'unshared' | 'refused'): void
   /** The hosted room changed (the laptop made one, or it expired). */
   room(room: string | null): void
 }
@@ -41,6 +48,8 @@ export interface PhoneLink {
   attach(store: DemoStore): void
   getStatus(): PhoneLinkStatus
   subscribe(listener: () => void): () => void
+  /** Frees the hosted room's phone seat, so the next phone to scan the code joins. */
+  letAnotherPhoneIn(): Promise<void>
   close(): void
 }
 
@@ -78,7 +87,7 @@ export function createPhoneLink(options: PhoneLinkOptions): PhoneLink {
     ? options.transport(clientId)
     : createStreamTransport({ role, clientId, retryMs, fetch: options.fetch, EventSource: options.EventSource })
 
-  let status: PhoneLinkStatus = { connection: 'connecting', phones: 0, hasDemo: false, room: null }
+  let status: PhoneLinkStatus = { connection: 'connecting', phones: 0, seated: false, hasDemo: false, room: null }
   const listeners = new Set<() => void>()
   let store: DemoStore | null = null
   /** The relay revision this browser's copy started from, and that copy as JSON. */
@@ -95,7 +104,15 @@ export function createPhoneLink(options: PhoneLinkOptions): PhoneLink {
 
   function setStatus(patch: Partial<PhoneLinkStatus>) {
     const next = { ...status, ...patch }
-    if (next.connection === status.connection && next.phones === status.phones && next.hasDemo === status.hasDemo && next.room === status.room) return
+    if (
+      next.connection === status.connection &&
+      next.phones === status.phones &&
+      next.seated === status.seated &&
+      next.hasDemo === status.hasDemo &&
+      next.room === status.room
+    ) {
+      return
+    }
     status = next
     for (const listener of listeners) listener()
   }
@@ -181,7 +198,7 @@ export function createPhoneLink(options: PhoneLinkOptions): PhoneLink {
   function onEvent(event: RelayEvent) {
     setStatus({ connection: 'connected' })
     if (event.type === 'peers') {
-      setStatus({ phones: event.phones })
+      setStatus({ phones: event.phones, seated: event.seated ?? false })
       return
     }
     onState(event.rev, event.snapshot)
@@ -222,6 +239,10 @@ export function createPhoneLink(options: PhoneLinkOptions): PhoneLink {
       }
     },
     getStatus: () => status,
+    async letAnotherPhoneIn() {
+      if (!transport.freeSeat) throw new Error('phone link: only the copy online has a phone seat to free')
+      await transport.freeSeat()
+    },
     subscribe(listener) {
       listeners.add(listener)
       return () => listeners.delete(listener)

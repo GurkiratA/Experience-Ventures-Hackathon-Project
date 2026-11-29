@@ -65,26 +65,29 @@ export class FakeUpstash {
         for (let i = 0; i < args.length; i += 2) h.set(args[i]!, args[i + 1]!)
         return args.length / 2
       }
+      case 'HSETNX': {
+        const h = this.hash(key, true)!
+        if (h.has(args[0]!)) return 0
+        h.set(args[0]!, args[1]!)
+        return 1
+      }
       case 'HGET':
         return this.hash(key, false)?.get(args[0]!) ?? null
-      case 'HGETALL':
-        return [...(this.hash(key, false) ?? new Map<string, string>())].flat()
+      case 'HMGET':
+        return args.map((field) => this.hash(key, false)?.get(field) ?? null)
       case 'HINCRBY': {
         const h = this.hash(key, true)!
         const next = Number(h.get(args[0]!) ?? 0) + Number(args[1])
         h.set(args[0]!, String(next))
         return next
       }
-      case 'HDEL':
-        return this.hash(key, false)?.delete(args[0]!) ? 1 : 0
-      case 'PEXPIREAT':
+      case 'HDEL': {
+        const h = this.hash(key, false)
+        return args.filter((field) => h?.delete(field)).length
+      }
+      case 'PEXPIRE':
         if (!this.has(key)) return 0
-        this.expiry.set(key, Number(args[0]))
-        this.sweep()
-        return 1
-      case 'EXPIRE':
-        if (!this.has(key)) return 0
-        this.expiry.set(key, this.now() + Number(args[0]) * 1000)
+        this.expiry.set(key, this.now() + Number(args[0]))
         return 1
       case 'SET': {
         if (args.includes('NX') && this.has(key)) return null
@@ -95,6 +98,11 @@ export class FakeUpstash {
       }
       case 'GET':
         return this.strings.get(key) ?? null
+      case 'INCR': {
+        const next = Number(this.strings.get(key) ?? 0) + 1
+        this.strings.set(key, String(next))
+        return next
+      }
       case 'DEL': {
         const had = this.has(key)
         this.strings.delete(key)

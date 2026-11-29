@@ -16,7 +16,10 @@ export const RELAY_PATHS = {
 /** A phone opened the phone entry; everything else (the projector, a nurse tab) is the laptop. */
 export type RelayRole = 'phone' | 'laptop'
 
-export type RelayEvent = { type: 'state'; rev: number; snapshot: RelaySnapshot | null } | { type: 'peers'; phones: number }
+export type RelayEvent =
+  | { type: 'state'; rev: number; snapshot: RelaySnapshot | null }
+  /** `seated`: on the hosted relay, a phone holds the room's one phone seat (it may not have polled lately). */
+  | { type: 'peers'; phones: number; seated?: boolean }
 
 export interface RelayPushReply {
   rev: number
@@ -39,10 +42,17 @@ export interface RelayInfo {
  * a stream, and each demo is a room in a store, named by an unguessable code the laptop gets and
  * the QR code carries.
  *
+ * The code is shown on the projector, so it is not enough to use a room. The laptop that made the
+ * room holds its laptop key; a room takes one phone, and the first phone to poll it gets the seat
+ * and its own key. Every other request is refused (403 `seat-taken`) and sees nothing.
+ *
  * - `GET  /api/relay`: `HostedInfo`.
- * - `POST /api/relay?op=room`: a new room, `HostedRoom` (201), or 503 `not-set-up` without a store.
- * - `GET  /api/relay?room=&client=&role=&since=`: `HostedPoll`; 404 `room-gone` once it expired.
- * - `POST /api/relay?room=` with `{ client, baseRev, snapshot }`: `RelayPushReply`, as the local relay.
+ * - `POST /api/relay?op=room`: a new room, `HostedRoom` (201); 429 `too-many-rooms` past the hourly
+ *   cap for one address; 503 `not-set-up` without a store.
+ * - `GET  /api/relay?room=&key=&role=&since=`: `HostedPoll`; 404 `room-gone` once it expired.
+ *   A phone (`role=phone`) without the seat's key takes the seat when it is free.
+ * - `POST /api/relay?room=&key=` with `{ client, baseRev, snapshot }`: `RelayPushReply`, as the local relay.
+ * - `POST /api/relay?room=&key=&op=free`: the laptop frees the phone seat ("Let another phone in").
  */
 export const HOSTED_RELAY_PATH = '/api/relay'
 
@@ -55,8 +65,10 @@ export const RELAY_MAX_PHOTO_CHARS = 100_000
 export const RELAY_MAX_PUSH_CHARS = 4_000_000
 /** Changes one room takes before it is full. A demo run makes about a hundred. */
 export const RELAY_MAX_ROOM_EVENTS = 5_000
-/** A room is forgotten this long after the laptop made it. */
+/** A room is forgotten once nobody has used it for this long. */
 export const RELAY_ROOM_TTL_MS = 24 * 60 * 60 * 1000
+/** Rooms one address may make in an hour. The laptop keeps its room, so it makes one per demo. */
+export const RELAY_MAX_ROOMS_PER_HOUR = 30
 
 export interface HostedInfo {
   relay: 'vela'
@@ -66,17 +78,32 @@ export interface HostedInfo {
 
 export interface HostedRoom {
   room: string
+  /** The laptop's key to the room: never in the QR code. */
+  key: string
 }
 
 export interface HostedPoll {
   rev: number
-  /** Phones polling this room lately. */
+  /** 1 when the phone in the seat polled lately, else 0. */
   phones: number
+  /** A phone holds the seat. */
+  seated: boolean
+  /** The seat's key, to the phone that just took the seat. */
+  key?: string
   /** The room's demo; present only when `rev` is newer than the poll's `since`. */
   snapshot?: RelaySnapshot | null
 }
 
-export type HostedErrorCode = 'not-set-up' | 'room-gone' | 'room-full' | 'too-large' | 'bad-request' | 'store-failed' | 'not-found'
+export type HostedErrorCode =
+  | 'not-set-up'
+  | 'room-gone'
+  | 'room-full'
+  | 'seat-taken'
+  | 'too-many-rooms'
+  | 'too-large'
+  | 'bad-request'
+  | 'store-failed'
+  | 'not-found'
 
 export interface HostedError {
   error: HostedErrorCode

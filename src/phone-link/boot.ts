@@ -38,7 +38,7 @@ export function startPhoneLink(): PhoneLink | null {
   if (!phoneLinkEnabled || window.top !== window.self) return null
   const link = createPhoneLink({
     role,
-    ...(rooms ? { transport: (clientId: string) => createHostedTransport({ role, clientId, rooms }) } : {}),
+    ...(rooms ? { transport: () => createHostedTransport({ role, rooms }) } : {}),
   })
   if (role === 'laptop') {
     // The stage's frames have no link: tell them how many phones are connected (Maya's frame then

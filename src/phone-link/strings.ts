@@ -16,6 +16,9 @@ export const phoneLinkStrings = {
   hosted: {
     noPhone: 'No phone yet. Wi-Fi or mobile data both work.',
     starting: 'Starting a demo room…',
+    /** A phone holds the demo's one phone seat but has not polled for a minute. */
+    phoneAway: 'The phone in this demo has not been seen for a minute.',
+    letAnotherIn: 'Let another phone in',
     serverDown: 'The demo server is not answering. Check this laptop’s internet, or use a sample photo.',
     notShared: 'Sharing is not set up on this copy, so a phone cannot join. Use a sample photo, or add the Redis store (DEMO.md, “Putting it online”).',
   },
@@ -28,5 +31,6 @@ export const phoneLinkStrings = {
   phone: {
     connected: 'Connected to the demo',
     notConnected: 'Not connected to the demo',
+    refused: 'Another phone is already in this demo',
   },
 } as const

@@ -66,7 +66,8 @@ Real, running in the browser:
 
 Stand-ins:
 - Texts to Sam and the nurse's messages: shown in the app, nothing is sent.
-- All data lives in this browser. With a phone joined (the copy online, or `npm run phone`), a relay passes the demo between laptop and phone; online it is kept for a day in a Redis store. No hospital record.
+- All data lives in this browser. With a phone joined (the copy online, or `npm run phone`), a relay passes the demo between laptop and phone; online it is kept in a Redis store until nobody has used the demo room for a day. No hospital record.
+- The photo is measured on the phone. On the copy online, a photo she chooses to send (**Send with photo**) goes to the Redis store with the report and stays there until the room expires; nothing is uploaded when she sends without the photo, or on `npm run dev` and `npm run phone`.
 - The sample photos on the laptop replace a camera (or use your phone: [Photo on a real phone](#photo-on-a-real-phone)).
 - The people, phone numbers and history are made up.
 
@@ -94,12 +95,13 @@ open http://localhost:5173/
 
 Either way:
 
-1. On the stage, press **Phone** in the top bar and scan its QR code with the phone's camera. The phone opens Maya's bleeding check at the photo step; the panel says "Phone connected" and the button gets a green dot. Press **Phone** again to close it. (`/demo/phone` shows the same panel on its own.)
-2. Run the demo as usual. A reset or a beat on the laptop moves the phone too: beat 2 puts it on the photo step, and the stage's copy of Maya's phone shows "On the phone" instead of the sample photos.
+1. On the stage, press **Phone** in the top bar and scan its QR code with the phone's camera. The phone opens Maya's bleeding check at the photo step; the panel says "Phone connected" and the button gets a green dot. Press **Phone** again to close it. (`/demo/phone` shows the same panel on its own.) Do this before the audience is in: online, a demo takes one phone, the first to scan the code, and the panel then hides the code. To use a different phone, press **Let another phone in** on the panel and scan again.
+2. Run the demo as usual. A reset or a beat on the laptop moves the phone too: beat 2 puts it on the photo step, and the stage's copy of Maya's phone shows "On the phone" instead of the sample photos. Online, a reset also lets another phone in; the phone that is open takes its place again within a second.
 3. In beat 2, put the card beside something red, tap **Take a photo** on the phone, then **Send with photo**, **Looks right**, **Neither**. The report and photo show on the nurse screen (**N**) within a second or two, and beat 5 carries them on.
 
 If it does not connect:
-- The phone says "Not connected to the demo": its check still works, but nothing reaches the laptop. Online: scan the code on the laptop again (a demo room lasts a day; the laptop then starts a new one, with a new code). With `npm run phone`: check that both are on the hotspot, that it is still running, and that the address under the QR code is the hotspot's (tap another address on the page if there are several).
+- The phone says "Not connected to the demo": its check still works, but nothing reaches the laptop. Online: scan the code on the laptop again (a demo room nobody used for a day ends; the laptop then starts a new one, with a new code). With `npm run phone`: check that both are on the hotspot, that it is still running, and that the address under the QR code is the hotspot's (tap another address on the page if there are several).
+- The phone says "Another phone is already in this demo": online, another phone took the demo's one seat. Press **Let another phone in** on the laptop's panel, then scan its code again.
 - The panel says "Sharing is not set up on this copy": the Redis store is missing (step 2 of [Putting it online](#putting-it-online)). Use a sample photo for now.
 - The panel says "The demo server is not answering": the laptop has lost the internet (online) or `npm run phone` stopped.
 - macOS may ask to allow incoming connections for Node (`npm run phone` only): allow them.
