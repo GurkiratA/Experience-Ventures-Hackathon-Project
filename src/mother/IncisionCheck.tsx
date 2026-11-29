@@ -75,6 +75,7 @@ export function IncisionCheck() {
     return (
       <CheckStep
         flowTitle={t.incision.title}
+        fill
         step={index + 1}
         total={INCISION_STEPS.length}
         question={question}

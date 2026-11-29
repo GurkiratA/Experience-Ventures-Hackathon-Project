@@ -133,6 +133,7 @@ function CheckInQuestions() {
     return (
       <CheckStep
         flowTitle={t.checkIn.title}
+        fill
         step={questions.indexOf(question) + 1}
         total={total}
         question={t.checkIn[question]}

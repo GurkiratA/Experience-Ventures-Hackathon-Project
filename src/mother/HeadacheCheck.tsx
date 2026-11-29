@@ -64,7 +64,7 @@ export function HeadacheCheck() {
     return canShowHeadacheStep(step, draft) ? element : <Navigate to={to(stepPath(firstOpenHeadacheStep(draft)))} replace />
   }
 
-  const common = { flowTitle: t.headache.title, total }
+  const common = { flowTitle: t.headache.title, total, fill: true }
   const met = headacheAlreadyMet(draft)
 
   return (

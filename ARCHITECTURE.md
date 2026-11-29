@@ -127,7 +127,7 @@ Every threshold and boundary has a unit test (`src/rules/*.test.ts`), including 
 
 `ThemeProvider` resolves auto mode to night from 19:00 to 07:00. A choice made on the presenter page reaches other tabs and the `/demo` frames. `?theme=day|night|auto` forces a mode for one page.
 
-Shared pieces: `Button`, `AnswerTile` (dot + icon + word), `Card`, `CareTeamSheet`, `StatusDot` / `StatusChip`, `WeekBar`, `UrgentTakeover`, `ClotSizeGlyph`, `Logo`. Mother-facing controls are at least 56 px tall; answer tiles are about 100 px. Red appears only in the urgent dot and the urgent takeover. `/gallery` shows every piece in every state.
+Shared pieces: `Button`, `AnswerTile` (dot + icon + word), `Card`, `CareTeamSheet`, `StatusDot` / `StatusChip`, `WeekBar`, `UrgentTakeover`, `ClotSizeGlyph`, `Logo`. Mother-facing controls are at least 56 px tall; answer tiles are at least 100 px and share the height under the question. Red appears only in the urgent dot and the urgent takeover. `/gallery` shows every piece in every state.
 
 ## Routes
 

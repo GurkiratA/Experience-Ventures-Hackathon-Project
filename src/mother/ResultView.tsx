@@ -69,7 +69,7 @@ export function ResultView({ result, of, nurse, call, onDone }: ResultViewProps)
 
   return (
     <MotherFrame>
-      <main className="flex flex-1 flex-col gap-6 px-6 pt-16 pb-8" data-outcome={result.outcome}>
+      <main className="flex flex-1 flex-col gap-6 px-4 pt-16 pb-8" data-outcome={result.outcome}>
         <span
           aria-hidden="true"
           className={cx('flex size-24 items-center justify-center rounded-full text-on-accent', okay ? 'bg-sage' : 'bg-apricot')}

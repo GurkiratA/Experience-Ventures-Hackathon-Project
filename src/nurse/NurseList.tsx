@@ -150,7 +150,7 @@ export function NurseList({ data, selectedId }: NurseListProps) {
       id="nurse-list"
       aria-labelledby="nurse-list-heading"
       tabIndex={-1}
-      className="flex w-[23rem] shrink-0 flex-col overflow-y-auto border-r border-line focus-visible:outline-offset-[-3px]"
+      className="relative flex w-[23rem] shrink-0 flex-col overflow-y-auto border-r border-line focus-visible:outline-offset-[-3px]"
     >
       <header className="flex items-center justify-between gap-3 px-5 pt-6 pb-4">
         <h1 id="nurse-list-heading" className="font-heading text-heading">

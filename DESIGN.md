@@ -10,7 +10,7 @@ Product truth and rules live in [PRODUCT.md](PRODUCT.md). This file covers how i
 2. **One job per screen.** The mother's phone shows one question or one result at a time, with one primary action. No sources, no quoted rules, no text explaining how the product works.
 3. **Severity by weight, not alarm.** Okay, not sure and not okay are told apart by colour *and* label *and* fill. Colour is never the only signal.
 4. **Red means one thing.** Red appears only for "contact your care team now" and "call 911". Nowhere else, ever. When it appears, it breaks the calm completely.
-5. **One hand, half awake.** Big tap targets (at least 56px, answer tiles about 100px), one question per card, plain words, night mode after dark.
+5. **One hand, half awake.** Big tap targets (at least 56px, answer tiles at least 100px, sharing the screen under the question), one question per card, plain words, night mode after dark.
 
 ## Colour
 

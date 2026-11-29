@@ -40,7 +40,7 @@ export function MoreMenu() {
         {t.more.button}
       </button>
       {open && (
-        <nav id={panelId} aria-label={t.more.button} className="absolute top-full right-0 z-40 mt-2 flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-1 rounded-tile bg-card p-2 shadow-soft">
+        <nav id={panelId} aria-label={t.more.button} className="absolute top-full right-0 z-40 mt-2 flex w-[22rem] max-w-[calc(100vw-2rem)] flex-col gap-1 rounded-tile bg-card p-2 shadow-soft">
           <MenuLink to={to('/mother/circle')} icon={Users} label={t.more.circle} />
           <MenuLink to={to('/mother/er')} icon={IdCard} label={t.more.recentBirth} />
         </nav>
