@@ -187,7 +187,7 @@ describe('daily check-in', () => {
   it('back home without calling, the call button stays in place of the calm tick', async () => {
     const store = renderAt('/mother/checkin')
     await answerCheckIn({ fever: 'Chills or very unwell' })
-    await tap('Home')
+    await userEvent.click(await screen.findByRole('button', { name: 'Home' }))
     const card = await screen.findByRole('region', { name: 'Contact your care team now' })
     fireEvent.click(within(card).getByRole('link', { name: 'Call your care team' }))
     await waitFor(() => expect(todays(store)?.callTappedAt).toBeDefined())
