@@ -19,7 +19,7 @@ npm run dev
 
 Open the printed URL (usually http://localhost:5173):
 
-- `/demo` is the projector view: Maya's phone, Sam's phone and Nurse Priya's screen side by side, with six one-click story beats. The presenter's script and keys are in [DEMO.md](DEMO.md).
+- `/demo` is the projector view: Maya's phone, Sam's phone and Nurse Priya's screen side by side, with seven one-click story beats in three parts (the mother, her circle, her nurse). The presenter's script and keys are in [DEMO.md](DEMO.md).
 - `/mother`, `/nurse` and `/circle` are the three views on their own. Open them in separate tabs of one browser; a change in one appears in the others.
 - `/` picks a view and holds the demo controls (next day, reset, day or night).
 - `/gallery` shows every shared component.
