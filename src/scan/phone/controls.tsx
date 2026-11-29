@@ -62,7 +62,7 @@ export function ByHandLink({ label = s.byHand }: { label?: string }) {
  * photo in the bleeding beat, "On the phone" stands in their place.
  */
 export function SampleRow({ onSample }: { onSample: (sample: ScanSample) => void }) {
-  // A real phone is taking the photo (`npm run phone`): say so instead, samples one click away.
+  // A real phone is taking the photo (`npm run phone` or the copy online): say so instead, samples one click away.
   const [useSample, setUseSample] = useState(false)
   if (useOnThePhone() && !useSample) return <OnThePhone onUseSample={() => setUseSample(true)} />
   return (
