@@ -16,6 +16,7 @@ import {
   longWhen,
   lowRunCheckIns,
   nextStepFor,
+  quietRunNudges,
   reportKindLabel,
   reportReason,
   reportsToShow,
@@ -209,6 +210,7 @@ describe('next step: a fixed mapping from what happened', () => {
   it('contact now → call her; gone quiet → nudge her circle; anything else → message her; nothing open → none', async () => {
     const store = makeStore()
     expect(nextStepFor(rowOf(store, 'mother-lena'))).toEqual({ primary: 'nudge', secondary: ['call', 'message'] })
+    expect(nextStepFor(rowOf(store, 'mother-lena'), true)).toEqual({ primary: 'call', secondary: ['nudge', 'message'] })
     expect(nextStepFor(rowOf(store, 'mother-rosa'))).toEqual({ primary: 'message', secondary: ['call', 'visit'] })
     expect(nextStepFor(rowOf(store, 'mother-grace'))).toEqual({ primary: null, secondary: ['message', 'call'] })
     await store.submitBleedingReport({ motherId: DEMO_IDS.maya, answers: SOAKED })
@@ -234,7 +236,23 @@ describe('what happened', () => {
 
   it('gone quiet says how many days and who was texted', () => {
     const items = whatHappened(input(makeStore(), 'mother-lena'))
-    expect(items).toEqual([expect.objectContaining({ kind: 'quiet', days: 3, texted: ['Omar'] })])
+    expect(items).toEqual([expect.objectContaining({ kind: 'quiet', days: 3, texted: ['Omar'], checked: [] })])
+  })
+
+  it('gone quiet: once her circle is texted this run, call her; a tap on "I\'ve checked on her" shows by name', async () => {
+    const store = makeStore()
+    const s = store.getSnapshot()
+    const lena = rowOf(store, 'mother-lena')
+    const nudges = quietRunNudges(lena.entry, s.checkIns, s.messages, TODAY)
+    expect(nudges.map((m) => m.id)).toEqual(['message-omar-quiet'])
+    expect(nextStepFor(lena, nudges.length > 0).primary).toBe('call')
+    expect(quietRunNudges(rowOf(store, 'mother-rosa').entry, s.checkIns, s.messages, TODAY)).toEqual([])
+    // A text from before this quiet run does not count.
+    const old = { ...nudges[0]!, id: 'old', at: at(addDays(TODAY, -5), 9) }
+    expect(quietRunNudges(lena.entry, s.checkIns, [old], TODAY)).toEqual([])
+
+    await store.acknowledgeCircleMessage({ messageId: 'message-omar-quiet' })
+    expect(whatHappened(input(store, 'mother-lena'))).toEqual([expect.objectContaining({ kind: 'quiet', texted: ['Omar'], checked: ['Omar'] })])
   })
 
   it('a low run lists what she answered, and a fine mother has "nothing new"', () => {

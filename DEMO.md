@@ -18,8 +18,8 @@ Each beat puts every view on its starting screen and shows its caption at the to
 | 2 Check-in (25 s) | → | On Maya's phone: Start, one tap per question, see the result | "Every day, a few taps, and the published warning signs tell her what's normal and what isn't." | Mother | Solution matching |
 | 3 Bleeding (30 s) | → | Tap the large-clot sample photo, **Send with photo**, Looks right, Neither, then "Call your care team" | "She puts the printed card beside it and takes a photo. The phone measures it against the card, so she doesn't have to judge it herself." | Mother | Creativity, solution matching |
 | 4 Nurse (20 s) | → | On the nurse: open Maya at the top of "Needs you now" | "Her nurse sees who needs her first: Maya's answers, her photo against the card, that she tapped call, and one next step. The nurse decides." | Nurse | Solution matching, presentation |
-| 5 Gone quiet (20 s) | → | On Sam's phone: "I've checked on her"; then open Maya on the nurse | "Two days with no check-in, and Sam gets a text. No health details, just: check on her." | Partner, nurse | Solution matching |
-| 6 Ask (15 s) | → | On Maya's phone: type a question, Send; it shows on the nurse at once | "Anything else goes to her own nurse, not a search engine." | Mother, nurse | Presentation |
+| 5 Gone quiet (20 s) | → | On Sam's phone: "I've checked on her"; then open Maya on the nurse: "Texted Sam", "Sam checked on her", next step "Call her" | "Two days with no check-in, Sam gets a text with no health details, and her nurse sees he checked on her." | Partner, nurse | Solution matching |
+| 6 Ask (15 s) | → | On Maya's phone: type a question, Send; on the nurse: "Message her", type a reply, Send; it shows on Maya's phone | "Anything else goes to her own nurse, who answers her herself, not a search engine." | Mother, nurse | Presentation |
 
 Going straight from 2 to 3 to 4 carries her live answers and the photo she sent to the nurse. Pressing a beat's number restarts that beat from its script.
 

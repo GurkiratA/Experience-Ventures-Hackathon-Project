@@ -1,20 +1,34 @@
 import { Send } from 'lucide-react'
-import { type FormEvent, useId, useLayoutEffect, useRef, useState } from 'react'
+import { type FormEvent, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { IsoDate, Mother, Nurse } from '@/domain'
-import { firstName, nurseThreadFor, unansweredMessageFor, useSnapshot, useStore } from '@/data'
+import { firstName, nurseThreadFor, useSnapshot, useStore } from '@/data'
 import { MessageThread } from '@/messages'
 import { Button } from '@/ui'
 import { FoldCard } from './FoldCard'
+import { recordNurseAction } from './recordAction'
 import { nurseStrings as t } from './strings'
 
 const m = t.messages
 
+export interface NurseMessagesProps {
+  mother: Mother
+  nurse: Nurse
+  today: IsoDate
+  /** Open reports a reply answers: sending records "Messaged her" against them. */
+  reportIds: readonly string[]
+  open: boolean
+  onToggle: () => void
+  /** Changes when "Message her" asks for the reply box: it gets focus once open. */
+  focusRequest: number
+}
+
 /**
- * "Ask your nurse", the nurse's end: the thread with her and a reply box. A person writes
- * every reply; the quick replies only fill the box, the nurse still presses Send.
- * Folded to one line with the message count; it opens by itself while her question waits.
+ * "Ask your nurse", the nurse's end: the thread with her and the only reply box on the
+ * nurse screen ("Message her" opens this one). A person writes every reply; the quick
+ * replies only fill the box, the nurse still presses Send. A reply records "Messaged her".
+ * Folded to one line with the message count; MotherPanel opens it while her question waits.
  */
-export function NurseMessages({ mother, nurse, today }: { mother: Mother; nurse: Nurse; today: IsoDate }) {
+export function NurseMessages({ mother, nurse, today, reportIds, open, onToggle, focusRequest }: NurseMessagesProps) {
   const store = useStore()
   const snapshot = useSnapshot()
   const thread = nurseThreadFor(snapshot, mother.id)
@@ -24,15 +38,12 @@ export function NurseMessages({ mother, nurse, today }: { mother: Mother; nurse:
   const fieldId = useId()
   const name = firstName(mother)
   const threadRef = useRef<HTMLDivElement>(null)
-  const waitingId = unansweredMessageFor(snapshot, mother.id)?.id
-  const [open, setOpen] = useState(waitingId !== undefined)
-  const [seenWaitingId, setSeenWaitingId] = useState(waitingId)
+  const fieldRef = useRef<HTMLTextAreaElement>(null)
 
-  // A new question from her opens the card (set during render, not in an effect); it never closes by itself.
-  if (waitingId !== seenWaitingId) {
-    setSeenWaitingId(waitingId)
-    if (waitingId) setOpen(true)
-  }
+  // "Message her" opened the card: land in the reply box (after the card is shown).
+  useEffect(() => {
+    if (focusRequest > 0) fieldRef.current?.focus()
+  }, [focusRequest])
 
   // Keep the newest message in view inside the thread box only (never moves the page or a /demo parent).
   useLayoutEffect(() => {
@@ -45,11 +56,20 @@ export function NurseMessages({ mother, nurse, today }: { mother: Mother; nurse:
     if (!text.trim()) return
     setError(null)
     setBusy(true)
+    const why = (err: unknown) => (err instanceof Error ? err.message : String(err))
     try {
       await store.sendNurseMessage({ motherId: mother.id, from: 'nurse', nurseId: nurse.id, text })
       setText('')
     } catch (err) {
-      setError(m.error(err instanceof Error ? err.message : String(err)))
+      setError(m.error(why(err)))
+      setBusy(false)
+      return
+    }
+    // Sent: record it as her next step done, so her row counts as handled.
+    try {
+      await recordNurseAction(store, { motherId: mother.id, nurseId: nurse.id, kind: 'messaged', reportIds })
+    } catch (err) {
+      setError(m.notRecorded(why(err)))
     } finally {
       setBusy(false)
     }
@@ -67,7 +87,7 @@ export function NurseMessages({ mother, nurse, today }: { mother: Mother; nurse:
         )
       }
       open={open}
-      onToggle={() => setOpen((v) => !v)}
+      onToggle={onToggle}
     >
       {thread.length > 0 && (
         <div ref={threadRef} className="max-h-44 overflow-y-auto border-b border-line pb-3">
@@ -101,6 +121,7 @@ export function NurseMessages({ mother, nurse, today }: { mother: Mother; nurse:
         <div className="flex items-end gap-2">
           <textarea
             id={fieldId}
+            ref={fieldRef}
             value={text}
             onChange={(e) => setText(e.target.value)}
             rows={2}

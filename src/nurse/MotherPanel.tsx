@@ -1,14 +1,14 @@
 import type { LucideIcon } from 'lucide-react'
 import { CreditCard, Eye, StickyNote } from 'lucide-react'
-import { type KeyboardEvent, type ReactNode, useEffect, useRef } from 'react'
+import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router'
-import { circleOf, dayFor } from '@/data'
+import { circleOf, dayFor, unansweredMessageFor } from '@/data'
 import { StatusChip } from '@/ui'
 import { CirclePanel } from './CirclePanel'
 import { HerWeek } from './HerWeek'
 import { NextStep } from './NextStep'
 import { NurseMessages } from './NurseMessages'
-import { latestActionToday, nextStepFor, whatHappened, type NurseRow } from './nurseView'
+import { latestActionToday, nextStepFor, quietRunNudges, whatHappened, type NurseRow } from './nurseView'
 import { nurseStrings as t } from './strings'
 import type { NurseQueue } from './useNurseQueue'
 import { WhatHappened } from './WhatHappened'
@@ -38,6 +38,22 @@ export function MotherPanel({ data, row }: MotherPanelProps) {
   const members = circleOf(snapshot, mother.id)
   const items = whatHappened({ row, checkIns: snapshot.checkIns, reports: snapshot.reports, messages: snapshot.messages, circle: members, today })
   const latest = latestActionToday(snapshot.nurseActions, mother.id, today)
+  const circleTexted = quietRunNudges(row.entry, snapshot.checkIns, snapshot.messages, today).length > 0
+
+  // Messages: one reply box for the whole panel. "Message her" opens it and asks for focus;
+  // a new question from her opens it (set during render, not in an effect); it never closes by itself.
+  const waitingId = unansweredMessageFor(snapshot, mother.id)?.id
+  const [messagesOpen, setMessagesOpen] = useState(waitingId !== undefined)
+  const [seenWaitingId, setSeenWaitingId] = useState(waitingId)
+  const [focusReply, setFocusReply] = useState(0)
+  if (waitingId !== seenWaitingId) {
+    setSeenWaitingId(waitingId)
+    if (waitingId) setMessagesOpen(true)
+  }
+  const openReply = () => {
+    setMessagesOpen(true)
+    setFocusReply((n) => n + 1)
+  }
 
   const backToList = (e: KeyboardEvent) => {
     if (e.key !== 'Escape' || e.defaultPrevented) return
@@ -82,9 +98,30 @@ export function MotherPanel({ data, row }: MotherPanelProps) {
 
       <div className="flex flex-col gap-3 px-5 pb-5">
         <WhatHappened items={items} mother={mother} today={today} actions={snapshot.nurseActions} nurses={snapshot.nurses} />
-        {nurse && <NextStep key={mother.id} mother={mother} nurse={nurse} step={nextStepFor(row)} openReports={row.openReports} members={members} latest={latest} />}
+        {nurse && (
+          <NextStep
+            key={mother.id}
+            mother={mother}
+            nurse={nurse}
+            step={nextStepFor(row, circleTexted)}
+            openReports={row.openReports}
+            members={members}
+            latest={latest}
+            onMessage={openReply}
+          />
+        )}
         <HerWeek mother={mother} today={today} checkIns={snapshot.checkIns} reports={snapshot.reports} actions={snapshot.nurseActions} nurses={snapshot.nurses} />
-        {nurse && <NurseMessages mother={mother} nurse={nurse} today={today} />}
+        {nurse && (
+          <NurseMessages
+            mother={mother}
+            nurse={nurse}
+            today={today}
+            reportIds={row.openReports.map((r) => r.id)}
+            open={messagesOpen}
+            onToggle={() => setMessagesOpen((v) => !v)}
+            focusRequest={focusReply}
+          />
+        )}
         <CirclePanel motherId={mother.id} today={today} members={members} messages={snapshot.messages} />
       </div>
     </article>

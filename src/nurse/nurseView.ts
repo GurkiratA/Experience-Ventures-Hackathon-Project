@@ -337,14 +337,34 @@ export interface NextStep {
 
 /**
  * A fixed mapping from what happened to the one recommended step:
- * contact now or call 911 → call her; gone quiet → nudge her circle; anything else on
- * the list (not sure, not fine, a low run, a question) → message her. Nothing open → no step.
+ * contact now or call 911 → call her; gone quiet → nudge her circle, or call her once her
+ * circle has already been texted during this quiet run (nudging stays a second choice);
+ * anything else on the list (not sure, not fine, a low run, a question) → message her.
+ * Nothing open → no step. `circleTexted` comes from `quietRunNudges`.
  */
-export function nextStepFor(row: Pick<NurseRow, 'group' | 'entry' | 'openReports' | 'done'>): NextStep {
+export function nextStepFor(row: Pick<NurseRow, 'group' | 'entry' | 'openReports' | 'done'>, circleTexted = false): NextStep {
   if (row.group === 'now') return { primary: 'call', secondary: ['send-in', 'visit'] }
   if (row.group === 'fine' || row.done) return { primary: null, secondary: ['message', 'call'] }
-  if (row.entry.reasons.includes('quiet') && row.openReports.length === 0) return { primary: 'nudge', secondary: ['call', 'message'] }
+  if (row.entry.reasons.includes('quiet') && row.openReports.length === 0) {
+    return circleTexted ? { primary: 'call', secondary: ['nudge', 'message'] } : { primary: 'nudge', secondary: ['call', 'message'] }
+  }
   return { primary: 'message', secondary: ['call', 'visit'] }
+}
+
+/**
+ * Texts to her circle (automatic or from her nurse) since her current run of missed
+ * check-ins began. Empty when she has not gone quiet. Carries no health details.
+ */
+export function quietRunNudges(
+  entry: Pick<QueueEntry, 'mother' | 'flags'>,
+  checkIns: readonly CheckIn[],
+  messages: readonly CircleMessage[],
+  today: IsoDate,
+): CircleMessage[] {
+  if (!entry.flags.includes('quiet')) return []
+  const id = entry.mother.id
+  const since = addDays(today, -checkInPattern(historyOf(checkIns, id)).missedRun)
+  return messages.filter((m) => m.motherId === id && isNudge(m) && toIsoDate(new Date(m.at)) >= since)
 }
 
 // ---------------------------------------------------------------- what happened
@@ -353,7 +373,16 @@ export type HappenedItem =
   | { kind: 'report'; key: string; report: Report; open: boolean }
   | { kind: 'message'; key: string; message: NurseMessage }
   | { kind: 'low-run'; key: string; checkIns: CheckIn[] }
-  | { kind: 'quiet'; key: string; days: number; lastAnswered?: CheckIn; /** Names of people texted during this quiet run. */ texted: string[] }
+  | {
+      kind: 'quiet'
+      key: string
+      days: number
+      lastAnswered?: CheckIn
+      /** Names of people texted during this quiet run. */
+      texted: string[]
+      /** Names of people who tapped "I've checked on her" on one of those texts. */
+      checked: string[]
+    }
   | { kind: 'check-in'; key: string; checkIn: CheckIn }
   | { kind: 'nothing'; key: string; lastAnswered?: CheckIn }
 
@@ -385,10 +414,12 @@ export function whatHappened({ row, checkIns, reports, messages, circle, today }
   if (lowRun.length > 0) items.push({ kind: 'low-run', key: 'low-run', checkIns: lowRun })
   if (entry.flags.includes('quiet')) {
     const days = checkInPattern(history).missedRun
-    const since = addDays(today, -days)
-    const textedIds = new Set(messages.filter((m) => m.motherId === id && isNudge(m) && toIsoDate(new Date(m.at)) >= since).map((m) => m.memberId))
-    const texted = circle.filter((c) => textedIds.has(c.id)).map((c) => c.name)
-    items.push({ kind: 'quiet', key: 'quiet', days, lastAnswered, texted })
+    const nudges = quietRunNudges(entry, checkIns, messages, today)
+    const namesOf = (list: readonly CircleMessage[]) => {
+      const ids = new Set(list.map((m) => m.memberId))
+      return circle.filter((c) => ids.has(c.id)).map((c) => c.name)
+    }
+    items.push({ kind: 'quiet', key: 'quiet', days, lastAnswered, texted: namesOf(nudges), checked: namesOf(nudges.filter((m) => m.acknowledgedAt)) })
   }
   // Today's check-in: always when she answered the guided questions (her answers show as icons),
   // else when it was low and not already in the low run. First when its own answers met an urgent line.

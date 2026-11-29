@@ -108,6 +108,7 @@ function Item({ item, mother, today, actions, nurses }: { item: HappenedItem } &
           <Lines>
             {item.lastAnswered?.answeredAt && <p>{h.lastCheckIn(t.checkIn[item.lastAnswered.status], longWhen(item.lastAnswered.answeredAt, today))}</p>}
             {item.texted.length > 0 && <p>{h.texted(item.texted.join(', '))}</p>}
+            {item.checked.length > 0 && <p>{h.checked(item.checked.join(', '))}</p>}
           </Lines>
           <Why>
             <p>{h.quietRule(PATTERN_RULES.quiet)}</p>

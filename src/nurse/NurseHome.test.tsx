@@ -199,6 +199,10 @@ describe('nurse screen: next step', () => {
     const happened = screen.getByRole('region', { name: 'What happened' })
     expect(happened).toHaveTextContent('No check-in for 3 days')
     expect(happened).toHaveTextContent('Texted Omar')
+    expect(happened).not.toHaveTextContent('checked on her')
+    // Omar was already texted this quiet run: the next step is to call her; nudging stays.
+    const stepButtons = within(screen.getByRole('region', { name: 'Next step' })).getAllByRole('button')
+    expect(stepButtons.map((b) => b.textContent)).toEqual(['Call her', 'Nudge her circle', 'Message her'])
     await user.click(screen.getByRole('button', { name: 'Nudge her circle' }))
     const step = screen.getByRole('form', { name: 'Nudge her circle' })
     await user.click(within(step).getByRole('radio', { name: 'Can you look in on Lena today?' }))
@@ -211,39 +215,37 @@ describe('nurse screen: next step', () => {
       await store.acknowledgeCircleMessage({ messageId: text.id })
     })
     expect(screen.getByRole('region', { name: 'Her circle' })).toHaveTextContent('Checked on her 8 p.m.')
+    expect(happened).toHaveTextContent('Omar checked on her')
   })
 
-  it('message her: a quick reply fills the box, Send writes it to her thread and records the step', async () => {
+  it('message her: opens the one reply box in Messages, focused; a quick reply and Send write to her thread and record the step', async () => {
     const { store, user } = setup('/nurse/mother/mother-rosa')
+    const messages = screen.getByRole('region', { name: 'Messages' })
+    expect(within(messages).getByRole('button', { name: /^Messages/ })).toHaveAttribute('aria-expanded', 'false')
     await user.click(screen.getByRole('button', { name: 'Message her' }))
-    const step = screen.getByRole('form', { name: 'Message her' })
-    await user.click(within(step).getByRole('button', { name: "I'll call you shortly." }))
-    expect(within(step).getByRole('textbox', { name: 'Message to Rosa' })).toHaveValue("I'll call you shortly.")
-    await user.click(within(step).getByRole('button', { name: 'Send' }))
+    expect(screen.queryByRole('form', { name: 'Message her' })).not.toBeInTheDocument()
+    expect(screen.getAllByRole('textbox')).toHaveLength(1)
+    const box = within(messages).getByRole('textbox', { name: 'Reply to Rosa' })
+    await waitFor(() => expect(box).toHaveFocus())
+    await user.click(within(messages).getByRole('button', { name: "I'll call you shortly." }))
+    expect(box).toHaveValue("I'll call you shortly.")
+    await user.click(within(messages).getByRole('button', { name: 'Send' }))
     await waitFor(() => expect(screen.getByRole('region', { name: 'Next step' })).toHaveTextContent(/Messaged her · Nurse Priya/))
     const s = store.getSnapshot()
     expect(nurseThreadFor(s, 'mother-rosa').at(-1)).toMatchObject({ from: 'nurse', nurseId: DEMO_IDS.priya, text: "I'll call you shortly." })
     expect(s.nurseActions.at(-1)).toMatchObject({ kind: 'messaged', reportId: 'report-rosa-headache' })
   })
 
-  it('message her: when recording fails after sending, cancel and reopen does not send the message again', async () => {
+  it('message her: when recording fails after sending, it says so and the message is sent once', async () => {
     const { store, user } = setup('/nurse/mother/mother-rosa')
-    const record = vi.spyOn(store, 'addNurseAction').mockRejectedValueOnce(new Error('offline'))
+    vi.spyOn(store, 'addNurseAction').mockRejectedValueOnce(new Error('offline'))
     const sentTexts = () => nurseThreadFor(store.getSnapshot(), 'mother-rosa').filter((m) => m.from === 'nurse' && m.text === 'On my way.')
     await user.click(screen.getByRole('button', { name: 'Message her' }))
-    await user.type(screen.getByRole('textbox', { name: 'Message to Rosa' }), 'On my way.')
-    await user.click(within(screen.getByRole('form', { name: 'Message her' })).getByRole('button', { name: 'Send' }))
-    await screen.findByRole('alert')
+    await user.type(screen.getByRole('textbox', { name: 'Reply to Rosa' }), 'On my way.')
+    await user.click(within(screen.getByRole('region', { name: 'Messages' })).getByRole('button', { name: 'Send' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Sent, but not marked done. offline')
     expect(sentTexts()).toHaveLength(1)
-    await user.click(screen.getByRole('button', { name: 'Cancel' }))
-    await user.click(screen.getByRole('button', { name: 'Message her' }))
-    const box = screen.getByRole('textbox', { name: 'Message to Rosa' })
-    expect(box).toHaveValue('On my way.')
-    expect(box).toHaveAttribute('readonly')
-    await user.click(within(screen.getByRole('form', { name: 'Message her' })).getByRole('button', { name: 'Send' }))
-    await waitFor(() => expect(screen.getByRole('region', { name: 'Next step' })).toHaveTextContent(/Messaged her/))
-    expect(sentTexts()).toHaveLength(1)
-    expect(record).toHaveBeenCalled()
+    expect(screen.getByRole('textbox', { name: 'Reply to Rosa' })).toHaveValue('')
   })
 
   it('books a visit and sends her in, each with one Done', async () => {
@@ -272,16 +274,16 @@ describe('nurse screen: next step', () => {
 })
 
 describe('nurse screen: messages', () => {
-  it('the reply box writes a nurse message; nothing is generated', async () => {
+  it('the reply box writes a nurse message and records "Messaged her"; nothing is generated', async () => {
     const { store, user } = setup('/nurse/mother/mother-jo')
     const messages = screen.getByRole('region', { name: 'Messages' })
     expect(within(messages).getByRole('log', { name: 'Messages with Jo' })).toHaveTextContent('Is it okay to drive yet?')
-    const before = store.getSnapshot().nurseActions.length
     await user.type(within(messages).getByRole('textbox', { name: 'Reply to Jo' }), 'Not for two weeks.')
     await user.click(within(messages).getByRole('button', { name: 'Send' }))
     await waitFor(() => expect(nurseThreadFor(store.getSnapshot(), 'mother-jo').at(-1)).toMatchObject({ from: 'nurse', text: 'Not for two weeks.' }))
-    expect(store.getSnapshot().nurseActions).toHaveLength(before)
-    expect(rowNames(group(/Look today/))).not.toContain('Jo T.')
+    await waitFor(() => expect(store.getSnapshot().nurseActions.at(-1)).toMatchObject({ motherId: 'mother-jo', kind: 'messaged', nurseId: DEMO_IDS.priya }))
+    // Handled: her row moves to the end of "Look today" with what was done.
+    await waitFor(() => expect(rowNames(group(/Look today/)).at(-1)).toBe('Jo T.'))
   })
 
   it('opens by itself while her question waits, with the count on its row', () => {
