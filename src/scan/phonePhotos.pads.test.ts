@@ -32,7 +32,7 @@ describe('pads in phone photos of the printed card', () => {
 })
 
 describe('phone photos that must be refused', () => {
-  it.each([['no-card'], ['card-half-out'], ['finger-on-mark'], ['paper-on-mark']])('refuses %s: the card cannot be trusted', (id) => {
+  it.each([['no-card'], ['card-edge-out'], ['card-half-out'], ['finger-on-mark'], ['paper-on-mark']])('refuses %s: the card cannot be trusted', (id) => {
     expect(judge(id)).toMatchObject({ status: 'failed', problem: 'no-card' })
   }, SLOW)
 })

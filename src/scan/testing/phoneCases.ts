@@ -146,7 +146,8 @@ export const PHONE_CASES: PhoneCase[] = [
 
   // Pictures that must be refused.
   { expect: 'refuse', shot: shot('no-card', 'clot 30 mm, no card in the picture', { noCard: true }, 51) },
-  { expect: 'refuse', shot: shot('card-half-out', 'clot beside a card half out of the frame', { object: clotRight(30, 52), camera: { tilt: 10, from: 60, roll: 0, aim: { x: 160, y: 52 }, cardShare: 0.5 } }, 52) },
+  { expect: 'refuse', shot: shot('card-edge-out', 'clot 30 mm, the card\'s left edge just out of the frame', { object: clotRight(30, 52), camera: { tilt: 10, from: 60, roll: 0, aim: { x: 160, y: 52 }, cardShare: 0.5 } }, 52) },
+  { expect: 'refuse', shot: shot('card-half-out', 'clot 30 mm, half the card out of the frame', { object: clotRight(30, 55), camera: { tilt: 10, from: 60, roll: 0, aim: { x: 222, y: 52 }, cardShare: 0.5 } }, 55) },
   { expect: 'refuse', shot: shot('finger-on-mark', 'clot 30 mm, a finger over the top-left mark', { object: clotRight(30, 53), finger: { tip: { x: 5, y: 5 }, from: 225, tone: 'light' } }, 53) },
   { expect: 'refuse', shot: shot('paper-on-mark', 'clot 30 mm, a scrap of paper over the bottom-right mark', { object: clotRight(30, 54), covers: [{ x: 136, y: 93, w: 12, h: 12 }] }, 54) },
 ]

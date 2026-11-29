@@ -24,7 +24,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const args = process.argv.slice(2)
 const outAt = args.indexOf('--out')
 const out = outAt >= 0 ? resolve(args[outAt + 1]) : null
-const ids = args.filter((a, i) => !a.startsWith('--') && i !== outAt + 1)
+const ids = args.filter((a, i) => !a.startsWith('--') && (outAt < 0 || i !== outAt + 1))
 
 if (args.includes('--card')) {
   // The card's trim box on each page (card/bleeding-card.html: first card at 33.95, 26.7 mm),
