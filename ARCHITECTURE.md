@@ -27,7 +27,7 @@ One feature area per folder. A feature area changes only its own folder. A chang
 | `src/data/` | Foundation | The store contract, the on-device store, the demo clock, seed data, read helpers, React hooks. |
 | `src/ui/` | Foundation | Theme tokens and the shared components from `DESIGN.md`. |
 | `src/lib/` | Foundation | Date and time formatting helpers. |
-| `src/app/` | Foundation | Routes, presenter page (`/`), projector page (`/demo`), product name. |
+| `src/app/` | Foundation | Routes, projector stage (`/demo`, opened clean on beat 1 from `/`), product name. |
 | `src/mother/` | Mother feature area | `/mother`: guided daily check-in, bleeding, headache and incision checks, result and urgent screens, ER summary, opening splash. |
 | `src/nurse/` | Nurse feature area | `/nurse`: urgency list, her week and what happened, the next step, her messages and circle (folded cards), set-up of a new mother. |
 | `src/circle/` | Circle feature area | `/circle`: texts and the latest nudge for one circle member. `/mother/circle`: her circle and her choices for each person. The nudge rules and the one text sender. |
@@ -81,7 +81,7 @@ All time goes through `now()` in `src/data/clock.ts`: the real time plus a whole
 - `reset()` restores the seed and sets the clock back to day 9. Every open view, in any tab or `/demo` frame, then goes back to its first screen with fresh screen state and no answers in progress (`src/app/followReset.ts`).
 - `loadScene(id)` loads the start of one beat of the live demo (`src/data/scenes.ts`). A scene is the story so far replayed through the real store calls on a private in-memory copy of the app's store (`src/app/appStore.ts`), then saved in one write and stamped `snapshot.scene`. Every open view then opens the screen that beat starts on (`src/app/beats.ts`), the same way it follows a reset. Moving on from beat 1 to 2, or 2 to 5 (through her circle's beats 3 and 4, which set her live data aside in `snapshot.carried` and hand it back), keeps the live data when it already shows the next beat's start, so her real answers and the photo she sent carry over.
 
-All three are on `/` and `/demo`. On `/demo` the seven numbered beats sit at the bottom edge under their three parts (the mother, her circle, her nurse) with the other controls; the keys are the arrows or a clicker's Page Up and Page Down for previous and next beat, 1 to 7 for a beat, F to enlarge the beat's view, Esc for all three, R twice to reset. Keys work while a frame has focus. In the frames, call buttons record the tap without opening the laptop's dialler (`src/app/stageFrame.ts`).
+Reset and scenes are on `/demo` (next day is in the presenter panel on `/circle`, key P); `/` loads beat 1's scene and opens `/demo`. The stage shows one screen at a time, the one each beat opens on (`src/app/beats.ts`), or all three side by side. One bar at the top holds the seven numbered beats after their three parts (the mother, her circle, her nurse), the screen switcher, the plain views, day or night and reset; a dot on a screen's button marks something that reached it while off the stage (`src/app/screenNews.ts`). The keys are the arrows or a clicker's Page Up and Page Down for previous and next beat, 1 to 7 for a beat, M, S and N for one screen, A for all three, Esc for the beat's first screen, R twice to reset. Keys work while a frame has focus. In the frames, call buttons record the tap without opening the laptop's dialler (`src/app/stageFrame.ts`).
 
 ### Seed data
 
@@ -126,7 +126,7 @@ Every threshold and boundary has a unit test (`src/rules/*.test.ts`), including 
 
 `src/ui/theme.css` holds the day tokens on `:root` and the night tokens on `[data-theme="night"]`, mapped to Tailwind names (`bg-ground`, `text-ink`, `bg-urgent`, `rounded-card`, `min-h-tap` ...). Tokens marked "derived" fill gaps in `DESIGN.md`, for example a lighter night plum so the "not okay" dot stays visible. `src/ui/theme.test.ts` checks every text pairing against WCAG AA in both themes.
 
-`ThemeProvider` resolves auto mode to night from 19:00 to 07:00. A choice made on the presenter page reaches other tabs and the `/demo` frames. `?theme=day|night|auto` forces a mode for one page.
+`ThemeProvider` resolves auto mode to night from 19:00 to 07:00. A choice made on the stage reaches other tabs and the `/demo` frames. `?theme=day|night|auto` forces a mode for one page.
 
 Shared pieces: `Button`, `AnswerTile` (dot + icon + word), `Card`, `CareTeamSheet`, `StatusDot` / `StatusChip`, `WeekBar`, `UrgentTakeover`, `ClotSizeGlyph`, `Logo`. Mother-facing controls are at least 56 px tall; answer tiles are at least 100 px and share the height under the question. Red appears only in the urgent dot and the urgent takeover. `/gallery` shows every piece in every state.
 
@@ -134,7 +134,7 @@ Shared pieces: `Button`, `AnswerTile` (dot + icon + word), `Card`, `CareTeamShee
 
 | Route | What |
 |---|---|
-| `/` | Presenter picks a view; demo controls (day, next day, reset, theme). |
+| `/` | Starts the demo clean on beat 1 and opens `/demo`. |
 | `/mother` | Mother's phone (Maya). `?mother=<id>` for another mother. |
 | `/mother/checkin` | Her daily check-in, one question per screen. An answer that needs measuring goes into `/mother/bleeding`, `/mother/headache` or `/mother/incision` and comes back. |
 | `/nurse` | Nurse screen (Priya). `/nurse/add` sets up a new mother. |
@@ -144,7 +144,7 @@ Shared pieces: `Button`, `AnswerTile` (dot + icon + word), `Card`, `CareTeamShee
 | `/circle` | Partner's phone (Sam): a plain text thread and the latest nudge with "I've checked on her" (`/circle/help`). `?member=<id>` for another circle member. Press P for presenter controls (hidden in `/demo` frames). |
 | `/phone` | The phone entry: opens Maya's bleeding check at the photo step (`/mother/bleeding`) and, with `npm run phone`, joins the phone to the laptop's demo. |
 | `/demo/phone` | Phone link panel: QR code and address for `/phone`, and whether a phone is connected. |
-| `/demo` | Projector: mother, partner and nurse side by side. Each pane is the real route in a frame, so they talk only through the store, as separate devices would. |
+| `/demo` | Projector stage: mother, partner or nurse, one at a time or all three side by side. Each screen is the real route in a frame, so they talk only through the store, as separate devices would. |
 | `/gallery` | Component gallery. |
 
 ## What is real and what is a stand-in

@@ -1,11 +1,20 @@
-/** What a presenter's key press asks the projector wall to do. */
+import type { ViewId } from './beats'
+
+/** What the stage shows: one screen large, or all three side by side. */
+export type StageScreen = ViewId | 'all'
+
+/** What a presenter's key press asks the stage to do. */
 export type StageKey =
   | { kind: 'next' }
   | { kind: 'previous' }
   | { kind: 'beat'; number: number }
-  | { kind: 'enlarge' }
-  | { kind: 'shrink' }
+  | { kind: 'screen'; screen: StageScreen }
+  /** Back to the screen the beat opens on. */
+  | { kind: 'opening' }
   | { kind: 'reset' }
+
+/** M, S, N: one screen; A: all three. */
+export const SCREEN_KEYS: Record<StageScreen, string> = { mother: 'M', circle: 'S', nurse: 'N', all: 'A' }
 
 /** Typing here, or arrows that move a choice here, belong to the screen, not the presenter. */
 const OWNS_KEYS =
@@ -32,9 +41,12 @@ function ownsKeys(target: EventTarget | null): boolean {
   return typeof el?.closest === 'function' && el.closest(OWNS_KEYS) !== null
 }
 
+const SCREEN_FOR_LETTER = Object.fromEntries(Object.entries(SCREEN_KEYS).map(([screen, letter]) => [letter, screen as StageScreen]))
+
 /**
  * The presenter's keys. A clicker sends Page Down and Page Up; a keyboard can use the arrows,
- * 1 to 7, F to enlarge the beat's view, Escape to go back to all three, R (twice) to reset.
+ * 1 to 7 for a beat, M, S and N for one screen, A for all three, Escape for the beat's opening
+ * screen, R (twice) to reset.
  * `inFrame`: the press came from inside a device frame, where Escape stays with the screen
  * (it closes sheets there).
  */
@@ -51,15 +63,13 @@ export function stageKeyFor(
     case 'PageUp':
     case 'ArrowLeft':
       return { kind: 'previous' }
-    case 'f':
-    case 'F':
-      return { kind: 'enlarge' }
     case 'Escape':
-      return inFrame ? null : { kind: 'shrink' }
+      return inFrame ? null : { kind: 'opening' }
     case 'r':
     case 'R':
       return { kind: 'reset' }
-    default:
-      return /^[1-9]$/.test(event.key) ? { kind: 'beat', number: Number(event.key) } : null
   }
+  const screen = SCREEN_FOR_LETTER[event.key.toUpperCase()]
+  if (screen) return { kind: 'screen', screen }
+  return /^[1-9]$/.test(event.key) ? { kind: 'beat', number: Number(event.key) } : null
 }

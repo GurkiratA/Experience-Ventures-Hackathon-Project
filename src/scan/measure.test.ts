@@ -106,6 +106,6 @@ describe('never a guess', () => {
 
   it('does not measure a pad on a table as white as the pad', () => {
     const shot = renderScene(padScene(0.35, { table: [244, 242, 238] }))
-    expect(measurePhoto(shot.image)).toMatchObject({ status: 'failed', problem: 'unclear' })
+    expect(measurePhoto(shot.image)).toMatchObject({ status: 'failed', problem: 'on-white' })
   }, SLOW)
 })

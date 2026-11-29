@@ -198,11 +198,6 @@
         <path d="M270 40V72"/>
       </g>
     </g>
-    <!-- Smartphone -->
-    <g id="i-phone">
-      <rect x="-1.9" y="-3.3" width="3.8" height="6.6" rx=".7" class="ln w35"/>
-      <path class="ln w35" d="M-.5 2.45h1"/>
-    </g>
 
     <!--
       Scan marks: one in each corner, identical on both faces, so a phone photo of a clot
@@ -350,33 +345,23 @@
       <text class="h q" x="94.5" y="23.4">When did you</text>
       <text class="h q" x="94.5" y="28.6">put it on?</text>
 
-      <!-- Time on pad: three answers -->
+      <!-- Time on pad: three answers. The boxes end at y = 66, level with the pad labels on the left. -->
       <g class="ink">
-        <rect x="72" y="37.5" width="23" height="21" rx="2.2" class="ln w35"/>
-        <rect x="96" y="37.5" width="23" height="21" rx="2.2" class="ln w35"/>
-        <rect x="120" y="37.5" width="23" height="21" rx="2.2" class="ln w35"/>
-        <use href="#i-clock-45" transform="translate(83.5 44.2) scale(1.1)"/>
-        <use href="#i-clock-60" x="103.6" y="44.2"/>
-        <use href="#i-clock-30" x="111.4" y="44.2"/>
-        <use href="#i-clock-60" x="125.2" y="44.2"/>
-        <use href="#i-clock-60" x="132.6" y="44.2"/>
-        <path class="ln w45" d="M139.3 42.9v2.6M138 44.2h2.6"/>
+        <rect x="72" y="37.5" width="23" height="28.5" rx="2.2" class="ln w35"/>
+        <rect x="96" y="37.5" width="23" height="28.5" rx="2.2" class="ln w35"/>
+        <rect x="120" y="37.5" width="23" height="28.5" rx="2.2" class="ln w35"/>
+        <use href="#i-clock-45" transform="translate(83.5 46) scale(1.1)"/>
+        <use href="#i-clock-60" x="103.6" y="46"/>
+        <use href="#i-clock-30" x="111.4" y="46"/>
+        <use href="#i-clock-60" x="125.2" y="46"/>
+        <use href="#i-clock-60" x="132.6" y="46"/>
+        <path class="ln w45" d="M139.3 44.7v2.6M138 46h2.6"/>
       </g>
-      <text class="label mid" x="83.5" y="52.6">less than</text>
-      <text class="label mid" x="83.5" y="56.6">1 hour</text>
-      <text class="label mid" x="107.5" y="52.6">1 to 2</text>
-      <text class="label mid" x="107.5" y="56.6">hours</text>
-      <text class="label mid" x="131.5" y="54.6">longer</text>
-
-      <!-- App link: QR placeholder -->
-      <use href="#i-phone" class="ink" x="96" y="67.8"/>
-      <text class="small end" x="124.6" y="66.6">Scan to check in</text>
-      <text class="small end" x="124.6" y="70.6">on the Vela app</text>
-      <g class="ink">
-        <rect x="127" y="59.8" width="16" height="16" class="ln w35" stroke-dasharray="1 .8"/>
-      </g>
-      <text class="small mid" x="135" y="66.6" style="fill:var(--muted)">QR code</text>
-      <text class="small mid" x="135" y="70.6" style="fill:var(--muted)">here</text>
+      <text class="label mid" x="83.5" y="57">less than</text>
+      <text class="label mid" x="83.5" y="61">1 hour</text>
+      <text class="label mid" x="107.5" y="57">1 to 2</text>
+      <text class="label mid" x="107.5" y="61">hours</text>
+      <text class="label mid" x="131.5" y="59">longer</text>
 
       <use href="#rule-lanes"/>
       <use href="#scan-marks"/>

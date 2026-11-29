@@ -1,7 +1,7 @@
 import type { ViewId } from './beats'
 
 /**
- * Sizes for the three device frames on the projector wall.
+ * Sizes for the device frames on the stage: one screen in focus, or all three side by side.
  *
  * Each frame is scaled with CSS `zoom` on the iframe, which scales the screen inside cleanly
  * without changing its layout: a phone always lays out at PHONE.width CSS pixels, as on a real
@@ -19,8 +19,10 @@ export const PHONE = {
 export const NURSE = {
   /** Layout width below which the nurse's list and detail get cramped. */
   minWidth: 880,
-  /** Layout width that reads best when the nurse's screen is enlarged on its own. */
-  enlargedWidth: 1280,
+  /** Layout width of the nurse's screen in focus: a laptop's. */
+  focusWidth: 1280,
+  /** A laptop screen's width over its height (16:10), for the nurse's screen in focus. */
+  focusAspect: 1.6,
   minZoom: 0.8,
   maxZoom: 1.6,
 } as const
@@ -51,16 +53,19 @@ function phoneFor(height: number, maxZoom: number = PHONE.maxZoom): FrameBox {
 /**
  * Lay out the frames in a stage of `width` x `height` wall pixels (the space for the device
  * frames alone, labels already taken off).
- * Side by side: the phones take the full height, scaled to fit it; the nurse gets the rest of
- * the width. Enlarged: one view alone, as large as the stage allows.
+ * In focus (`focus` set): that screen alone, as large as the stage allows; a phone takes the full
+ * height, the nurse's screen keeps a laptop's proportions. The others keep their side-by-side size.
+ * Side by side (`focus` null): the phones take the full height, scaled to fit it; the nurse gets
+ * the rest of the width.
  */
-export function stageLayout(width: number, height: number, enlarged: ViewId | null = null): StageLayout {
+export function stageLayout(width: number, height: number, focus: ViewId | null = null): StageLayout {
   const phone = phoneFor(height)
-  if (enlarged) {
+  if (focus) {
     const big = phoneFor(height, 2)
-    const nurseZoom = round(clamp(width / NURSE.enlargedWidth, 1, NURSE.maxZoom))
-    const nurse = { zoom: nurseZoom, width: Math.floor(width / nurseZoom), height: Math.floor(height / nurseZoom) }
-    return { mother: enlarged === 'mother' ? big : phone, circle: enlarged === 'circle' ? big : phone, nurse }
+    const laptopWidth = Math.min(width, height * NURSE.focusAspect)
+    const nurseZoom = round(clamp(laptopWidth / NURSE.focusWidth, NURSE.minZoom, NURSE.maxZoom))
+    const nurse = { zoom: nurseZoom, width: Math.floor(laptopWidth / nurseZoom), height: Math.floor(height / nurseZoom) }
+    return { mother: focus === 'mother' ? big : phone, circle: focus === 'circle' ? big : phone, nurse }
   }
   const phoneOuter = PHONE.width * phone.zoom + 2 * BEZEL
   const nurseSpace = Math.max(0, width - 2 * phoneOuter - 2 * GAP)

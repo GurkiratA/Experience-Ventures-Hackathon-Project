@@ -1,6 +1,6 @@
 import type { BleedingPhoto, PhotoMeasure, PhotoPoint } from '@/domain'
 import type { Point } from './homography'
-import { type Reading, type ScanProblem, measurePhoto } from './measure'
+import { type Reading, type ScanProblem, measureAtPhotoSize } from './measure'
 import { biggerThanEgg } from './steps'
 import type { RgbaImage } from './vision'
 
@@ -11,10 +11,6 @@ import type { RgbaImage } from './vision'
  * other screen. Nothing leaves the phone here.
  */
 
-/** Longest side the photo is measured at. */
-const MEASURE_SIDE = 1600
-/** When the card is not found, one retry at this size if the photo is bigger (a card small in the frame). */
-const RETRY_SIDE = 2600
 /** Longest side of the photo she sees and may send. */
 const PHOTO_SIDE = 720
 /** The sent photo's data URL stays at or under this many characters (about 75 KB of JPEG). */
@@ -36,13 +32,7 @@ export async function scanPhoto(source: Blob | string): Promise<PhotoScan> {
   const blob = typeof source === 'string' ? await fetchBlob(source) : source
   const bitmap = await createImageBitmap(blob, { imageOrientation: 'from-image' })
   try {
-    const side = Math.max(bitmap.width, bitmap.height)
-    let scale = Math.min(1, MEASURE_SIDE / side)
-    let result = measurePhoto(pixels(bitmap, scale))
-    if (result.status === 'failed' && result.problem === 'no-card' && side > MEASURE_SIDE) {
-      scale = Math.min(1, RETRY_SIDE / side)
-      result = measurePhoto(pixels(bitmap, scale))
-    }
+    const { result, scale } = measureAtPhotoSize(Math.max(bitmap.width, bitmap.height), (s) => pixels(bitmap, s))
     const shown = shrink(bitmap)
     // Measured outlines are in measuring pixels; the photo she sees is smaller.
     const k = shown.width / (bitmap.width * scale)
