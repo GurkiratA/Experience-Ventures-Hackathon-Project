@@ -5,6 +5,7 @@
  */
 import type {
   BleedingAnswers,
+  BleedingReport,
   CheckIn,
   CircleMember,
   CircleMessage,
@@ -13,6 +14,7 @@ import type {
   IsoDate,
   IsoDateTime,
   Mother,
+  RuleReason,
   NurseAction,
   NurseActionKind,
   NurseMessage,
@@ -26,7 +28,9 @@ import { formatTimeOfDay } from '@/lib/format'
 import {
   BLEEDING_RULES,
   BLEEDING_THRESHOLDS,
+  QUEUE_RANKS,
   CHECK_IN_ROUTING,
+  CHECK_IN_RULES,
   HEADACHE_RULES,
   INCISION_RULES,
   checkInPattern,
@@ -164,7 +168,30 @@ export function buildLists(input: ListInput): NurseLists {
     else lists[row.group].push(row)
   }
   lists.today.push(...done)
+  // An urgent check-in ranks by its own outcome among the reports: call 911 first. The sort is stable.
+  lists.now.sort((a, b) => a.entry.rank - b.entry.rank)
   return lists
+}
+
+const CHECK_IN_RULE_OUTCOME = new Map<string, string>(Object.values(CHECK_IN_RULES).map((r) => [r.ruleId, r.outcome]))
+
+/** The reasons in a check-in's result that came from her check-in answers, not from a single check folded in. */
+export function checkInOwnReasons(checkIn: CheckIn): RuleReason[] {
+  return (checkIn.result?.reasons ?? []).filter((r) => CHECK_IN_RULE_OUTCOME.has(r.ruleId))
+}
+
+/**
+ * Today's check-in when its own answers met a "contact now" or "call 911" line (fever,
+ * chest pain, very sad...) and her nurse has not acted since she answered. A single
+ * check folded into it ranks through its report instead.
+ */
+export function urgentCheckIn(today: CheckIn | undefined, latestAction: NurseAction | undefined): { checkIn: CheckIn; outcome: 'call-911' | 'contact-care-team' } | undefined {
+  if (!today?.answeredAt) return undefined
+  if (latestAction && latestAction.at >= today.answeredAt) return undefined
+  const outcomes = checkInOwnReasons(today).map((r) => CHECK_IN_RULE_OUTCOME.get(r.ruleId))
+  if (outcomes.includes('call-911')) return { checkIn: today, outcome: 'call-911' }
+  if (outcomes.includes('contact-care-team')) return { checkIn: today, outcome: 'contact-care-team' }
+  return undefined
 }
 
 /** One row: its group, the word beside the dot and the one reason. */
@@ -181,6 +208,20 @@ export function rowFor(entry: QueueEntry, input: Omit<ListInput, 'queue'>): Nurs
 
   if (reasons.some((r) => URGENT_REASONS.includes(r)) && entry.openReport) {
     return { entry, group: 'now', word, reason: reportReason(entry.openReport), when: shortWhen(entry.openReport.submittedAt, input.today), openReports, unanswered }
+  }
+  const urgent = urgentCheckIn(entry.today, action)
+  if (urgent) {
+    const reason: QueueReason = urgent.outcome === 'call-911' ? 'call911' : 'contactCareTeam'
+    const ranked: QueueEntry = { ...entry, tone: 'urgent', rank: QUEUE_RANKS[reason], reasons: [reason, ...reasons.filter((r) => r !== reason)] }
+    return {
+      entry: ranked,
+      group: 'now',
+      word: urgent.outcome === 'call-911' ? t.word.call911 : t.word.contactNow,
+      reason: checkInReason(urgent.checkIn),
+      when: shortWhen(urgent.checkIn.answeredAt!, input.today),
+      openReports,
+      unanswered,
+    }
   }
   if (done) {
     return { entry, group: 'today', word, reason: t.row.done(t.done[done.kind], formatTimeOfDay(done.at)), openReports, unanswered, done }
@@ -247,6 +288,22 @@ const RULE_REASONS: Record<string, string> = {
   [INCISION_RULES.leakingOrOpening.ruleId]: 'Incision leaking or opening',
   [INCISION_RULES.painWorse.ruleId]: 'Pain getting worse',
   [INCISION_RULES.notSure.ruleId]: 'Unsure about incision signs',
+  [CHECK_IN_RULES.feelUnsafe.ruleId]: 'Feels unsafe right now',
+  [CHECK_IN_RULES.chestPain.ruleId]: 'Chest pain or pressure',
+  [CHECK_IN_RULES.hardToBreathe.ruleId]: 'Hard to breathe',
+  [CHECK_IN_RULES.thoughtsOfHarm.ruleId]: 'Thoughts of harm',
+  [CHECK_IN_RULES.verySadOrAnxious.ruleId]: 'Very sad or anxious',
+  [CHECK_IN_RULES.strongBellyPain.ruleId]: 'Strong or worsening belly pain',
+  [CHECK_IN_RULES.fever.ruleId]: 'Fever 38°C or higher',
+  [CHECK_IN_RULES.chillsOrUnwell.ruleId]: 'Chills or very unwell',
+  [CHECK_IN_RULES.lowOrWorried.ruleId]: 'Low or worried',
+  [CHECK_IN_RULES.feverNotSure.ruleId]: 'Not sure about a fever',
+  [CHECK_IN_RULES.checkNotFinished.ruleId]: 'Check not finished',
+}
+
+/** The row reason for a check-in: the most urgent line her own answers met, or "Today's check-in". */
+export function checkInReason(checkIn: CheckIn): string {
+  return checkInOwnReasons(checkIn).map((r) => RULE_REASONS[r.ruleId]).find(Boolean) ?? t.row.todaysCheckIn
 }
 
 /**
@@ -333,8 +390,15 @@ export function whatHappened({ row, checkIns, reports, messages, circle, today }
     const texted = circle.filter((c) => textedIds.has(c.id)).map((c) => c.name)
     items.push({ kind: 'quiet', key: 'quiet', days, lastAnswered, texted })
   }
-  const todayLow = entry.today && (entry.today.status === 'not-fine' || entry.today.status === 'not-sure')
-  if (todayLow && entry.today && !lowRun.some((c) => c.id === entry.today!.id)) items.push({ kind: 'check-in', key: 'check-in', checkIn: entry.today })
+  // Today's check-in: always when she answered the guided questions (her answers show as icons),
+  // else when it was low and not already in the low run. First when its own answers met an urgent line.
+  const t0 = entry.today
+  const todayLow = t0 && (t0.status === 'not-fine' || t0.status === 'not-sure')
+  if (t0?.answeredAt && (t0.answers || (todayLow && !lowRun.some((c) => c.id === t0.id)))) {
+    const item: HappenedItem = { kind: 'check-in', key: 'check-in', checkIn: t0 }
+    if (urgentCheckIn(t0, undefined)) items.unshift(item)
+    else items.push(item)
+  }
   for (const report of reportsToShow(reports, openReports, id, today)) {
     if (!items.some((i) => i.key === report.id)) items.push({ kind: 'report', key: report.id, report, open: false })
   }
@@ -556,6 +620,18 @@ export function bleedingMarks(answers: BleedingAnswers): { clot: AnswerMark; pad
     pad: padIs(th.heavyPad) ? 'line' : th.nurseReview.pads.some(padIs) ? 'look' : null,
     rightNow: (th.faintOrRacing as readonly RightNow[]).includes(answers.rightNow) ? 'line' : null,
   }
+}
+
+/**
+ * Which bleeding rows to show: only what she measured. A report with a measurement shows
+ * the one thing she checked (her clot or her pad); an older report without one shows only
+ * the rows with a real answer, and "no clot" only when there is nothing else to show.
+ */
+export function bleedingRows(report: Pick<BleedingReport, 'answers' | 'measurement'>): { showPad: boolean; showClot: boolean } {
+  const { answers, measurement } = report
+  if (measurement) return { showPad: measurement.checked === 'pad' && answers.pad !== null, showClot: measurement.checked === 'clot' }
+  const showPad = answers.pad !== null
+  return { showPad, showClot: answers.clot !== 'none' || (!showPad && answers.rightNow === 'neither') }
 }
 
 /** Mark each headache answer: "yes" meets the PCMCH sign, "not sure" goes to a nurse. */

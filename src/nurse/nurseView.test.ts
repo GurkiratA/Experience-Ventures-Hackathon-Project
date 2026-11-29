@@ -1,10 +1,12 @@
 import type { CheckIn, CircleMember, CircleMessage, Mother, Report } from '@/domain'
 import { DEMO_IDS, createLocalStore, type DemoStore } from '@/data'
 import { addDays, toIsoDate } from '@/lib/dates'
-import { BLEEDING_RULES, HEADACHE_RULES, evaluateBleeding, evaluateHeadache } from '@/rules'
+import { BLEEDING_RULES, CHECK_IN_RULES, HEADACHE_RULES, evaluateBleeding, evaluateHeadache } from '@/rules'
 import {
   announcementFor,
   bleedingMarks,
+  bleedingRows,
+  checkInReason,
   changedRows,
   circleRows,
   headacheMarks,
@@ -130,6 +132,76 @@ describe('nurse list: three groups', () => {
     expect(reportReason(incision as unknown as Report)).toBe('Incision check: contact now')
     expect(reportKindLabel('wound-care')).toBe('Wound care check')
     expect(reportKindLabel('headache')).toBe('Headache check')
+  })
+})
+
+const GOOD_DAY = { feeling: 'good', bleeding: 'lighter', pain: 'none', fever: 'no', rightNow: 'none' } as const
+
+describe('nurse list: an urgent check-in without a single check', () => {
+  it('a fever, chest pain or very sad check-in ranks under "Needs you now" with a short reason, 911 first', async () => {
+    const store = makeStore()
+    await store.submitCheckIn({ motherId: DEMO_IDS.maya, answers: { ...GOOD_DAY, fever: '38-or-higher' } })
+    expect(lists(store).now.map((r) => [r.entry.mother.id, r.word, r.reason, r.when])).toEqual([[DEMO_IDS.maya, 'Contact now', 'Fever 38°C or higher', '8 p.m.']])
+    const maya = rowOf(store, DEMO_IDS.maya)
+    expect(maya.openReports).toEqual([])
+    expect(maya.entry.tone).toBe('urgent')
+    expect(nextStepFor(maya).primary).toBe('call')
+
+    await store.submitCheckIn({ motherId: 'mother-grace', answers: { ...GOOD_DAY, rightNow: 'chest-pain' } })
+    expect(lists(store).now.map((r) => `${r.entry.mother.name} · ${r.word} · ${r.reason}`)).toEqual([
+      'Grace O. · Call 911 · Chest pain or pressure',
+      'Maya R. · Contact now · Fever 38°C or higher',
+    ])
+  })
+
+  it('her nurse acting after she answered moves her off "Needs you now"', async () => {
+    const store = makeStore()
+    await store.submitCheckIn({ motherId: DEMO_IDS.maya, answers: { ...GOOD_DAY, feeling: 'very-sad-or-anxious' } })
+    expect(rowOf(store, DEMO_IDS.maya)).toMatchObject({ group: 'now', reason: 'Very sad or anxious' })
+    await store.addNurseAction({ motherId: DEMO_IDS.maya, nurseId: DEMO_IDS.priya, kind: 'called' })
+    expect(rowOf(store, DEMO_IDS.maya).group).toBe('today')
+  })
+
+  it('a check-in whose urgency came from a single check ranks through that report, not twice', async () => {
+    const store = makeStore()
+    const report = await store.submitBleedingReport({ motherId: DEMO_IDS.maya, answers: SOAKED })
+    await store.submitCheckIn({ motherId: DEMO_IDS.maya, answers: { ...GOOD_DAY, bleeding: 'heavier' }, reportIds: [report.id] })
+    expect(lists(store).now.map((r) => r.reason)).toEqual(['Pad soaked within an hour'])
+    await store.submitCheckIn({ motherId: 'mother-grace', answers: { ...GOOD_DAY, feeling: 'low-or-worried' } })
+    expect(rowOf(store, 'mother-grace').group).not.toBe('now')
+  })
+
+  it('every check-in rule reason is six words or fewer', () => {
+    for (const rule of Object.values(CHECK_IN_RULES)) {
+      const c: CheckIn = { ...checkIn(0, 'not-fine'), result: { outcome: rule.outcome, reasons: [rule] } }
+      expect(checkInReason(c).split(/\s+/).length).toBeLessThanOrEqual(6)
+    }
+  })
+
+  it("what happened shows today's check-in first when its own answers met an urgent line", async () => {
+    const store = makeStore()
+    await store.submitCheckIn({ motherId: DEMO_IDS.maya, answers: { ...GOOD_DAY, fever: 'chills-or-unwell' } })
+    const s = store.getSnapshot()
+    const items = whatHappened({ row: rowOf(store, DEMO_IDS.maya), checkIns: s.checkIns, reports: s.reports, messages: s.messages, circle: s.circle, today: TODAY })
+    expect(items[0]).toMatchObject({ kind: 'check-in', checkIn: { answers: { fever: 'chills-or-unwell' } } })
+  })
+})
+
+describe('bleeding rows: only what she measured', () => {
+  const report = (answers: Parameters<typeof bleedingRows>[0]['answers'], checked?: 'clot' | 'pad') => ({
+    answers,
+    ...(checked ? { measurement: { checked, origin: { rightNow: 'hand' as const } } } : {}),
+  })
+  it('a pad check shows no clot row; a clot check shows no pad row', () => {
+    expect(bleedingRows(report(SOAKED, 'pad'))).toEqual({ showPad: true, showClot: false })
+    expect(bleedingRows(report({ clot: 'loonie', pad: null, rightNow: 'neither' }, 'clot'))).toEqual({ showPad: false, showClot: true })
+    expect(bleedingRows(report({ clot: 'none', pad: null, rightNow: 'neither' }, 'clot'))).toEqual({ showPad: false, showClot: true })
+  })
+  it('an older report without a measurement shows only rows with a real answer', () => {
+    expect(bleedingRows(report(SOAKED))).toEqual({ showPad: true, showClot: false })
+    expect(bleedingRows(report({ clot: 'grape', pad: null, rightNow: 'neither' }))).toEqual({ showPad: false, showClot: true })
+    expect(bleedingRows(report({ clot: 'grape', pad: { fill: 'medium', timeOnPad: 'longer' }, rightNow: 'neither' }))).toEqual({ showPad: true, showClot: true })
+    expect(bleedingRows(report({ clot: 'none', pad: null, rightNow: 'heart-racing' }))).toEqual({ showPad: false, showClot: false })
   })
 })
 

@@ -284,4 +284,6 @@ export interface NurseMessage {
   nurseId?: NurseId
   text: string
   at: IsoDateTime
+  /** Nurse messages only: when she first opened "Ask your nurse" after it arrived. Unset means unread. */
+  readAt?: IsoDateTime
 }

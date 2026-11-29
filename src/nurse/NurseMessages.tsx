@@ -45,12 +45,12 @@ export function NurseMessages({ mother, nurse, today }: { mother: Mother; nurse:
   }
 
   return (
-    <section aria-labelledby="nurse-messages-heading" className="flex flex-col gap-4 rounded-card bg-card p-5 shadow-soft">
+    <section aria-labelledby="nurse-messages-heading" className="flex flex-col gap-3 rounded-card bg-card p-4 shadow-soft">
       <h3 id="nurse-messages-heading" className="font-heading text-lead">
         {m.heading}
       </h3>
       {thread.length > 0 && (
-        <div ref={threadRef} className="max-h-80 overflow-y-auto border-b border-line pb-4">
+        <div ref={threadRef} className="max-h-44 overflow-y-auto border-b border-line pb-3">
           <MessageThread
             messages={thread}
             viewer="nurse"

@@ -49,7 +49,7 @@ export function MotherPanel({ data, row }: MotherPanelProps) {
       <a href="#nurse-list" className="sr-only focus:not-sr-only focus:m-3 focus:self-start focus:rounded-button focus:bg-card focus:px-3 focus:py-2">
         {t.backToList}
       </a>
-      <header className="flex flex-col gap-2 px-6 pt-6 pb-4">
+      <header className="flex flex-col gap-1.5 px-5 pt-4 pb-3">
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <h2 id="nurse-mother-heading" ref={headingRef} tabIndex={-1} className="font-heading text-title focus-visible:outline-none">
             {mother.name}
@@ -80,7 +80,7 @@ export function MotherPanel({ data, row }: MotherPanelProps) {
         </div>
       </header>
 
-      <div className="flex flex-col gap-4 px-6 pb-10">
+      <div className="flex flex-col gap-3 px-5 pb-5">
         <WhatHappened items={items} mother={mother} today={today} actions={snapshot.nurseActions} nurses={snapshot.nurses} />
         {nurse && <NextStep key={mother.id} mother={mother} nurse={nurse} step={nextStepFor(row)} openReports={row.openReports} members={members} latest={latest} />}
         <HerWeek mother={mother} today={today} checkIns={snapshot.checkIns} reports={snapshot.reports} actions={snapshot.nurseActions} nurses={snapshot.nurses} />

@@ -117,6 +117,16 @@ export const nurseStrings = {
     lastCheckIn: (status: string, when: string) => `Last: ${status}, ${when}`,
     texted: (names: string) => `Texted ${names}`,
     todaysCheckIn: "Today's check-in",
+    /** Screen-reader names for her check-in answers, shown as icons. */
+    answers: 'Her answers',
+    question: {
+      feeling: 'Feeling',
+      bleeding: 'Bleeding',
+      pain: 'New pain',
+      incision: 'Incision',
+      fever: 'Fever',
+      rightNow: 'Right now',
+    },
     nothing: 'Nothing new',
     nothingLast: (status: string, when: string) => `Last check-in: ${status}, ${when}`,
     teamRouting: 'Team routing, not clinical',
@@ -186,7 +196,7 @@ export const nurseStrings = {
       calledReached: (nurse: string) => `Nurse ${nurse} spoke with you.`,
       calledNoAnswer: (nurse: string) => `Nurse ${nurse} tried to call you. Please call back when you can.`,
       bookedVisit: (nurse: string, place: string, slot: string) => sentence(`Nurse ${nurse} booked a ${place} for you: ${slot}`),
-      sentIn: (nurse: string, place: string) => `Nurse ${nurse} asks you to go to ${place} now. Show them the recent birth summary in Vela.`,
+      sentIn: (nurse: string, place: string) => `Nurse ${nurse} asks you to go to ${place} now. Show them Recent birth in Vela.`,
       nudged: (nurse: string, names: string) => `Nurse ${nurse} texted ${names} to check on you.`,
     },
     placeInMessage: {

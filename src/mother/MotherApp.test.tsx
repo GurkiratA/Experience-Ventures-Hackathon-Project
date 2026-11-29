@@ -93,6 +93,20 @@ describe('mother home', () => {
     expect(screen.getByRole('link', { name: 'Ask your nurse' })).toHaveAttribute('href', '/mother/ask')
   })
 
+  it('marks Ask your nurse when her nurse has replied, until she opens the conversation', async () => {
+    const store = createLocalStore({ storage: localStorage, channel: null, realNow })
+    await store.sendNurseMessage({ motherId: DEMO_IDS.maya, from: 'nurse', nurseId: DEMO_IDS.priya, text: 'How is the pain today?' })
+    renderAt('/mother', store)
+    skipSplash()
+    const ask = screen.getByRole('link', { name: 'Ask your nurse, new reply' })
+    await userEvent.click(ask)
+    await heading('Ask your nurse')
+    await waitFor(() => expect(store.getSnapshot().nurseMessages.every((m) => m.from !== 'nurse' || m.readAt)).toBe(true))
+    await userEvent.click(screen.getByRole('link', { name: 'Home' }))
+    expect(await screen.findByRole('link', { name: 'Ask your nurse' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /new reply/ })).not.toBeInTheDocument()
+  })
+
   it('a mother after a vaginal birth has no incision tile and five questions', async () => {
     renderAt('/mother/checkin?mother=mother-rosa')
     expect(screen.getByText(/Step 1 of 5/)).toBeInTheDocument()

@@ -150,6 +150,8 @@ export interface Store {
 
   /** "Ask your nurse": one message from her or from her nurse. A person writes every message. */
   sendNurseMessage(input: NewNurseMessage): Promise<NurseMessage>
+  /** She opened "Ask your nurse": her nurse's replies so far count as read. Writes nothing when none are unread. */
+  markNurseMessagesRead(input: { motherId: string }): Promise<void>
 
   /**
    * "Nudge her circle": records the nurse's action and texts each person she allowed her

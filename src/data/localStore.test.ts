@@ -3,6 +3,7 @@ import { CHANNEL_NAME, MAX_KEPT_PHOTOS, STORAGE_KEY, createLocalStore } from './
 import { DEMO_IDS } from './seed'
 import {
   dayFor,
+  hasUnreadNurseReply,
   latestNudgeForMember,
   latestNurseActionForMother,
   messagesForMember,
@@ -160,6 +161,23 @@ describe('local store: writes', () => {
     expect(nurseThreadFor(s, DEMO_IDS.maya).at(-1)).toMatchObject({ from: 'nurse', nurseId: DEMO_IDS.priya })
     await expect(store.sendNurseMessage({ motherId: DEMO_IDS.maya, from: 'mother', text: '   ' })).rejects.toThrow(/empty message/)
     await expect(store.sendNurseMessage({ motherId: DEMO_IDS.maya, from: 'nurse', text: 'Hi' })).rejects.toThrow(/nurse "" not found/)
+  })
+
+  it('marks her nurse\'s replies read when she opens Ask your nurse', async () => {
+    const store = makeStore()
+    expect(hasUnreadNurseReply(store.getSnapshot(), DEMO_IDS.maya)).toBe(false)
+    await store.sendNurseMessage({ motherId: DEMO_IDS.maya, from: 'mother', text: 'Is this normal?' })
+    expect(hasUnreadNurseReply(store.getSnapshot(), DEMO_IDS.maya)).toBe(false)
+    await store.sendNurseMessage({ motherId: DEMO_IDS.maya, from: 'nurse', nurseId: DEMO_IDS.priya, text: 'Yes, it is.' })
+    expect(hasUnreadNurseReply(store.getSnapshot(), DEMO_IDS.maya)).toBe(true)
+    await store.markNurseMessagesRead({ motherId: DEMO_IDS.maya })
+    const s = store.getSnapshot()
+    expect(hasUnreadNurseReply(s, DEMO_IDS.maya)).toBe(false)
+    expect(nurseThreadFor(s, DEMO_IDS.maya).at(-1)?.readAt).toBeDefined()
+    const listener = vi.fn()
+    store.subscribe(listener)
+    await store.markNurseMessagesRead({ motherId: DEMO_IDS.maya })
+    expect(listener).not.toHaveBeenCalled()
   })
 
   it('her nurse sets up a new mother: on the list at once, home from today, short id for her link', async () => {

@@ -24,7 +24,7 @@ export type ReadScan = Exclude<PhotoScan, { status: 'failed' }>
 export type FailedScan = Extract<PhotoScan, { status: 'failed' }>
 
 /** Tallest the photo is drawn, so the answer buttons stay on screen. */
-const PHOTO_MAX_PX = 280
+const PHOTO_MAX_PX = 232
 
 /** Step 1: the card beside it, then the camera. */
 export function TakePhotoStep({ frame, onFile, onSample }: { frame: StepFrame; onFile: (file: File) => void; onSample: (sample: ScanSample) => void }) {

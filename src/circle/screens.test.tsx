@@ -130,7 +130,7 @@ describe('her circle (/mother/circle)', () => {
     await user.click(screen.getByRole('button', { name: 'Add Lee' }))
 
     expect(await screen.findByRole('heading', { name: 'Lee' })).toBeInTheDocument()
-    expect(screen.getByRole('status')).toHaveTextContent('Lee is in your circle. Nothing is shared until you turn it on.')
+    expect(screen.getByRole('status')).toHaveTextContent('Lee is in your circle.')
     const lee = store.getSnapshot().circle.find((c) => c.name === 'Lee')!
     expect(lee.consent).toEqual({ nudgeIfQuiet: false, seesCheckInStatus: false, shareMood: false, canBeAskedToHelp: false })
     expect(screen.getAllByText('Off')).toHaveLength(4)
@@ -143,7 +143,7 @@ describe('her circle (/mother/circle)', () => {
     await user.click(screen.getByRole('link', { name: /Tell Nadia about hard days/ }))
     expect(screen.getByRole('heading', { name: 'Tell Nadia when you have hard days?' })).toBeInTheDocument()
     expect(screen.getByText(/Hi Nadia, Maya has had a few hard days/)).toBeInTheDocument()
-    expect(screen.getByText('Your nurse sees hard days either way.')).toBeInTheDocument()
+    expect(screen.queryByText(/either way/)).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: /No/ })).toHaveAttribute('aria-pressed', 'true')
 
     await user.click(screen.getByRole('button', { name: /Yes/ }))

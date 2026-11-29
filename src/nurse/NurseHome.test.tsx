@@ -118,6 +118,47 @@ describe('nurse screen: one mother', () => {
     expect(screen.getAllByText('Red, hot or leaking at the wound.').length).toBeGreaterThan(0)
   })
 
+  it("today's check-in shows her answers as one row of icons, her call tap, and the line behind \"Why this is flagged\"", async () => {
+    const { store } = setup(`/nurse/mother/${DEMO_IDS.maya}`)
+    await act(async () => {
+      const c = await store.submitCheckIn({ motherId: DEMO_IDS.maya, answers: { feeling: 'good', bleeding: 'lighter', pain: 'none', fever: '38-or-higher', rightNow: 'none' } })
+      await store.recordCheckInCallTapped({ checkInId: c.id })
+    })
+    const happened = screen.getByRole('region', { name: 'What happened' })
+    expect(within(happened).getByText("Today's check-in")).toBeInTheDocument()
+    const answers = within(happened).getByRole('list', { name: 'Her answers' })
+    expect(within(answers).getAllByRole('listitem').map((li) => li.getAttribute('data-question'))).toEqual(['feeling', 'bleeding', 'pain', 'fever', 'rightNow'])
+    expect(answers).toHaveTextContent('Fever: 38°C or higher')
+    expect(within(happened).getByText('Tapped call 8 p.m.')).toBeInTheDocument()
+    expect(within(happened).getByText('A fever of 38°C (100.4°F) or higher.')).not.toBeVisible()
+    expect(screen.getByRole('heading', { level: 2, name: 'Maya R.' }).parentElement).toHaveTextContent('Contact now')
+  })
+
+  it('an incision report reads like the others: its label and her three answers', async () => {
+    const { store } = setup(`/nurse/mother/${DEMO_IDS.maya}`)
+    await act(async () => {
+      await store.submitIncisionReport({ motherId: DEMO_IDS.maya, answers: { redSwollenOrWarm: 'yes', leakingOrOpening: 'no', painWorse: 'not-sure' } })
+    })
+    const happened = screen.getByRole('region', { name: 'What happened' })
+    expect(within(happened).getByText('Incision check')).toBeInTheDocument()
+    for (const label of ['Red, swollen or warm', 'Leaking or opening', 'Pain getting worse']) expect(within(happened).getByText(label)).toBeInTheDocument()
+  })
+
+  it('a bleeding report shows only what she measured: a pad check has no clot row, a clot check no pad row', () => {
+    const mother: Mother = { id: 'm', name: 'Test M.', birthDate: '2026-11-20', birthType: 'c-section', dischargeDate: '2026-11-22', nurseId: 'n' }
+    const base = { id: 'r', motherId: 'm', kind: 'bleeding', submittedAt: '2026-11-28T20:00:00.000Z', result: { outcome: 'not-sure' as const, reasons: [] } }
+    const padOnly = { ...base, answers: { clot: 'none', pad: { fill: 'medium', timeOnPad: 'longer' }, rightNow: 'neither' }, measurement: { checked: 'pad', origin: { padFill: 'hand', timeOnPad: 'hand', rightNow: 'hand' } } } as unknown as Report
+    const { unmount } = render(<WhatHappened items={[{ kind: 'report', key: 'r', report: padOnly, open: true }]} mother={mother} today="2026-11-28" actions={[]} nurses={[]} />)
+    let lines = screen.getByText('Pad').closest('div')!
+    expect(lines).not.toHaveTextContent(/Clot/)
+    expect(lines).not.toHaveTextContent(/None/)
+    unmount()
+    const clotOnly = { ...base, answers: { clot: 'loonie', pad: null, rightNow: 'neither' }, measurement: { checked: 'clot', origin: { clot: 'hand', rightNow: 'hand' } } } as unknown as Report
+    render(<WhatHappened items={[{ kind: 'report', key: 'r', report: clotOnly, open: true }]} mother={mother} today="2026-11-28" actions={[]} nurses={[]} />)
+    lines = screen.getByText('Clot').closest('div')!
+    expect(lines).not.toHaveTextContent(/Pad|No pad/)
+  })
+
   it('history since birth sits behind "All days"', async () => {
     const { user } = setup(`/nurse/mother/${DEMO_IDS.maya}`)
     expect(screen.queryByText('Day 2: In hospital')).not.toBeInTheDocument()

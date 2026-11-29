@@ -50,7 +50,7 @@ export function NextStep({ mother, nurse, step, openReports, members, latest }: 
   }
 
   return (
-    <section aria-labelledby="nurse-step-heading" className="flex flex-col gap-4 rounded-card bg-card p-5 shadow-soft">
+    <section aria-labelledby="nurse-step-heading" className="flex flex-col gap-3 rounded-card bg-card p-4 shadow-soft">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <h3 id="nurse-step-heading" className="font-heading text-lead">
           {s.heading}

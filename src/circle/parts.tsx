@@ -7,7 +7,7 @@ import { cx } from '@/ui'
 import { useGoBack } from './navigation'
 import { circleStrings } from './strings'
 
-/** Phone-width page: misty ground, 16px gutters, optional pinned footer (care-team sheet). */
+/** Phone-width page: misty ground, 16px gutters, optional pinned footer. */
 export function PhoneScreen({ children, footer, className }: { children: ReactNode; footer?: ReactNode; className?: string }) {
   return (
     <div className="flex min-h-dvh justify-center bg-ground font-body text-ink">

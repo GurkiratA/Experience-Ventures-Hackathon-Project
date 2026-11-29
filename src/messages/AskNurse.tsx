@@ -1,9 +1,19 @@
 import { ArrowLeft, Phone, SendHorizontal } from 'lucide-react'
 import type { FormEvent, ReactNode } from 'react'
-import { useId, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { usePageTitle } from '@/app/usePageTitle'
-import { DEMO_LEAD_MOTHER_ID, firstName, motherById, nurseById, nurseThreadFor, useSnapshot, useStore, useToday } from '@/data'
+import {
+  DEMO_LEAD_MOTHER_ID,
+  firstName,
+  hasUnreadNurseReply,
+  motherById,
+  nurseById,
+  nurseThreadFor,
+  useSnapshot,
+  useStore,
+  useToday,
+} from '@/data'
 import { formatClockTime } from '@/lib/format'
 import { CARE_TEAM_LINE } from '@/mother/careTeam'
 import { Button } from '@/ui'
@@ -28,6 +38,16 @@ export function AskNurse() {
 
   const mother = motherById(snapshot, motherParam ?? DEMO_LEAD_MOTHER_ID)
   const messages = mother ? nurseThreadFor(snapshot, mother.id) : []
+
+  // Open on her screen means read: clears the mark on "Ask your nurse" at home, also for replies that arrive while she is here.
+  const motherId = mother?.id
+  const unread = motherId ? hasUnreadNurseReply(snapshot, motherId) : false
+  useEffect(() => {
+    if (!motherId || !unread) return
+    store.markNurseMessagesRead({ motherId }).catch((e: unknown) => {
+      console.warn(`AskNurse: could not mark messages read for ${motherId}`, e)
+    })
+  }, [store, motherId, unread])
 
   // Keep the newest message in view, inside this page only (scrollIntoView would also move a /demo parent page).
   const count = messages.length
@@ -98,7 +118,7 @@ export function AskNurse() {
           value={text}
           onChange={(e) => setText(e.target.value)}
           placeholder={t.boxPlaceholder}
-          rows={3}
+          rows={2}
           className="min-h-tap w-full resize-y rounded-tile border-2 border-muted bg-card px-4 py-3 font-body text-lead text-ink placeholder:text-muted"
         />
         {error && (
@@ -121,7 +141,7 @@ export function AskNurse() {
 function Screen({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-dvh justify-center bg-ground font-body text-ink">
-      <main className="flex min-h-dvh w-full max-w-[430px] flex-col gap-6 px-4 pt-3 pb-8">{children}</main>
+      <main className="flex min-h-dvh w-full max-w-[430px] flex-col gap-4 px-4 pt-3 pb-6">{children}</main>
     </div>
   )
 }

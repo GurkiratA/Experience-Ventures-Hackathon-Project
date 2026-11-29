@@ -1,7 +1,7 @@
 import type { LucideIcon } from 'lucide-react'
 import { CircleCheck } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { useId } from 'react'
+import { useId, useState } from 'react'
 import type { StatusTone } from '@/domain'
 import { cx } from './cx'
 import { StatusDot } from './StatusDot'
@@ -22,6 +22,8 @@ export interface AnswerTileProps {
   disabled?: boolean
   /** Icon above the word, for a two-column grid of short answers. */
   stacked?: boolean
+  /** Shorter tile (tap height, not tile height) so a long list of answers fits one phone screen. */
+  compact?: boolean
   className?: string
 }
 
@@ -39,19 +41,31 @@ export function AnswerTile({
   description,
   disabled,
   stacked = false,
+  compact = false,
   className,
 }: AnswerTileProps) {
+  // Hover shows only after a mouse really moves over the tile, so a new question drawn under a
+  // resting pointer (where she just tapped) never looks chosen. Reset on tap for the same reason.
+  const [hoverable, setHoverable] = useState(false)
   return (
     <button
       type="button"
       aria-pressed={selected}
-      onClick={onClick}
+      onClick={() => {
+        setHoverable(false)
+        onClick?.()
+      }}
+      onPointerMove={(e) => {
+        if (!hoverable && e.pointerType !== 'touch') setHoverable(true)
+      }}
+      onPointerLeave={() => setHoverable(false)}
       disabled={disabled}
       className={cx(
-        'flex min-h-tile w-full rounded-tile border-2 bg-card px-5 py-4 text-left font-body text-ink',
+        'flex w-full rounded-tile border-2 bg-card px-5 text-left font-body text-ink',
+        compact ? 'min-h-tap py-2' : 'min-h-tile py-4',
         stacked ? 'relative flex-col items-start justify-center gap-2' : 'items-center gap-4',
         'transition-[border-color,box-shadow] disabled:cursor-not-allowed disabled:opacity-60',
-        selected ? 'border-ink shadow-soft ring-2 ring-ink' : 'border-line hover:border-muted',
+        selected ? 'border-ink shadow-soft ring-2 ring-ink' : cx('border-line', hoverable && 'hover:border-muted'),
         className,
       )}
     >

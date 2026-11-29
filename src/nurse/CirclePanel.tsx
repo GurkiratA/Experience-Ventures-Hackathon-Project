@@ -20,7 +20,7 @@ export function CirclePanel({ motherId, today, members, messages }: CirclePanelP
   const c = t.circle
   if (rows.length === 0) return null
   return (
-    <section aria-labelledby="nurse-circle-heading" className="flex flex-col gap-3 rounded-card bg-card p-5 shadow-soft">
+    <section aria-labelledby="nurse-circle-heading" className="flex flex-col gap-3 rounded-card bg-card p-4 shadow-soft">
       <h3 id="nurse-circle-heading" className="font-heading text-lead">
         {c.heading}
       </h3>
