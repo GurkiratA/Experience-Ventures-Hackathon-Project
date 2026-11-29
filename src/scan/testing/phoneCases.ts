@@ -48,6 +48,24 @@ const clotBelow = (longestMm: number, seed: number, gap = 20) =>
 const padRight = (share: number, seed: number) =>
   ({ kind: 'pad', at: { x: CARD_MM.width + 22 + 36, y: 52 }, length: 230, width: 72, turn: 4, share, seed, feather: 1.2 }) as const
 
+type PadObject = Extract<PhoneShot['object'], { kind: 'pad' }>
+/**
+ * A pad as it really looks: opened flat with its wings out, embossed channels,
+ * standing upright to the right of the card with a clear gap (wider with a wrapper under it).
+ */
+const realPad = (share: number, seed: number, more: Partial<PadObject> = {}): PadObject => {
+  const wings = more.wings ?? true
+  const reach = 36 + (wings ? 36 : 0) + (more.wrapper ? 25 : 0)
+  return { kind: 'pad', at: { x: CARD_MM.width + 24 + reach, y: 52 }, length: 230, width: 72, turn: 4, share, seed, feather: 0.8, wings, channels: true, ...more }
+}
+/** A clot (or the demo's ketchup or jam) on a plate to the right of the card. */
+const onPlate = (longestMm: number, seed: number, look: 'blood' | 'ketchup' | 'jam', colour: [number, number, number]) => ({
+  object: { kind: 'clot', at: { x: CARD_MM.width + 82, y: 55 }, longestMm, squash: 0.78, turn: seed * 29, seed, look, glints: 4 } as const,
+  plate: { at: { x: CARD_MM.width + 82, y: 55 }, radiusMm: 72, colour },
+})
+const DARK_PLATE: [number, number, number] = [46, 46, 52]
+const WHITE_PLATE: [number, number, number] = [246, 246, 243]
+
 function shot(id: string, note: string, over: Partial<PhoneShot>, seed: number): PhoneShot {
   return {
     id,
@@ -121,6 +139,30 @@ export const PHONE_CASES: PhoneCase[] = [
   { expect: 'measure', shot: shot('pad-brown', 'pad 30% stained, older brownish blood', { object: { ...padRight(0.3, 34), stain: [122, 46, 36] } }, 34) },
   { expect: 'either', shot: shot('pad-tile', 'pad 50% stained on white tile', { surface: 'tile', object: padRight(0.5, 35) }, 35) },
   { expect: 'either', shot: shot('pad-bedsheet', 'pad 30% stained on a pale bedsheet', { surface: 'bedsheet', object: padRight(0.3, 36) }, 36) },
+
+  // Pads as they really look, with stains as they really look (ketchup is the demo's stand-in).
+  { expect: 'measure', shot: shot('pad-ketchup-carpet', 'winged pad, glossy ketchup 14%, grey carpet', { surface: 'carpet', object: realPad(0.14, 61, { look: 'ketchup', gloss: true, feather: 0.3 }) }, 61) },
+  { expect: 'measure', shot: shot('pad-ketchup-line', 'winged pad, a thick line of ketchup 6%, wood', { object: realPad(0.06, 62, { look: 'ketchup', shape: 'line', feather: 0.3 }) }, 62) },
+  { expect: 'measure', shot: shot('pad-zigzag-towel', 'off-white pad, zigzag of blood 10%, towel', { surface: 'towel', object: realPad(0.1, 63, { shape: 'zigzag', top: 'cream' }) }, 63) },
+  { expect: 'measure', shot: shot('pad-patches-darkwood', 'printed pad, three patches 30%, dark wood', { surface: 'darkWood', object: realPad(0.3, 64, { shape: 'patches', top: 'printed' }) }, 64) },
+  { expect: 'measure', shot: shot('pad-wet-gloss', 'wet glossy stain 45% with highlights, warm bulb', { light: LIGHT.yellow, object: realPad(0.45, 65, { gloss: true }) }, 65) },
+  { expect: 'measure', shot: shot('pad-dried', 'dark dried stain 25%, no wings', { object: realPad(0.25, 66, { look: 'dried', wings: false }) }, 66) },
+  { expect: 'measure', shot: shot('pad-stain-to-edge', 'stain 30% running to the pad edge, wood', { object: realPad(0.3, 67, { shape: 'edge' }) }, 67) },
+  { expect: 'measure', shot: shot('pad-wrapper-lilac', 'pad 12% on its lilac wrapper, carpet', { surface: 'carpet', object: realPad(0.12, 68, { wrapper: [176, 150, 206] }) }, 68) },
+  { expect: 'measure', shot: shot('pad-wrapper-teal', 'pad, ketchup 40%, on its teal wrapper, dark wood', { surface: 'darkWood', object: realPad(0.4, 69, { look: 'ketchup', feather: 0.3, wrapper: [70, 160, 165] }), camera: { tilt: 15, from: 60, roll: 0, cardShare: 0.36 } }, 69) },
+  { expect: 'measure', shot: shot('pad-printed-soaked-dim', 'printed pad soaked 85%, dim room', { object: realPad(0.85, 70, { top: 'printed' }), light: LIGHT.dim, noise: 4 }, 70) },
+  { expect: 'either', shot: shot('pad-wrapper-pink', 'pad 15% on a pink wrapper', { object: realPad(0.15, 71, { wrapper: [236, 150, 186] }) }, 71) },
+
+  // The demo's clot: a blob of ketchup or jam on a plate.
+  { expect: 'measure', shot: shot('ketchup-dark-plate', 'ketchup blob 34 mm on a dark plate', onPlate(34, 72, 'ketchup', DARK_PLATE), 72) },
+  { expect: 'measure', shot: shot('jam-dark-plate', 'jam blob 22 mm on a dark plate, warm bulb', { ...onPlate(22, 73, 'jam', DARK_PLATE), light: LIGHT.yellow }, 73) },
+
+  // Light surfaces.
+  { expect: 'measure', shot: shot('ketchup-white-plate', 'ketchup blob 38 mm on a white plate', onPlate(38, 74, 'ketchup', WHITE_PLATE), 74) },
+  { expect: 'measure', shot: shot('clot-white-counter', 'clot 28 mm on a white counter', { surface: 'whiteCounter', object: clotRight(28, 75) }, 75) },
+  { expect: 'measure', shot: shot('ketchup-white-counter', 'ketchup blob 50 mm on a white counter', { surface: 'whiteCounter', object: { ...clotRight(50, 76), look: 'ketchup' } }, 76) },
+  { expect: 'either', shot: shot('pad-white-counter', 'winged pad, ketchup 15%, white counter', { surface: 'whiteCounter', object: realPad(0.15, 77, { look: 'ketchup', feather: 0.3 }) }, 77) },
+  { expect: 'either', shot: shot('pad-white-counter-blood', 'pad, blood 40%, white counter', { surface: 'whiteCounter', object: realPad(0.4, 78, { wings: false }) }, 78) },
 
   // Things that must not give a confident wrong answer.
   { expect: 'either', shot: shot('red-towel', 'clot 30 mm on a towel with a red stripe', { surface: 'redTowel', object: clotRight(30, 41) }, 41) },

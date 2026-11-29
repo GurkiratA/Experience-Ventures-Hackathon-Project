@@ -185,7 +185,11 @@ function bestCard(cands: MarkCandidate[], img: RgbaImage): CardFix | null {
               }
               error += fit
             }
-            if (error < (best?.error ?? Infinity)) best = { error, marks: ordered, toCard }
+            if (error >= (best?.error ?? Infinity)) continue
+            // Four mark-like specks can fit the layout loosely; a real card fits a real camera.
+            const toImage = invertHomography(toCard)
+            if (!toImage || !cameraCouldSee(toImage, img.width, img.height)) continue
+            best = { error, marks: ordered, toCard }
           }
         }
   if (!best) return null
@@ -207,6 +211,40 @@ function bestCard(cands: MarkCandidate[], img: RgbaImage): CardFix | null {
     white: paperWhite(img, toImage),
     pxPerMm: 1 / Math.sqrt(Math.abs(a * d - b * c)),
   }
+}
+
+/** Focal lengths tried, as a share of the photo's long side: ultra-wide to a 3x lens. */
+const FOCAL_SHARE = { min: 0.25, max: 3 }
+/** How far the card's two directions may miss square and equal, at the best focal length. */
+const CAMERA_TOLERANCE = 0.05
+/** How far the lens centre may sit from the photo's centre (a cropped photo), as a share of its long side. */
+const CENTRE_SHIFT = 0.1
+
+/**
+ * Whether a pinhole camera (square pixels, its centre near the photo's) could see the flat
+ * card this way: at some focal length the card's across and down directions come out at
+ * right angles and equally scaled. Real and generated views fit within 0.015; one wrong
+ * mark among the four missed by 0.085 (a fleck of carpet in a real photo, IMG_1257 at 1500 px).
+ */
+export function cameraCouldSee(toImage: Homography, w: number, h: number): boolean {
+  const [a, b, , d, e, , g, i] = toImage
+  const long = Math.max(w, h)
+  for (let sx = -CENTRE_SHIFT; sx <= CENTRE_SHIFT + 1e-9; sx += CENTRE_SHIFT / 2)
+    for (let sy = -CENTRE_SHIFT; sy <= CENTRE_SHIFT + 1e-9; sy += CENTRE_SHIFT / 2) {
+      // First two columns, with the lens centre moved to the origin.
+      const cx = w / 2 + sx * long
+      const cy = h / 2 + sy * long
+      const c1 = [a - cx * g, d - cy * g, g] as const
+      const c2 = [b - cx * i, e - cy * i, i] as const
+      for (let k = FOCAL_SHARE.min; k <= FOCAL_SHARE.max; k *= 1.02) {
+        const f = k * long
+        const n1 = Math.hypot(c1[0] / f, c1[1] / f, c1[2])
+        const n2 = Math.hypot(c2[0] / f, c2[1] / f, c2[2])
+        const cos = ((c1[0] * c2[0]) / (f * f) + (c1[1] * c2[1]) / (f * f) + c1[2] * c2[2]) / (n1 * n2)
+        if (Math.abs(cos) <= CAMERA_TOLERANCE && Math.abs(Math.log(n1 / n2)) <= CAMERA_TOLERANCE) return true
+      }
+    }
+  return false
 }
 
 /** Orders four points clockwise on screen; null when they do not make a convex shape. */

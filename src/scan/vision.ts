@@ -74,6 +74,40 @@ export function adaptiveDark(gray: Uint8Array, sat: Float64Array, w: number, h: 
   return out
 }
 
+/**
+ * Morphological opening with a square of side 2r + 1: keeps only the parts of a 0/1
+ * mask that a whole square fits inside. Clears specks and thin threads; solid areas stay.
+ */
+export function openMask(mask: Uint8Array, w: number, h: number, r: number): Uint8Array {
+  const W = w + 1
+  const full = integral(mask, w, h)
+  const core = new Uint8Array(w * h)
+  for (let y = 0; y < h; y++) {
+    const y0 = Math.max(0, y - r) * W
+    const y1 = Math.min(h, y + r + 1) * W
+    const rows = y1 / W - y0 / W
+    for (let x = 0; x < w; x++) {
+      if (!mask[y * w + x]) continue
+      const x0 = Math.max(0, x - r)
+      const x1 = Math.min(w, x + r + 1)
+      if (full[y1 + x1]! - full[y0 + x1]! - full[y1 + x0]! + full[y0 + x0]! === (x1 - x0) * rows) core[y * w + x] = 1
+    }
+  }
+  const grown = integral(core, w, h)
+  const out = new Uint8Array(w * h)
+  for (let y = 0; y < h; y++) {
+    const y0 = Math.max(0, y - r) * W
+    const y1 = Math.min(h, y + r + 1) * W
+    for (let x = 0; x < w; x++) {
+      if (!mask[y * w + x]) continue
+      const x0 = Math.max(0, x - r)
+      const x1 = Math.min(w, x + r + 1)
+      if (grown[y1 + x1]! - grown[y0 + x1]! - grown[y1 + x0]! + grown[y0 + x0]! > 0) out[y * w + x] = 1
+    }
+  }
+  return out
+}
+
 /** Connected regions of a mask. Labels start at 1; 0 is outside the mask. */
 export interface Labels {
   labels: Int32Array

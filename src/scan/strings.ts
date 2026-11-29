@@ -19,13 +19,20 @@ const padFill: Record<PadFill, string> = {
   soaked: 'soaked',
 }
 
+/** Why a photo was not measured, said as what to change. Six words at most. */
 const problem: Record<ScanProblem, string> = {
   'no-card': 'I can’t see the card',
   nothing: 'I can’t see a clot or pad',
   'cut-off': 'Part of it is cut off',
-  'on-white': 'Put it on something darker, not white',
+  'touches-card': 'Leave a gap beside the card',
+  'too-far': 'Move it closer to the card',
+  'pad-cut-off': 'Show the whole pad',
+  'pad-on-white': 'Choose the pad picture by hand',
   unclear: 'I can’t measure this',
 }
+
+/** Problems a retake is unlikely to fix: answering by hand comes first. */
+export const BY_HAND_FIRST: readonly ScanProblem[] = ['pad-on-white', 'unclear']
 
 export const scanStrings = {
   takeQuestion: 'Put the card beside it. Take a photo.',
