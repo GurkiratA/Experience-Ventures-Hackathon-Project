@@ -31,7 +31,7 @@ Follows the slide "Live demo 2 of 3 · Her circle".
 | Beat (time) | Press | Tap | Say | Helps | Criterion |
 |---|---|---|---|---|---|
 | 3 Gone quiet (13 s) | →; opens on Sam's phone | "I've checked on her"; then **N** (the dot): her nurse sees he checked on her | "Two days with no check-in, and Sam is texted automatically: no health details, just 'look in on her'. He taps that he did." | Partner, mother | Solution matching |
-| 4 Low mood (15 s) | →; opens on Nurse Priya | Maya's row reads "Low mood 4 days"; "Nudge her circle", Send; then **S** (the dot): it shows on Sam's phone | "She's checking in, but low four days running. Her nurse sees it and, because Maya said her nurse can text Sam, asks him to check on her. The nurse decides what it means." | Nurse, partner, mother | Solution matching, creativity |
+| 4 Low mood (15 s) | →; opens on Nurse Priya | Maya's row reads "Low mood 4 days"; "Ask Sam to check on her", Send (it reads "Texted Sam"); then **S** (the dot): it shows on Sam's phone | "She's checking in, but low four days running. Her nurse sees it and, because Maya said her nurse can text Sam, asks him to check on her. The nurse decides what it means." | Nurse, partner, mother | Solution matching, creativity |
 
 Back to the slides: "Her circle catches what she can't say. Now the person who decides: her nurse."
 
@@ -41,7 +41,7 @@ Follows the slide "Live demo 3 of 3 · Her nurse".
 
 | Beat (time) | Press | Tap | Say | Helps | Criterion |
 |---|---|---|---|---|---|
-| 5 Who first (15 s) | →; opens on Nurse Priya | Open Maya at the top of "Needs you now" | "Her nurse sees who needs her first: Maya's answers, her photo against the card, that she tapped call, and one next step. The nurse decides." | Nurse | Solution matching, presentation |
+| 5 Who first (15 s) | →; opens on Nurse Priya | Open Maya at the top of "Needs you now"; "Right now" shows bleeding needs her; her photo is just below, under "Her days" | "Her nurse sees who needs her first: Maya's answers, her photo against the card, that she tapped call, and one next step. The nurse decides." | Nurse | Solution matching, presentation |
 | 6 Ask (12 s) | →; opens on Maya's phone | Type a question, Send; click **Nurse Priya** in the bar (the dot): "Message her", type a reply, Send; click **Maya's phone**: it shows there | "Anything else goes to her own nurse, who answers her herself, not a search engine." | Mother, nurse | Presentation |
 | 7 Set-up (15 s) | →; opens on Nurse Priya | Fill her name, birth date, birth type and a partner's phone, "Add her", finish on "Ready" | "And it all starts at discharge: one short form, a QR code for her phone, nothing to install. Under a minute." | Nurse, mother | Feasibility |
 
@@ -62,7 +62,7 @@ Real, running in the browser:
 - The daily check-in and the bleeding, headache and incision checks, decided by fixed rules in code.
 - Measuring a clot or pad from a photo taken beside the printed card, on the phone; she confirms or changes the value.
 - The printed card (`card/bleeding-card-letter.pdf`), real-size outlines.
-- Live sync between the three views, the nurse's list sorted by urgency, the circle nudges (automatic after two quiet days, or the nurse's "Nudge her circle").
+- Live sync between the three views, the nurse's list sorted by urgency, the circle nudges (automatic after two quiet days, or the nurse's "Ask Sam to check on her").
 
 Stand-ins:
 - Texts to Sam and the nurse's messages: shown in the app, nothing is sent.
@@ -95,7 +95,7 @@ If it does not connect:
 - Anything odd: **R** twice, then the number of the beat you were on (her live answers are then replaced by the beat's script).
 - The stage shows the wrong screen: **Esc** for the beat's first screen, or press the screen's name in the bar. **A** shows all three at once.
 - Late in the day Maya's home says "Check-in overdue" instead of due (it follows the real clock). Start works the same; say "her check-in is due".
-- On the nurse, Messages and Her circle are folded; the panel scrolls a little below "Her week" at projector size.
+- On the nurse, the top of the panel (right now, what happened, next step) fits at projector size; "Her days" and Messages are a short scroll below (Messages moves up while her question waits).
 
 ## Honest answers for questions
 

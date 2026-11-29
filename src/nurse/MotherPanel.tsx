@@ -4,11 +4,11 @@ import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from 
 import { useLocation } from 'react-router'
 import { circleOf, dayFor, unansweredMessageFor } from '@/data'
 import { StatusChip } from '@/ui'
-import { CirclePanel } from './CirclePanel'
+import { Areas } from './Areas'
 import { HerWeek } from './HerWeek'
 import { NextStep } from './NextStep'
 import { NurseMessages } from './NurseMessages'
-import { latestActionToday, nextStepFor, quietRunNudges, whatHappened, type NurseRow } from './nurseView'
+import { areasFor, historyOf, latestActionToday, nextStepFor, quietRunNudges, reportsOn, whatHappened, type NurseRow } from './nurseView'
 import { nurseStrings as t } from './strings'
 import type { NurseQueue } from './useNurseQueue'
 import { WhatHappened } from './WhatHappened'
@@ -19,9 +19,10 @@ export interface MotherPanelProps {
 }
 
 /**
- * One mother, opened beside the list. The top answers "what happened" and "what do I do":
- * her name and set-up chips, what she reported, and the one next step. Below: her week,
- * the messages with her, and her circle.
+ * One mother, opened beside the list, around four questions. The top fits the stage without
+ * scrolling: what is wrong and what is okay right now (her areas), what has been going on (facts
+ * with how long they have lasted), and the one next step. Below: her days, to dig into, and the
+ * messages with her (above her days while a question waits or a reply is being written).
  */
 export function MotherPanel({ data, row }: MotherPanelProps) {
   const { snapshot, today, nurse } = data
@@ -36,24 +37,44 @@ export function MotherPanel({ data, row }: MotherPanelProps) {
   }, [focusPanel, location.key])
 
   const members = circleOf(snapshot, mother.id)
-  const items = whatHappened({ row, checkIns: snapshot.checkIns, reports: snapshot.reports, messages: snapshot.messages, circle: members, today })
+  const items = whatHappened({ row, checkIns: snapshot.checkIns, messages: snapshot.messages, circle: members, today })
+  const lastCheckIn = [...historyOf(snapshot.checkIns, mother.id)].reverse().find((c) => c.answeredAt)
+  const areaReports = lastCheckIn ? [...reportsOn(snapshot.reports, mother.id, lastCheckIn.date), ...row.openReports] : row.openReports
+  const areas = areasFor({ checkIn: lastCheckIn, reports: [...new Set(areaReports)], lowRun: row.entry.flags.includes('low-run') })
   const latest = latestActionToday(snapshot.nurseActions, mother.id, today)
   const circleTexted = quietRunNudges(row.entry, snapshot.checkIns, snapshot.messages, today).length > 0
 
-  // Messages: one reply box for the whole panel. "Message her" opens it and asks for focus;
-  // a new question from her opens it (set during render, not in an effect); it never closes by itself.
+  // Messages: one reply box for the whole panel. It moves up above her days while her question
+  // waits or once "Message her" is pressed (set during render, not in an effect), and stays there.
   const waitingId = unansweredMessageFor(snapshot, mother.id)?.id
-  const [messagesOpen, setMessagesOpen] = useState(waitingId !== undefined)
+  const [messagesUp, setMessagesUp] = useState(waitingId !== undefined)
   const [seenWaitingId, setSeenWaitingId] = useState(waitingId)
   const [focusReply, setFocusReply] = useState(0)
   if (waitingId !== seenWaitingId) {
     setSeenWaitingId(waitingId)
-    if (waitingId) setMessagesOpen(true)
+    if (waitingId) setMessagesUp(true)
   }
   const openReply = () => {
-    setMessagesOpen(true)
+    setMessagesUp(true)
     setFocusReply((n) => n + 1)
   }
+
+  const messages = nurse && (
+    <NurseMessages key="messages" mother={mother} nurse={nurse} today={today} reportIds={row.openReports.map((r) => r.id)} focusRequest={focusReply} />
+  )
+  const days = (
+    <HerWeek
+      key="days"
+      mother={mother}
+      today={today}
+      checkIns={snapshot.checkIns}
+      reports={snapshot.reports}
+      actions={snapshot.nurseActions}
+      nurses={snapshot.nurses}
+      messages={snapshot.messages}
+      circle={members}
+    />
+  )
 
   const backToList = (e: KeyboardEvent) => {
     if (e.key !== 'Escape' || e.defaultPrevented) return
@@ -65,7 +86,7 @@ export function MotherPanel({ data, row }: MotherPanelProps) {
       <a href="#nurse-list" className="sr-only focus:not-sr-only focus:m-3 focus:self-start focus:rounded-button focus:bg-card focus:px-3 focus:py-2">
         {t.backToList}
       </a>
-      <header className="flex flex-col gap-1.5 px-5 pt-4 pb-3">
+      <header className="flex flex-col gap-1 px-5 pt-4 pb-3">
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <h2 id="nurse-mother-heading" ref={headingRef} tabIndex={-1} className="font-heading text-title focus-visible:outline-none">
             {mother.name}
@@ -97,7 +118,8 @@ export function MotherPanel({ data, row }: MotherPanelProps) {
       </header>
 
       <div className="flex flex-col gap-3 px-5 pb-5">
-        <WhatHappened items={items} mother={mother} today={today} actions={snapshot.nurseActions} nurses={snapshot.nurses} />
+        <Areas mother={mother} today={today} areas={areas} checkIn={lastCheckIn} />
+        <WhatHappened items={items} mother={mother} today={today} />
         {nurse && (
           <NextStep
             key={mother.id}
@@ -106,23 +128,13 @@ export function MotherPanel({ data, row }: MotherPanelProps) {
             step={nextStepFor(row, circleTexted, members.some((m) => m.consent.canBeAskedToHelp))}
             openReports={row.openReports}
             members={members}
+            messages={snapshot.messages}
             latest={latest}
             onMessage={openReply}
           />
         )}
-        <HerWeek mother={mother} today={today} checkIns={snapshot.checkIns} reports={snapshot.reports} actions={snapshot.nurseActions} nurses={snapshot.nurses} />
-        {nurse && (
-          <NurseMessages
-            mother={mother}
-            nurse={nurse}
-            today={today}
-            reportIds={row.openReports.map((r) => r.id)}
-            open={messagesOpen}
-            onToggle={() => setMessagesOpen((v) => !v)}
-            focusRequest={focusReply}
-          />
-        )}
-        <CirclePanel motherId={mother.id} today={today} members={members} messages={snapshot.messages} />
+        {/* Keyed siblings: moving Messages up keeps the same box (and a half-written reply). */}
+        {messagesUp ? [messages, days] : [days, messages]}
       </div>
     </article>
   )

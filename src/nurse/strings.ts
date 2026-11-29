@@ -1,5 +1,5 @@
-import type { BirthType, CheckInStatus, CircleRelationship, NurseActionKind, RuleOutcome, StatusTone, WatchItem } from '@/domain'
-import type { ListGroup, StepKind } from './nurseView'
+import type { BirthType, CheckInStatus, NurseActionKind, RuleOutcome, StatusTone, WatchItem } from '@/domain'
+import type { Area, AreaLevel, ListGroup, StepKind } from './nurseView'
 
 export type CallOutcome = 'reached' | 'no-answer'
 export type VisitPlace = 'home' | 'clinic'
@@ -66,7 +66,6 @@ export const nurseStrings = {
     setUpToday: 'Set up today',
     fineToday: 'Fine today',
     reportFallback: (kind: string, outcome: string) => `${kind}: ${outcome}`,
-    done: (what: string, time: string) => `${what}, ${time}`,
     new: 'New',
     /** Read after "New" by screen readers. */
     newDetail: 'since you opened this screen',
@@ -99,6 +98,22 @@ export const nurseStrings = {
     watchLabel: 'Set-up notes',
   },
 
+  /** "Right now": her areas, each okay, watch or needs you. */
+  areas: {
+    heading: 'Right now',
+    fromDay: (day: number) => `Last check-in, day ${day}`,
+    name: {
+      mood: 'Mood',
+      bleeding: 'Bleeding',
+      pain: 'Pain or headache',
+      incision: 'Incision',
+      fever: 'Fever',
+      'right-now': 'Right now',
+    } satisfies Record<Area, string>,
+    level: { okay: 'Okay', watch: 'Watch', 'needs-you': 'Needs you' } satisfies Record<AreaLevel, string>,
+    noCheckIn: 'No check-in yet',
+  },
+
   happened: {
     heading: 'What happened',
     why: 'Why this is flagged',
@@ -110,14 +125,14 @@ export const nurseStrings = {
     callTapped: (time: string) => `Tapped call ${time}`,
     answered: (what: string, time: string) => `${what} ${time}`,
     asked: 'She asked',
-    lowRun: (n: number) => `Low mood ${n} days`,
-    lowRunRule: (n: number) => `${n} low check-ins in a row ("not sure" or "not fine") are flagged for you.`,
+    lowRun: (n: number) => `Low mood, ${n} days in a row`,
     quiet: (days: number) => `No check-in for ${days} days`,
-    quietRule: (n: number) => `${n} missed check-ins in a row are flagged, and people she chose are texted.`,
+    days: (from: number, to: number) => (from === to ? `Day ${to}` : `Days ${from} to ${to}`),
     lastCheckIn: (status: string, when: string) => `Last: ${status}, ${when}`,
     texted: (names: string) => `Texted ${names}`,
     checked: (names: string) => `${names} checked on her`,
     todaysCheckIn: "Today's check-in",
+    checkIn: 'Check-in',
     /** Screen-reader names for her check-in answers, shown as icons. */
     answers: 'Her answers',
     question: {
@@ -128,9 +143,6 @@ export const nurseStrings = {
       fever: 'Fever',
       rightNow: 'Right now',
     },
-    nothing: 'Nothing new',
-    nothingLast: (status: string, when: string) => `Last check-in: ${status}, ${when}`,
-    teamRouting: 'Team routing, not clinical',
     bleeding: {
       clot: 'Clot',
       pad: 'Pad',
@@ -157,7 +169,7 @@ export const nurseStrings = {
     messaged: 'Messaged her',
     'booked-visit': 'Booked a visit',
     'sent-in': 'Sent her in',
-    'nudged-circle': 'Nudged her circle',
+    'nudged-circle': 'Texted her circle',
     reviewed: 'Reviewed',
   } satisfies Record<NurseActionKind, string>,
 
@@ -167,10 +179,16 @@ export const nurseStrings = {
     button: {
       call: 'Call her',
       message: 'Message her',
-      nudge: 'Nudge her circle',
+      nudge: 'Ask her circle to check on her',
       visit: 'Book a visit',
       'send-in': 'Send her in',
     } satisfies Record<StepKind, string>,
+    /** The ask, named with the people she lets her nurse text. */
+    ask: (names: string) => `Ask ${names} to check on her`,
+    texted: (names: string) => `Texted ${names}`,
+    /** What is done, under the buttons: "Texted Sam, 9:39 a.m.", "Sam checked on her, 9:45 a.m.". */
+    doneAt: (what: string, time: string) => `${what}, ${time}`,
+    checked: (name: string, time: string) => `${name} checked on her, ${time}`,
     done: 'Done',
     send: 'Send',
     cancel: 'Cancel',
@@ -211,16 +229,20 @@ export const nurseStrings = {
     },
   },
 
-  week: {
-    heading: 'Her week',
+  days: {
+    heading: 'Her days',
+    earlier: 'Earlier',
+    later: 'Later',
+    title: (day: number) => `Day ${day}`,
     today: 'Today',
-    day: (day: number) => `Day ${day}`,
-    dayLabel: (day: number, status: string) => `Day ${day}: ${status}`,
-    notHome: 'Not home yet',
-    openToday: 'Not yet',
-    noCheckIn: 'No check-in yet',
-    all: 'All days',
-    hideAll: 'Hide days',
+    noCheckIn: 'No check-in',
+    hospital: 'In hospital',
+    openToday: 'Not answered yet',
+    reports: 'Reports',
+    more: (n: number) => `${n} more`,
+    fewer: 'Fewer',
+    texted: (names: string, time: string) => `Texted ${names} · ${time}`,
+    checked: (name: string, time: string) => `${name} checked on her · ${time}`,
   },
 
   messages: {
@@ -233,35 +255,15 @@ export const nurseStrings = {
     quickReplies: ["I'll call you shortly.", 'Thanks, I read this.', 'Please do your check-in today.'],
     error: (message: string) => `Not sent. ${message}`,
     notRecorded: (message: string) => `Sent, but not marked done. ${message}`,
-    count: (n: number) => (n === 1 ? '1 message' : `${n} messages`),
-  },
-
-  circle: {
-    heading: 'Her circle',
-    people: (n: number) => (n === 1 ? '1 person' : `${n} people`),
-    relationship: {
-      partner: 'Partner',
-      parent: 'Parent',
-      friend: 'Friend',
-      volunteer: 'Volunteer',
-      other: 'Circle',
-    } satisfies Record<CircleRelationship, string>,
-    checked: (time: string) => `Checked on her ${time}`,
-    texted: (time: string) => `Texted ${time}`,
-    notTexted: 'Not texted',
-    noNurseTexts: 'No nurse texts',
+    empty: 'No messages yet',
   },
 
   history: {
-    heading: 'Since birth',
-    legend: 'Key',
-    week: (w: number) => `Week ${w}`,
     hospital: 'In hospital',
     openToday: 'Today, not answered yet',
     noRecord: 'No record',
     report: (kind: string, outcome: string) => `${kind}: ${outcome}`,
     cell: (day: number, parts: string) => `Day ${day}: ${parts}`,
-    log: 'Done',
     logLine: (what: string, who: string, when: string) => `${what} · ${who} · ${when}`,
   },
 

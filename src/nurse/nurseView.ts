@@ -1,7 +1,7 @@
 /**
  * Pure read helpers for the nurse screen: the three list groups and each row's words,
- * what happened to one mother, the next step for her, her week and history, and
- * live-change detection. No React, no clock: every "now" is passed in from the demo clock.
+ * one mother's areas right now, what has been going on, the next step for her, her days,
+ * and live-change detection. No React, no clock: every "now" is passed in from the demo clock.
  */
 import type {
   BleedingAnswers,
@@ -14,6 +14,7 @@ import type {
   IsoDate,
   IsoDateTime,
   Mother,
+  RuleOutcome,
   RuleReason,
   NurseAction,
   NurseActionKind,
@@ -29,7 +30,6 @@ import {
   BLEEDING_RULES,
   BLEEDING_THRESHOLDS,
   QUEUE_RANKS,
-  CHECK_IN_ROUTING,
   CHECK_IN_RULES,
   HEADACHE_RULES,
   INCISION_RULES,
@@ -76,16 +76,22 @@ export function openReportsOf(reports: readonly Report[], actions: readonly Nurs
     .sort((a, b) => OUTCOME_ORDER[a.result.outcome] - OUTCOME_ORDER[b.result.outcome] || b.submittedAt.localeCompare(a.submittedAt))
 }
 
-/**
- * Reports for "what happened": every open one first, then any answered since
- * yesterday, so a report the nurse just acted on stays in view.
- */
-export function reportsToShow(reports: readonly Report[], open: readonly Report[], motherId: string, today: IsoDate): Report[] {
-  const openIds = new Set(open.map((r) => r.id))
-  const recent = reports
-    .filter((r) => r.motherId === motherId && !openIds.has(r.id) && daysBetween(toIsoDate(new Date(r.submittedAt)), today) <= 1)
-    .sort((a, b) => b.submittedAt.localeCompare(a.submittedAt))
-  return [...open, ...recent]
+/** All her reports, newest first, for "Her days". */
+export function recentReportsOf(reports: readonly Report[], motherId: string): Report[] {
+  return reports.filter((r) => r.motherId === motherId).sort((a, b) => b.submittedAt.localeCompare(a.submittedAt))
+}
+
+/** Her reports sent on one day, oldest first. */
+export function reportsOn(reports: readonly Report[], motherId: string, date: IsoDate): Report[] {
+  return reports
+    .filter((r) => r.motherId === motherId && toIsoDate(new Date(r.submittedAt)) === date)
+    .sort((a, b) => a.submittedAt.localeCompare(b.submittedAt))
+}
+
+/** "Texted Sam" for a nudge, "Called her: No answer" for the rest: what a nurse did, in her words. */
+export function actionWords(action: Pick<NurseAction, 'kind' | 'note'>): string {
+  if (action.kind === 'nudged-circle') return action.note ? t.step.texted(action.note) : t.done['nudged-circle']
+  return action.note ? `${t.done[action.kind]}: ${action.note}` : t.done[action.kind]
 }
 
 /** The latest action answering a report, if any. */
@@ -173,7 +179,7 @@ export function buildLists(input: ListInput): NurseLists {
   return lists
 }
 
-const CHECK_IN_RULE_OUTCOME = new Map<string, string>(Object.values(CHECK_IN_RULES).map((r) => [r.ruleId, r.outcome]))
+const CHECK_IN_RULE_OUTCOME = new Map<string, RuleOutcome>(Object.values(CHECK_IN_RULES).map((r) => [r.ruleId, r.outcome]))
 
 /** The reasons in a check-in's result that came from her check-in answers, not from a single check folded in. */
 export function checkInOwnReasons(checkIn: CheckIn): RuleReason[] {
@@ -224,7 +230,9 @@ export function rowFor(entry: QueueEntry, input: Omit<ListInput, 'queue'>): Nurs
     }
   }
   if (done) {
-    return { entry, group: 'today', word, reason: t.row.done(t.done[done.kind], formatTimeOfDay(done.at)), openReports, unanswered, done }
+    // Six words or fewer: "Texted Sam", "Called her", not the visit's full slot.
+    const reason = done.kind === 'nudged-circle' ? actionWords(done) : t.done[done.kind]
+    return { entry, group: 'today', word, reason, openReports, unanswered, done }
   }
   const look = reasons.find((r) => LOOK_REASONS.includes(r))
   if (look) {
@@ -336,13 +344,14 @@ export interface NextStep {
 }
 
 /**
- * A fixed mapping from what happened to the one recommended step:
- * contact now or call 911 → call her; gone quiet → nudge her circle, or call her once her
- * circle has already been texted during this quiet run (nudging stays a second choice);
- * a low run → message her, with nudging her circle offered next when she lets her nurse text someone;
- * anything else on the list (not sure, not fine, a question) → message her.
- * Nothing open → no step. `circleTexted` comes from `quietRunNudges`; `canNudge`: someone in her
- * circle can be texted by her nurse.
+ * A fixed mapping from what happened to the one recommended step (team draft, not from the
+ * published sheet; it only orders buttons, it never changes an outcome):
+ * contact now or call 911 → call her; gone quiet → ask her circle, or call her once her
+ * circle has already been texted during this quiet run (asking stays a second choice);
+ * a low run she lets her nurse text someone about → ask that person to check on her;
+ * anything else on the list (not sure, not fine, a question) → message her, with asking her
+ * circle offered next when she allows it. Nothing open → no step. `circleTexted` comes from
+ * `quietRunNudges`; `canNudge`: someone in her circle can be texted by her nurse.
  */
 export function nextStepFor(
   row: Pick<NurseRow, 'group' | 'entry' | 'openReports' | 'done'>,
@@ -355,9 +364,26 @@ export function nextStepFor(
     return circleTexted ? { primary: 'call', secondary: ['nudge', 'message'] } : { primary: 'nudge', secondary: ['call', 'message'] }
   }
   if (canNudge && row.entry.flags.includes('low-run') && row.openReports.length === 0) {
-    return { primary: 'message', secondary: ['nudge', 'call'] }
+    return { primary: 'nudge', secondary: ['message', 'call'] }
   }
-  return { primary: 'message', secondary: ['call', 'visit'] }
+  return { primary: 'message', secondary: ['call', canNudge ? 'nudge' : 'visit'] }
+}
+
+/**
+ * Her nurse's latest text to her circle and who has checked on her since:
+ * "Texted Sam, 9:39 a.m.", then "Sam checked on her, 9:45 a.m.". Names only, no health details.
+ */
+export function nudgeStatus(
+  action: Pick<NurseAction, 'kind' | 'at' | 'note' | 'motherId'>,
+  messages: readonly CircleMessage[],
+  circle: readonly CircleMember[],
+): { texted: string; checked: { name: string; at: IsoDateTime }[] } | undefined {
+  if (action.kind !== 'nudged-circle') return undefined
+  const sent = messages.filter((m) => m.motherId === action.motherId && m.reason === 'nurse-nudge' && m.at >= action.at)
+  const nameOf = (id: string) => circle.find((c) => c.id === id)?.name ?? id
+  const texted = action.note ?? sent.map((m) => nameOf(m.memberId)).join(', ')
+  const checked = sent.flatMap((m) => (m.acknowledgedAt ? [{ name: nameOf(m.memberId), at: m.acknowledgedAt }] : []))
+  return { texted, checked }
 }
 
 /**
@@ -379,7 +405,7 @@ export function quietRunNudges(
 // ---------------------------------------------------------------- what happened
 
 export type HappenedItem =
-  | { kind: 'report'; key: string; report: Report; open: boolean }
+  | { kind: 'report'; key: string; report: Report }
   | { kind: 'message'; key: string; message: NurseMessage }
   | { kind: 'low-run'; key: string; checkIns: CheckIn[] }
   | {
@@ -393,31 +419,27 @@ export type HappenedItem =
       checked: string[]
     }
   | { kind: 'check-in'; key: string; checkIn: CheckIn }
-  | { kind: 'nothing'; key: string; lastAnswered?: CheckIn }
 
 export interface HappenedInput {
   row: Pick<NurseRow, 'entry' | 'openReports' | 'unanswered'>
   checkIns: readonly CheckIn[]
-  reports: readonly Report[]
   messages: readonly CircleMessage[]
   circle: readonly CircleMember[]
   today: IsoDate
 }
 
-/** At most this many things in "what happened", most urgent first. */
-export const HAPPENED_MAX = 3
-
 /**
- * What she reported, in the order the nurse needs it: open reports, a question waiting,
- * a low run, gone quiet, today's check-in; reports answered since yesterday fill the rest.
- * With nothing at all, one "nothing new" item with her last check-in.
+ * What has been going on, in the order the nurse needs it, each thing as one line: an urgent
+ * check-in, open reports, a question waiting, a low run, gone quiet. Nothing is cut: every line
+ * is short, and the detail of each day is in "Her days". Today's answers are in "Right now",
+ * so a low check-in on its own adds no line here. Empty when nothing is going on.
  */
-export function whatHappened({ row, checkIns, reports, messages, circle, today }: HappenedInput): HappenedItem[] {
+export function whatHappened({ row, checkIns, messages, circle, today }: HappenedInput): HappenedItem[] {
   const { entry, openReports, unanswered } = row
   const id = entry.mother.id
   const history = historyOf(checkIns, id)
   const lastAnswered = [...history].reverse().find((c) => c.answeredAt)
-  const items: HappenedItem[] = openReports.map((report) => ({ kind: 'report' as const, key: report.id, report, open: true }))
+  const items: HappenedItem[] = openReports.map((report) => ({ kind: 'report' as const, key: report.id, report }))
   if (unanswered) items.push({ kind: 'message', key: unanswered.id, message: unanswered })
   const lowRun = entry.flags.includes('low-run') ? lowRunCheckIns(history) : []
   if (lowRun.length > 0) items.push({ kind: 'low-run', key: 'low-run', checkIns: lowRun })
@@ -430,20 +452,10 @@ export function whatHappened({ row, checkIns, reports, messages, circle, today }
     }
     items.push({ kind: 'quiet', key: 'quiet', days, lastAnswered, texted: namesOf(nudges), checked: namesOf(nudges.filter((m) => m.acknowledgedAt)) })
   }
-  // Today's check-in: always when she answered the guided questions (her answers show as icons),
-  // else when it was low and not already in the low run. First when its own answers met an urgent line.
-  const t0 = entry.today
-  const todayLow = t0 && (t0.status === 'not-fine' || t0.status === 'not-sure')
-  if (t0?.answeredAt && (t0.answers || (todayLow && !lowRun.some((c) => c.id === t0.id)))) {
-    const item: HappenedItem = { kind: 'check-in', key: 'check-in', checkIn: t0 }
-    if (urgentCheckIn(t0, undefined)) items.unshift(item)
-    else items.push(item)
-  }
-  for (const report of reportsToShow(reports, openReports, id, today)) {
-    if (!items.some((i) => i.key === report.id)) items.push({ kind: 'report', key: report.id, report, open: false })
-  }
-  if (items.length === 0) items.push({ kind: 'nothing', key: 'nothing', lastAnswered })
-  return items.slice(0, HAPPENED_MAX)
+  // Today's check-in, first, when its own answers met an urgent line.
+  const urgent = urgentCheckIn(entry.today, undefined)
+  if (urgent) items.unshift({ kind: 'check-in', key: 'check-in', checkIn: urgent.checkIn })
+  return items
 }
 
 /** The check-ins in her current low run, oldest first (missed days skipped, as the rule does). */
@@ -456,14 +468,7 @@ export function lowRunCheckIns(history: readonly CheckIn[]): CheckIn[] {
     .slice(-lowRun)
 }
 
-/** The routing lines behind a pattern flag ("Why this is flagged"). */
-export const PATTERN_RULES = {
-  lowRun: CHECK_IN_ROUTING.lowInARowToNote,
-  quiet: CHECK_IN_ROUTING.missedInARowToNudge,
-  sourceId: CHECK_IN_ROUTING.sourceId,
-} as const
-
-// ---------------------------------------------------------------- her week
+// ---------------------------------------------------------------- right now
 
 export function toneOfCheckIn(status: CheckIn['status']): StatusTone {
   switch (status) {
@@ -478,39 +483,78 @@ export function toneOfCheckIn(status: CheckIn['status']): StatusTone {
   }
 }
 
-/** The last 7 days for her week: a tone per day, or null before she was home and for today not yet answered. */
-export function lastSevenDays(mother: Mother, history: readonly CheckIn[], today: IsoDate): { date: IsoDate; day: number; tone: StatusTone | null }[] {
-  return Array.from({ length: 7 }, (_, i) => {
-    const date = addDays(today, i - 6)
-    const day = daysBetween(mother.birthDate, date)
-    if (date < mother.dischargeDate || day < 0) return { date, day, tone: null }
-    const c = history.find((h) => h.date === date)
-    if (!c) return { date, day, tone: date === today ? null : 'missed' }
-    return { date, day, tone: toneOfCheckIn(c.status) }
+/** Her areas in "Right now", in the order she is asked about them. */
+export const AREAS = ['mood', 'bleeding', 'pain', 'incision', 'fever', 'right-now'] as const
+export type Area = (typeof AREAS)[number]
+export type AreaLevel = 'okay' | 'watch' | 'needs-you'
+export interface AreaStatus {
+  area: Area
+  level: AreaLevel
+}
+
+/** The shared status dots: red ("urgent") only where a rule returned contact now or call 911. */
+export const AREA_TONE: Record<AreaLevel, StatusTone> = { okay: 'okay', watch: 'not-sure', 'needs-you': 'urgent' }
+
+/*
+ * TEAM DRAFT, not from the published warning-sign sheet: how her answers and reports are grouped
+ * into areas for "Right now". It only regroups what she answered and what the rules already
+ * returned; it never changes an outcome, the list or her phone.
+ * - Needs you: a rule returned contact now or call 911 for that area.
+ * - Watch: a rule returned not sure, or she gave anything but the everyday answer (low or worried,
+ *   heavier bleeding, new pain, incision looks off, fever not "no"), or her mood has a low run.
+ * - Okay: otherwise. A single check (bleeding, headache, incision) decides its area over her answer.
+ */
+const RULE_AREA: Record<string, Area> = {
+  [CHECK_IN_RULES.verySadOrAnxious.ruleId]: 'mood',
+  [CHECK_IN_RULES.lowOrWorried.ruleId]: 'mood',
+  [CHECK_IN_RULES.strongBellyPain.ruleId]: 'pain',
+  [CHECK_IN_RULES.fever.ruleId]: 'fever',
+  [CHECK_IN_RULES.chillsOrUnwell.ruleId]: 'fever',
+  [CHECK_IN_RULES.feverNotSure.ruleId]: 'fever',
+  [CHECK_IN_RULES.feelUnsafe.ruleId]: 'right-now',
+  [CHECK_IN_RULES.chestPain.ruleId]: 'right-now',
+  [CHECK_IN_RULES.hardToBreathe.ruleId]: 'right-now',
+  [CHECK_IN_RULES.thoughtsOfHarm.ruleId]: 'right-now',
+}
+const REPORT_AREA: Record<string, Area> = { bleeding: 'bleeding', headache: 'pain', incision: 'incision' }
+const LEVEL_RANK: Record<AreaLevel, number> = { okay: 0, watch: 1, 'needs-you': 2 }
+const levelOf = (outcome: RuleOutcome): AreaLevel => (outcome === 'okay' ? 'okay' : outcome === 'not-sure' ? 'watch' : 'needs-you')
+
+/**
+ * "Right now": each area she was asked about (or sent a check for) as okay, watch or needs you,
+ * from one check-in's answers and the reports given with it. Empty when there is nothing to show.
+ */
+export function areasFor({ checkIn, reports, lowRun }: { checkIn?: CheckIn; reports: readonly Report[]; lowRun: boolean }): AreaStatus[] {
+  const levels = new Map<Area, AreaLevel>()
+  const raise = (area: Area, level: AreaLevel) => {
+    const now = levels.get(area)
+    if (!now || LEVEL_RANK[level] > LEVEL_RANK[now]) levels.set(area, level)
+  }
+  const checked = new Set(reports.map((r) => REPORT_AREA[r.kind]).filter(Boolean))
+  for (const r of reports) {
+    const area = REPORT_AREA[r.kind]
+    if (area) raise(area, levelOf(r.result.outcome))
+  }
+  const a = checkIn?.answers
+  if (a) {
+    const answer = (area: Area, everyday: boolean) => !checked.has(area) && raise(area, everyday ? 'okay' : 'watch')
+    answer('mood', a.feeling === 'good')
+    if (a.bleeding) answer('bleeding', a.bleeding !== 'heavier')
+    if (a.pain) answer('pain', a.pain === 'none')
+    if (a.incision) answer('incision', a.incision === 'fine')
+    if (a.fever) answer('fever', a.fever === 'no')
+    if (a.rightNow && a.rightNow !== 'none') raise('right-now', 'needs-you')
+  }
+  for (const r of checkIn ? checkInOwnReasons(checkIn) : []) {
+    const area = RULE_AREA[r.ruleId]
+    const outcome = CHECK_IN_RULE_OUTCOME.get(r.ruleId)
+    if (area && outcome) raise(area, levelOf(outcome))
+  }
+  if (lowRun) raise('mood', 'watch')
+  return AREAS.flatMap((area) => {
+    const level = levels.get(area)
+    return level ? [{ area, level }] : []
   })
-}
-
-// ---------------------------------------------------------------- her circle
-
-export interface CircleRow {
-  member: CircleMember
-  /** Her nurse may text this person. */
-  canNudge: boolean
-  /** The newest nudge to this person, if any. */
-  latest?: CircleMessage
-}
-
-/** Who is in her circle, whether her nurse may text them, and their newest nudge. No health details. */
-export function circleRows(members: readonly CircleMember[], messages: readonly CircleMessage[], motherId: string): CircleRow[] {
-  return members
-    .filter((m) => m.motherId === motherId)
-    .map((member) => ({
-      member,
-      canNudge: member.consent.canBeAskedToHelp,
-      latest: messages
-        .filter((m) => m.memberId === member.id && isNudge(m))
-        .sort((a, b) => b.at.localeCompare(a.at))[0],
-    }))
 }
 
 // ---------------------------------------------------------------- live changes
@@ -573,7 +617,7 @@ export function announcementFor(changes: readonly RowChange[]): string {
     .join(' ')
 }
 
-// ---------------------------------------------------------------- history since birth
+// ---------------------------------------------------------------- her days
 
 export type HistoryState = 'hospital' | 'check-in' | 'open-today' | 'no-record'
 
@@ -586,23 +630,36 @@ export interface HistoryCell {
   isToday: boolean
 }
 
-/** Her days since birth (day 1 to today) in weeks of 7: week 1 is days 1 to 7, as on her week bar. */
-export function historySinceBirth(mother: Mother, today: IsoDate, checkIns: readonly CheckIn[], reports: readonly Report[]): HistoryCell[][] {
-  const lastDay = Math.max(1, daysBetween(mother.birthDate, today))
-  const cells: HistoryCell[] = []
-  for (let day = 1; day <= lastDay; day++) {
-    const date = addDays(mother.birthDate, day)
-    const checkIn = checkIns.find((c) => c.motherId === mother.id && c.date === date)
-    const dayReports = reports
-      .filter((r) => r.motherId === mother.id && toIsoDate(new Date(r.submittedAt)) === date)
-      .sort((a, b) => a.submittedAt.localeCompare(b.submittedAt))
-    const isToday = date === today
-    const state: HistoryState = checkIn ? 'check-in' : date < mother.dischargeDate ? 'hospital' : isToday ? 'open-today' : 'no-record'
-    cells.push({ day, date, state, checkIn, reports: dayReports, isToday })
-  }
-  const weeks: HistoryCell[][] = []
-  for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7))
-  return weeks
+/** Days in one strip of "Her days": a week. */
+export const STRIP_DAYS = 7
+
+/** One of her days: her check-in, her reports, and whether she was home yet. */
+export function dayCell(mother: Mother, date: IsoDate, today: IsoDate, checkIns: readonly CheckIn[], reports: readonly Report[]): HistoryCell {
+  const checkIn = checkIns.find((c) => c.motherId === mother.id && c.date === date)
+  const isToday = date === today
+  const state: HistoryState = checkIn ? 'check-in' : date < mother.dischargeDate ? 'hospital' : isToday ? 'open-today' : 'no-record'
+  return { day: daysBetween(mother.birthDate, date), date, state, checkIn, reports: reportsOn(reports, mother.id, date), isToday }
+}
+
+/**
+ * One week of her days, oldest first: `page` 0 ends today, page 1 is the week before, and so on.
+ * Days before day 1 are left out, so her first week can be shorter.
+ */
+export function daysStrip(mother: Mother, today: IsoDate, checkIns: readonly CheckIn[], reports: readonly Report[], page = 0): HistoryCell[] {
+  const end = addDays(today, -STRIP_DAYS * page)
+  return Array.from({ length: STRIP_DAYS }, (_, i) => addDays(end, i - (STRIP_DAYS - 1)))
+    .filter((date) => daysBetween(mother.birthDate, date) >= 1)
+    .map((date) => dayCell(mother, date, today, checkIns, reports))
+}
+
+/** How many weeks back "Earlier" can go: the oldest page still holds day 1. */
+export function lastPage(mother: Mother, today: IsoDate): number {
+  return Math.max(0, Math.floor((daysBetween(mother.birthDate, today) - 1) / STRIP_DAYS))
+}
+
+/** The page whose strip shows `date`. */
+export function pageOf(date: IsoDate, today: IsoDate): number {
+  return Math.max(0, Math.floor(daysBetween(date, today) / STRIP_DAYS))
 }
 
 /** Screen-reader words for one day ("Day 5: Not sure. Headache check: Not sure."). */

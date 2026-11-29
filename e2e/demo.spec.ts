@@ -91,20 +91,21 @@ test('the seven beats of the demo run end to end on the projector stage, in its 
   await expect(quiet.getByText('Sam checked on her', { exact: true })).toBeVisible()
   const quietStep = nurse.getByRole('region', { name: 'Next step' })
   await expect(quietStep.getByRole('button').first()).toHaveText('Call her')
-  await expect(quietStep.getByRole('button', { name: 'Nudge her circle' })).toBeVisible()
+  await expect(quietStep.getByRole('button', { name: /^Ask Sam.* to check on her$/ })).toBeVisible()
   await expect(page.locator('[data-cue="slides"]')).toHaveCount(0)
 
-  // Beat 4: low mood four days running; it opens on her nurse, who sees why on her list and nudges
-  // Sam. The text reaches his phone: a dot on his button, then S shows it.
+  // Beat 4: low mood four days running; it opens on her nurse, who sees why on her list and asks
+  // Sam to check on her. The text reaches his phone: a dot on his button, then S shows it.
   await page.keyboard.press('ArrowRight')
   await expect(caption).toHaveText('Her nurse asks Sam to check on her')
   await onStage('Nurse Priya')
   await expect(nurse.getByRole('link', { name: /Maya R\./ }).first()).toContainText('Low mood 4 days')
   await shoot(page, '4-low-mood')
   const lowStep = nurse.getByRole('region', { name: 'Next step' })
-  await tap(lowStep.getByRole('button', { name: 'Nudge her circle' }))
-  await expect(lowStep).toContainText('Sam')
+  await tap(lowStep.getByRole('button', { name: 'Ask Sam to check on her' }))
+  await expect(lowStep).toContainText('To Sam')
   await tap(lowStep.getByRole('button', { name: 'Send' }))
+  await expect(lowStep).toContainText('Texted Sam')
   await expect(screenButton("Sam's phone")).toHaveAttribute('data-news')
   await page.keyboard.press('s')
   await onStage("Sam's phone")
@@ -121,10 +122,11 @@ test('the seven beats of the demo run end to end on the projector stage, in its 
   const mayaRow = needsYou.getByRole('link', { name: /Maya R\./ })
   await expect(mayaRow).toBeVisible()
   await tap(mayaRow)
-  const happened = nurse.getByRole('region', { name: 'What happened' })
-  await expect(happened.getByRole('img', { name: /^Her photo of a clot beside the bleeding card/ })).toBeVisible()
-  await expect(happened.getByText('Longest width about 63 mm', { exact: true })).toBeVisible()
-  await expect(happened.getByRole('list', { name: 'Her answers' })).toContainText('Feeling: Low or worried')
+  await expect(nurse.getByRole('region', { name: 'Right now' })).toContainText('Bleeding: Needs you')
+  const herDays = nurse.getByRole('region', { name: 'Her days' })
+  await expect(herDays.getByRole('img', { name: /^Her photo of a clot beside the bleeding card/ })).toBeVisible()
+  await expect(herDays.getByText('Longest width about 63 mm', { exact: true })).toBeVisible()
+  await expect(herDays.getByRole('list', { name: 'Her answers' })).toContainText('Feeling: Low or worried')
 
   // Beat 6: it opens on Maya's phone. She asks her nurse a question; her nurse's button gets a dot,
   // a press on it shows her screen, she replies in the one reply box, and a press on Maya's button

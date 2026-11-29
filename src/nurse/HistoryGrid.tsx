@@ -1,74 +1,56 @@
-import { useId } from 'react'
-import type { CheckIn, IsoDate, Mother, Report } from '@/domain'
 import { toneForCheckIn, toneForOutcome } from '@/rules'
 import { StatusDot, cx } from '@/ui'
-import { historyCellLabel, historySinceBirth } from './nurseView'
+import { type HistoryCell, historyCellLabel } from './nurseView'
 import { nurseStrings as t } from './strings'
 
-export interface HistoryGridProps {
-  mother: Mother
-  today: IsoDate
-  checkIns: readonly CheckIn[]
-  reports: readonly Report[]
+export interface DayStripProps {
+  cells: readonly HistoryCell[]
+  selected: string
+  onSelect: (date: string) => void
 }
 
 /**
- * Her check-ins since birth as the shared status dots, one row per week (week 1 is
- * days 1 to 7, as on her week bar). A small dot under a day marks a report, in the
- * tone of what she was shown. Screen readers get one sentence per day. Opened from "All days".
+ * Her days as one row she can scan: the shared status dot of each day's check-in, the day
+ * number, and a small dot under a day for each report, in the tone of what she was shown.
+ * Each day is a button: picking it shows that day below. Screen readers get one sentence per day.
  */
-export function HistoryGrid({ mother, today, checkIns, reports }: HistoryGridProps) {
-  const headingId = useId()
-  const weeks = historySinceBirth(mother, today, checkIns, reports)
+export function DayStrip({ cells, selected, onSelect }: DayStripProps) {
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-3">
-      <h4 id={headingId} className="font-body text-small font-semibold text-muted">
-        {t.history.heading}
-      </h4>
-      <ol className="flex flex-col gap-1.5">
-        {weeks.map((week, w) => (
-          <li key={w} className="grid grid-cols-[4rem_minmax(0,1fr)] items-start gap-2">
-            <span className="pt-0.5 text-small text-muted">{t.history.week(w + 1)}</span>
-            <ol className="grid grid-cols-7 gap-1" aria-label={t.history.week(w + 1)}>
-              {week.map((cell) => (
-                <li
-                  key={cell.date}
-                  className={cx(
-                    'flex h-12 flex-col items-center justify-start gap-0.5 rounded-[10px] pt-1',
-                    cell.isToday && 'bg-ground ring-1 ring-line',
-                  )}
-                >
-                  <span className="sr-only">{historyCellLabel(cell)}</span>
-                  <span aria-hidden="true" className="flex h-[18px] items-center">
-                    {cell.state === 'check-in' && cell.checkIn && <StatusDot tone={toneForCheckIn(cell.checkIn.status)} size="md" label="" />}
-                    {cell.state === 'hospital' && <span className="block h-[2px] w-3 rounded-full bg-muted" />}
-                    {cell.state === 'open-today' && <span className="block size-[18px] rounded-full border-2 border-dashed border-muted" />}
-                    {cell.state === 'no-record' && <StatusDot tone="missed" size="md" label="" />}
-                  </span>
-                  <span aria-hidden="true" className={cx('text-tiny leading-none', cell.isToday ? 'font-semibold text-ink' : 'text-muted')}>
-                    {cell.day}
-                  </span>
-                  {cell.reports.length > 0 && (
-                    <span aria-hidden="true" className="flex gap-0.5">
-                      {cell.reports.slice(0, 3).map((r) => (
-                        <StatusDot key={r.id} tone={toneForOutcome(r.result.outcome)} size="sm" label="" className="size-2.5" />
-                      ))}
-                    </span>
-                  )}
-                </li>
-              ))}
-            </ol>
+    <ol aria-label={t.days.heading} className="grid grid-cols-7 gap-1">
+      {cells.map((cell) => {
+        const on = cell.date === selected
+        return (
+          <li key={cell.date}>
+            <button
+              type="button"
+              aria-pressed={on}
+              aria-label={historyCellLabel(cell)}
+              onClick={() => onSelect(cell.date)}
+              className={cx(
+                'flex h-16 w-full flex-col items-center justify-start gap-1 rounded-[10px] border pt-1.5 transition-[background-color]',
+                on ? 'border-plum bg-ground shadow-[inset_0_0_0_1px_var(--plum)]' : 'border-transparent hover:bg-ground',
+              )}
+            >
+              <span aria-hidden="true" className="flex h-5 items-center">
+                {cell.state === 'check-in' && cell.checkIn && <StatusDot tone={toneForCheckIn(cell.checkIn.status)} size="md" label="" className="size-5" />}
+                {cell.state === 'hospital' && <span className="block h-[2px] w-3 rounded-full bg-muted" />}
+                {cell.state === 'open-today' && <span className="block size-5 rounded-full border-2 border-dashed border-muted" />}
+                {cell.state === 'no-record' && <StatusDot tone="missed" size="md" label="" className="size-5" />}
+              </span>
+              <span aria-hidden="true" className={cx('text-tiny leading-none', cell.isToday || on ? 'font-semibold text-ink' : 'text-muted')}>
+                {cell.day}
+              </span>
+              {cell.reports.length > 0 && (
+                <span aria-hidden="true" className="flex gap-0.5">
+                  {cell.reports.map((r) => (
+                    <StatusDot key={r.id} tone={toneForOutcome(r.result.outcome)} size="sm" label="" className="size-2.5" />
+                  ))}
+                </span>
+              )}
+            </button>
           </li>
-        ))}
-      </ol>
-      <ul aria-label={t.history.legend} className="flex flex-wrap gap-x-3 gap-y-1 text-small text-muted">
-        {(['okay', 'not-sure', 'not-okay', 'missed', 'urgent'] as const).map((tone) => (
-          <li key={tone} className="inline-flex items-center gap-1.5">
-            <StatusDot tone={tone} size="sm" label="" />
-            {t.word[tone]}
-          </li>
-        ))}
-      </ul>
-    </section>
+        )
+      })}
+    </ol>
   )
 }

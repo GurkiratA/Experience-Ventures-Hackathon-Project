@@ -1,40 +1,41 @@
-import { ChevronDown } from 'lucide-react'
-import { type ReactNode, useId } from 'react'
-import { cx } from '@/ui'
+import { ChevronDown, ChevronUp } from 'lucide-react'
+import { type ReactNode, useId, useState } from 'react'
+import { nurseStrings as t } from './strings'
 
-export interface FoldCardProps {
-  title: string
-  /** A few words on the closed row, e.g. "3" or "2 people". */
-  summary?: ReactNode
-  open: boolean
-  onToggle: () => void
-  children: ReactNode
+export interface FoldListProps<T> {
+  label: string
+  items: readonly T[]
+  /** How many show before "N more". */
+  first: number
+  render: (item: T) => ReactNode
 }
 
 /**
- * A card folded to one line: a button with its name and a chevron. The content opens in
- * place below it and stays mounted while closed, so a half-written reply is kept.
+ * A list that shows what matters first and folds the rest behind one "N more" button, so a busy
+ * day never hides anything and never crowds the screen. The folded items open in place.
  */
-export function FoldCard({ title, summary, open, onToggle, children }: FoldCardProps) {
-  const bodyId = useId()
+export function FoldList<T>({ label, items, first, render }: FoldListProps<T>) {
+  const [open, setOpen] = useState(false)
+  const restId = useId()
+  const rest = items.length - first
   return (
-    <section aria-label={title} className="flex flex-col rounded-card bg-card shadow-soft">
-      <h3 className="font-heading text-lead">
+    <div className="flex flex-col gap-1">
+      <ul id={restId} aria-label={label} className="flex flex-col divide-y divide-line">
+        {items.slice(0, first).map(render)}
+        {rest > 0 && open && items.slice(first).map(render)}
+      </ul>
+      {rest > 0 && (
         <button
           type="button"
           aria-expanded={open}
-          aria-controls={bodyId}
-          onClick={onToggle}
-          className="flex min-h-12 w-full items-center gap-2 rounded-card px-4 py-2 text-left"
+          aria-controls={restId}
+          onClick={() => setOpen((v) => !v)}
+          className="inline-flex min-h-9 items-center gap-1 self-start rounded-button px-2 text-small font-semibold text-ink underline-offset-4 hover:underline"
         >
-          <span className="flex-1">{title}</span>
-          {summary !== undefined && <span className="font-body text-small font-semibold text-muted">{summary}</span>}
-          <ChevronDown aria-hidden="true" size={18} className={cx('shrink-0 transition-transform', open && 'rotate-180')} />
+          {open ? t.days.fewer : t.days.more(rest)}
+          {open ? <ChevronUp aria-hidden="true" size={16} /> : <ChevronDown aria-hidden="true" size={16} />}
         </button>
-      </h3>
-      <div id={bodyId} hidden={!open} className="flex flex-col gap-3 px-4 pb-4">
-        {children}
-      </div>
-    </section>
+      )}
+    </div>
   )
 }
