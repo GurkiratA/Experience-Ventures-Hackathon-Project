@@ -207,6 +207,15 @@ describe('bleeding rows: only what she measured', () => {
 })
 
 describe('next step: a fixed mapping from what happened', () => {
+  it('a low run (demo beat 4): Maya listed as "Low mood 4 days", and nudging her circle comes next when she allows it', async () => {
+    const store = makeStore()
+    await store.loadScene('low-mood')
+    const maya = rowOf(store, DEMO_IDS.maya)
+    expect(maya.reason).toBe('Low mood 4 days')
+    expect(nextStepFor(maya, false, true)).toEqual({ primary: 'message', secondary: ['nudge', 'call'] })
+    expect(nextStepFor(maya, false, false)).toEqual({ primary: 'message', secondary: ['call', 'visit'] })
+  })
+
   it('contact now → call her; gone quiet → nudge her circle; anything else → message her; nothing open → none', async () => {
     const store = makeStore()
     expect(nextStepFor(rowOf(store, 'mother-lena'))).toEqual({ primary: 'nudge', secondary: ['call', 'message'] })

@@ -57,7 +57,15 @@ export interface StoreSnapshot {
   nurseMessages: readonly NurseMessage[]
   /** Presenter only: the demo scene this data was loaded from (src/data/scenes.ts). Absent after a reset. */
   scene?: SceneMarker
+  /**
+   * Presenter only: her live data from an earlier beat, set aside while the beats in between
+   * replace the shared data, so a later beat can pick it up again (`across` in ./scenes.ts).
+   */
+  carried?: CarriedSnapshot
 }
+
+/** A snapshot set aside between beats: everything but the presenter's own markers. */
+export type CarriedSnapshot = Omit<StoreSnapshot, 'scene' | 'carried'> & { scene: SceneMarker }
 
 /**
  * A check-in: either a one-tap answer, or her guided answers (the rules then set the

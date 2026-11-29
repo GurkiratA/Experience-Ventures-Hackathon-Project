@@ -339,14 +339,23 @@ export interface NextStep {
  * A fixed mapping from what happened to the one recommended step:
  * contact now or call 911 → call her; gone quiet → nudge her circle, or call her once her
  * circle has already been texted during this quiet run (nudging stays a second choice);
- * anything else on the list (not sure, not fine, a low run, a question) → message her.
- * Nothing open → no step. `circleTexted` comes from `quietRunNudges`.
+ * a low run → message her, with nudging her circle offered next when she lets her nurse text someone;
+ * anything else on the list (not sure, not fine, a question) → message her.
+ * Nothing open → no step. `circleTexted` comes from `quietRunNudges`; `canNudge`: someone in her
+ * circle can be texted by her nurse.
  */
-export function nextStepFor(row: Pick<NurseRow, 'group' | 'entry' | 'openReports' | 'done'>, circleTexted = false): NextStep {
+export function nextStepFor(
+  row: Pick<NurseRow, 'group' | 'entry' | 'openReports' | 'done'>,
+  circleTexted = false,
+  canNudge = false,
+): NextStep {
   if (row.group === 'now') return { primary: 'call', secondary: ['send-in', 'visit'] }
   if (row.group === 'fine' || row.done) return { primary: null, secondary: ['message', 'call'] }
   if (row.entry.reasons.includes('quiet') && row.openReports.length === 0) {
     return circleTexted ? { primary: 'call', secondary: ['nudge', 'message'] } : { primary: 'nudge', secondary: ['call', 'message'] }
+  }
+  if (canNudge && row.entry.flags.includes('low-run') && row.openReports.length === 0) {
+    return { primary: 'message', secondary: ['nudge', 'call'] }
   }
   return { primary: 'message', secondary: ['call', 'visit'] }
 }

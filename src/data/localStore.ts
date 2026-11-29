@@ -14,7 +14,7 @@ import { addDays } from '@/lib/dates'
 import { checkInStatusFor, circleNudges, evaluateBleeding, evaluateDailyCheckIn, evaluateHeadache, evaluateIncision } from '@/rules'
 import { now as clockNow, today as clockToday } from './clock'
 import { CIRCLE_MESSAGE_TEMPLATES } from './messageTemplates'
-import { SCENE_CONTINUES, playScene } from './scenes'
+import { SCENE_CONTINUES, type SceneId, carriedInto, playScene } from './scenes'
 import { DEMO_LEAD_MOTHER_ID, STORE_VERSION, createSeed, steadyAnswerFor } from './seed'
 import type { DemoStore, StoreSnapshot } from './store'
 
@@ -463,24 +463,43 @@ export function createLocalStore(options: LocalStoreOptions = {}): DemoStore {
       commit((d) => {
         Object.assign(d, structuredClone(createSeed(realNow())))
         delete d.scene
+        delete d.carried
       })
     },
 
     async loadScene(id) {
       const loadedAt = realNow().toISOString()
       const live = load() ?? snapshot
+      const reached = (data: StoreSnapshot, after: SceneId) =>
+        data.scene?.id === after && !!SCENE_CONTINUES[id]?.reached(data, clockToday(data, realNow()))
+
+      // Moving on from the beat this one continues: keep what she did live.
       const continues = SCENE_CONTINUES[id]
-      if (continues && live.scene?.id === continues.after && continues.reached(live, clockToday(live, realNow()))) {
+      if (continues && reached(live, continues.after)) {
         commit((d) => {
           d.scene = { id, loadedAt }
+          delete d.carried
         })
         return
       }
+      // Back from the beats in between: bring back what she did live before them.
+      if (continues && live.carried && reached(live.carried, continues.after)) {
+        const kept = structuredClone(live.carried)
+        commit((d) => {
+          Object.assign(d, kept, { scene: { id, loadedAt } })
+          delete d.carried
+        })
+        return
+      }
+
       const fresh =
         options.freshStore?.() ?? createLocalStore({ storage: null, channel: null, realNow, newId, writesCircleTexts })
       const played = await playScene(id, fresh)
+      const carried = carriedInto(id, live, (data) => clockToday(data, realNow()))
       commit((d) => {
         Object.assign(d, structuredClone(played), { scene: { id, loadedAt } })
+        if (carried) d.carried = carried
+        else delete d.carried
       })
     },
 

@@ -1,3 +1,4 @@
+import { Presentation } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { useDemoControls, useSnapshot } from '@/data'
 import { Logo, cx, useTheme } from '@/ui'
@@ -165,13 +166,21 @@ export function DemoWall() {
   }, [])
 
   const caption = beat && (
-    <p
-      key={beat.scene}
-      aria-live="polite"
-      className={cx('font-heading text-ink', captionBeside ? 'text-[56px] leading-[1.1] text-balance' : 'text-[44px] leading-none')}
-    >
-      {beat.caption}
-    </p>
+    <div key={beat.scene} className={cx('flex flex-col', captionBeside ? 'gap-6' : 'items-center gap-1.5')}>
+      <p
+        aria-live="polite"
+        className={cx('font-heading text-ink', captionBeside ? 'text-[56px] leading-[1.1] text-balance' : 'text-[44px] leading-none')}
+      >
+        {beat.caption}
+      </p>
+      {/* After a part's last beat: a quiet cue to go back to the slides. Nothing to press. */}
+      {beat.endsPart && (
+        <p data-cue="slides" className="flex items-center gap-1.5 text-small font-semibold text-muted">
+          <Presentation aria-hidden="true" size={16} className="shrink-0" />
+          {d.backToSlides}
+        </p>
+      )}
+    </div>
   )
 
   return (
