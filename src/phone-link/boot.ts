@@ -1,4 +1,5 @@
-import { phoneLinkEnabled } from './mode'
+import { createHostedTransport, localRoomMemory, takeRoomFromAddress } from './hostedTransport'
+import { linkMode, phoneLinkEnabled } from './mode'
 import { writePhonesOnStage } from './presence'
 import { createPhoneLink, type PhoneLink } from './relayClient'
 import type { RelayRole } from './relayProtocol'
@@ -26,13 +27,19 @@ export function phoneLink(): PhoneLink | null {
 
 /**
  * Called once before the app renders. Opening the phone entry marks this tab as the phone
- * and moves it to the photo step. In phone mode, the top-level page then joins the relay;
- * /demo frames do not, since they hear the projector page's changes through the store.
+ * and moves it to the photo step. With a relay (`npm run phone`, or a hosted copy), the
+ * top-level page then joins it; /demo frames do not, since they hear the projector page's
+ * changes through the store. A hosted copy's address may name the room to join (`?room=`).
  */
 export function startPhoneLink(): PhoneLink | null {
+  const rooms = linkMode === 'hosted' ? localRoomMemory() : null
+  if (rooms && window.top === window.self) takeRoomFromAddress(rooms)
   const role = takeRole()
   if (!phoneLinkEnabled || window.top !== window.self) return null
-  const link = createPhoneLink({ role })
+  const link = createPhoneLink({
+    role,
+    ...(rooms ? { transport: (clientId: string) => createHostedTransport({ role, clientId, rooms }) } : {}),
+  })
   if (role === 'laptop') {
     // The stage's frames have no link: tell them how many phones are connected (Maya's frame then
     // shows "On the phone"). A relay that stops answering counts as no phone.

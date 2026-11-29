@@ -66,26 +66,43 @@ Real, running in the browser:
 
 Stand-ins:
 - Texts to Sam and the nurse's messages: shown in the app, nothing is sent.
-- All data lives in this browser (with `npm run phone`, shared with the phone through the laptop's dev server); no hosted server, no hospital record.
+- All data lives in this browser. With a phone joined (the copy online, or `npm run phone`), a relay passes the demo between laptop and phone; online it is kept for a day in a Redis store. No hospital record.
 - The sample photos on the laptop replace a camera (or use your phone: [Photo on a real phone](#photo-on-a-real-phone)).
 - The people, phone numbers and history are made up.
 
+## Putting it online
+
+From your own copy of the project, with the Vercel CLI (`npm i -g vercel`). The repository does not need to be connected to Vercel.
+
+1. `vercel login`, then `vercel link` in the project folder (create a new project when it asks).
+2. Add the free Redis store: `vercel install upstash` (Redis, free plan, connect it to this project), or the project's **Storage** tab in the Vercel dashboard → Upstash for Redis → Connect. Keep the default prefix: `vercel env ls` must list `KV_REST_API_URL` and `KV_REST_API_TOKEN` for Production.
+3. `vercel deploy --prod`. It prints the public address (use that one: preview addresses ask for a Vercel login).
+4. Check: `<address>/api/relay` shows `{"relay":"vela","shared":true}`. `false` means the store's variables are missing: add them, then deploy again. Then open `<address>/demo/phone` and scan its code with a phone on mobile data.
+
 ## Photo on a real phone
 
-Beat 2 can use your own phone and the printed card (`card/bleeding-card-letter.pdf`, printed at 100%) instead of the sample photos. Laptop and phone must reach each other: guest Wi-Fi often blocks that, so **put the laptop on the phone's hotspot**.
+Beat 2 can use your own phone and the printed card (`card/bleeding-card-letter.pdf`, printed at 100%) instead of the sample photos.
+
+**First choice: the copy online.** Open its public address on the laptop ([Putting it online](#putting-it-online)). Any network works for both, mobile data included.
+
+**Fallback, no internet:** run it on the laptop. Laptop and phone must then reach each other: guest Wi-Fi often blocks that, so **put the laptop on the phone's hotspot**.
 
 ```sh
 npm run phone
 open http://localhost:5173/
 ```
 
+Either way:
+
 1. On the stage, press **Phone** in the top bar and scan its QR code with the phone's camera. The phone opens Maya's bleeding check at the photo step; the panel says "Phone connected" and the button gets a green dot. Press **Phone** again to close it. (`/demo/phone` shows the same panel on its own.)
 2. Run the demo as usual. A reset or a beat on the laptop moves the phone too: beat 2 puts it on the photo step, and the stage's copy of Maya's phone shows "On the phone" instead of the sample photos.
 3. In beat 2, put the card beside something red, tap **Take a photo** on the phone, then **Send with photo**, **Looks right**, **Neither**. The report and photo show on the nurse screen (**N**) within a second or two, and beat 5 carries them on.
 
 If it does not connect:
-- The phone says "Not connected to the demo": its check still works, but nothing reaches the laptop. Check that both are on the hotspot, that `npm run phone` is still running, and that the address under the QR code is the hotspot's (tap another address on the page if there are several).
-- macOS may ask to allow incoming connections for Node: allow them.
+- The phone says "Not connected to the demo": its check still works, but nothing reaches the laptop. Online: scan the code on the laptop again (a demo room lasts a day; the laptop then starts a new one, with a new code). With `npm run phone`: check that both are on the hotspot, that it is still running, and that the address under the QR code is the hotspot's (tap another address on the page if there are several).
+- The panel says "Sharing is not set up on this copy": the Redis store is missing (step 2 of [Putting it online](#putting-it-online)). Use a sample photo for now.
+- The panel says "The demo server is not answering": the laptop has lost the internet (online) or `npm run phone` stopped.
+- macOS may ask to allow incoming connections for Node (`npm run phone` only): allow them.
 - Out of time: under "On the phone" on the stage's Maya, click **Use a sample photo** and do beat 2 on the laptop as in the table above.
 
 ## If something fails on stage

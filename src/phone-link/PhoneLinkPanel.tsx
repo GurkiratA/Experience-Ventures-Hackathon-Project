@@ -3,8 +3,9 @@ import { useState, type ReactNode } from 'react'
 import { cx } from '@/ui'
 import { pickAddress, shortAddress } from './address'
 import { PHONE_ENTRY_PATH } from './boot'
-import { phoneLinkEnabled } from './mode'
-import type { PhoneLink } from './relayClient'
+import { hostedEntryUrl } from './hostedTransport'
+import { linkMode } from './mode'
+import type { PhoneLink, PhoneLinkStatus } from './relayClient'
 import { QrCode } from './QrCode'
 import { phoneLinkStrings as t } from './strings'
 import { usePhoneLinkStatus, useRelayInfo } from './usePhoneLink'
@@ -13,20 +14,45 @@ import { usePhoneLinkStatus, useRelayInfo } from './usePhoneLink'
  * The phone link panel: a QR code and short address for the phone entry, and a live line
  * saying whether a phone is connected. When none is, it says the one thing that usually fixes
  * it at a venue: guest Wi-Fi often stops devices reaching each other, so use the phone's hotspot.
+ * On the copy online the code carries the public address and the demo's room, and any network works.
  * Stands alone at /demo/phone; the projector can show it over the stage.
  */
 export function PhoneLinkPanel({ link, className }: { link: PhoneLink | null; className?: string }) {
-  const status = usePhoneLinkStatus(link)
-  const { info, failed } = useRelayInfo(phoneLinkEnabled)
-  const [chosen, setChosen] = useState<string>()
+  if (linkMode === 'hosted') return <HostedPanel link={link} className={className} />
+  if (linkMode === 'local') return <LocalPanel link={link} className={className} />
+  return (
+    <Panel className={className}>
+      <p className="text-body text-muted">{t.notPhoneMode}</p>
+    </Panel>
+  )
+}
 
-  if (!phoneLinkEnabled) {
-    return (
-      <Panel className={className}>
-        <p className="text-body text-muted">{t.notPhoneMode}</p>
-      </Panel>
-    )
-  }
+function HostedPanel({ link, className }: { link: PhoneLink | null; className?: string }) {
+  const status = usePhoneLinkStatus(link)
+  const entry = status.room ? hostedEntryUrl(window.location.origin, PHONE_ENTRY_PATH, status.room) : undefined
+  const line =
+    status.connection === 'unshared'
+      ? t.hosted.notShared
+      : status.connection === 'offline'
+        ? t.hosted.serverDown
+        : status.phones > 0
+          ? t.connected(status.phones)
+          : entry
+            ? t.hosted.noPhone
+            : t.hosted.starting
+  return (
+    <Panel className={className}>
+      <p className="text-body text-muted">{t.intro}</p>
+      {entry && status.connection !== 'unshared' && <Code entry={entry} />}
+      <StatusLine status={status} text={line} />
+    </Panel>
+  )
+}
+
+function LocalPanel({ link, className }: { link: PhoneLink | null; className?: string }) {
+  const status = usePhoneLinkStatus(link)
+  const { info, failed } = useRelayInfo(true)
+  const [chosen, setChosen] = useState<string>()
 
   const urls = info?.urls ?? []
   const base = chosen && urls.includes(chosen) ? chosen : pickAddress(urls, window.location.hostname)
@@ -36,27 +62,9 @@ export function PhoneLinkPanel({ link, className }: { link: PhoneLink | null; cl
   return (
     <Panel className={className}>
       <p className="text-body text-muted">{t.intro}</p>
-      {entry ? (
-        <div className="flex flex-col items-center gap-3">
-          <QrCode text={entry} label={t.qrLabel} />
-          <p className="font-heading text-heading break-all">
-            <span className="sr-only">{t.address}: </span>
-            {shortAddress(entry)}
-          </p>
-        </div>
-      ) : (
-        info && <p className="text-body">{t.noAddress}</p>
-      )}
+      {entry ? <Code entry={entry} /> : info && <p className="text-body">{t.noAddress}</p>}
 
-      <p role="status" aria-live="polite" className="flex items-start gap-2 text-lead font-semibold">
-        <span
-          aria-hidden="true"
-          className={cx('mt-1.5 inline-block size-3.5 shrink-0 rounded-full', status.phones > 0 ? 'bg-sage' : 'border-2 border-muted')}
-        />
-        <span>
-          {serverDown ? t.serverDown : status.phones > 0 ? t.connected(status.phones) : `${t.noPhone} ${t.hotspotTip}`}
-        </span>
-      </p>
+      <StatusLine status={status} text={serverDown ? t.serverDown : status.phones > 0 ? t.connected(status.phones) : `${t.noPhone} ${t.hotspotTip}`} />
 
       {urls.length > 1 && (
         <div className="flex flex-col gap-2">
@@ -80,6 +88,30 @@ export function PhoneLinkPanel({ link, className }: { link: PhoneLink | null; cl
         </div>
       )}
     </Panel>
+  )
+}
+
+function Code({ entry }: { entry: string }) {
+  return (
+    <div className="flex flex-col items-center gap-3">
+      <QrCode text={entry} label={t.qrLabel} />
+      <p className="font-heading text-heading break-all">
+        <span className="sr-only">{t.address}: </span>
+        {shortAddress(entry)}
+      </p>
+    </div>
+  )
+}
+
+function StatusLine({ status, text }: { status: PhoneLinkStatus; text: string }) {
+  return (
+    <p role="status" aria-live="polite" className="flex items-start gap-2 text-lead font-semibold">
+      <span
+        aria-hidden="true"
+        className={cx('mt-1.5 inline-block size-3.5 shrink-0 rounded-full', status.phones > 0 ? 'bg-sage' : 'border-2 border-muted')}
+      />
+      <span>{text}</span>
+    </p>
   )
 }
 
