@@ -55,8 +55,8 @@ test('a photo sent from the phone shows on the laptop’s nurse screen', async (
   const mayaRow = nurse.getByRole('region', { name: /Needs you now/ }).getByRole('link', { name: /Maya R\./ })
   await expect(mayaRow).toBeVisible({ timeout: 5_000 })
   await mayaRow.click()
-  const happened = nurse.getByRole('region', { name: 'What happened' })
-  await expect(happened.getByRole('img', { name: /^Her photo of a clot beside the bleeding card/ })).toBeVisible()
+  const herDays = nurse.getByRole('region', { name: 'Her days' })
+  await expect(herDays.getByRole('img', { name: /^Her photo of a clot beside the bleeding card/ })).toBeVisible()
 
   // After the result, home is her home.
   await phone.getByRole('button', { name: 'Home' }).or(phone.getByRole('link', { name: 'Home' })).first().click()
@@ -112,7 +112,7 @@ test('on the stage: the Phone control, "On the phone" in Maya’s frame, and her
   const mayaRow = nurse.getByRole('region', { name: /Needs you now/ }).getByRole('link', { name: /Maya R\./ })
   await expect(mayaRow).toBeVisible({ timeout: 5_000 })
   await mayaRow.dispatchEvent('click')
-  await expect(nurse.getByRole('region', { name: 'What happened' }).getByRole('img', { name: /^Her photo of a clot beside the bleeding card/ })).toBeVisible()
+  await expect(nurse.getByRole('region', { name: 'Her days' }).getByRole('img', { name: /^Her photo of a clot beside the bleeding card/ })).toBeVisible()
 
   await phoneContext.close()
   await laptop.close()

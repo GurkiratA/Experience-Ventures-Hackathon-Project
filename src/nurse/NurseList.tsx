@@ -19,7 +19,7 @@ type Fresh = ReadonlyMap<string, number>
 
 /**
  * The list: "Needs you now", "Look today", and "Fine" folded to a count. One row per
- * mother: name, day, the status dot with a word, and one reason. Live: a change from
+ * mother: name, day, the status dot with one word, and one reason of six words or fewer. Nothing else. Live: a change from
  * any tab re-sorts it, rows glide to their place, a soft wash fades, "New" stays until
  * she opens the row, and a polite announcement tells a screen reader what moved.
  */
@@ -120,7 +120,6 @@ export function NurseList({ data, selectedId }: NurseListProps) {
             <span className="flex min-w-0 items-baseline gap-2">
               <span className="truncate font-heading text-lead leading-tight font-semibold">{mother.name}</span>
               <span className="shrink-0 text-small text-muted">{t.day(dayFor(mother, today))}</span>
-              {r.when && <span className="ml-auto shrink-0 text-small whitespace-nowrap text-muted">{r.when}</span>}
             </span>
             <span className="flex min-w-0 items-start gap-1.5 text-small">
               <span className="shrink-0 font-semibold">{r.word}</span>

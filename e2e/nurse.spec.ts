@@ -19,7 +19,7 @@ test('a report on her phone puts her in "Needs you now"; Call her, then Done mov
   await now.getByRole('link', { name: /Maya R\./ }).click()
   await nurse.getByRole('button', { name: 'Call her' }).click()
   await nurse.getByRole('button', { name: 'Done' }).click()
-  await expect(nurse.getByRole('region', { name: 'Next step' })).toContainText('Called her · Nurse Priya')
+  await expect(nurse.getByRole('region', { name: 'Next step' })).toContainText('Called her, ')
   await expect(now).toContainText('No one right now')
   await expect(
     nurse
@@ -75,8 +75,7 @@ test('set up a mother in under a minute, then open her phone from her link', asy
   await expect(phone.getByRole('heading', { level: 1 })).toContainText('Ana')
 
   await page.getByRole('link', { name: 'Done' }).click()
-  const circle = page.getByRole('region', { name: 'Her circle' })
-  await expect(circle).toContainText('Leo')
-  await expect(circle).toContainText('No nurse texts')
-  await expect(page.getByRole('button', { name: 'Nudge her circle' })).toHaveCount(0)
+  // Leo gets only the "she's gone quiet" text: there is no one her nurse can ask yet.
+  await expect(page.getByRole('heading', { level: 2, name: 'Ana P.' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /to check on her$/ })).toHaveCount(0)
 })

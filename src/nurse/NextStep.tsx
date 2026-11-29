@@ -1,12 +1,13 @@
 import type { LucideIcon } from 'lucide-react'
 import { CalendarPlus, CheckCircle2, Hospital, MessageCircle, Phone, Send, Users } from 'lucide-react'
 import { type FormEvent, type KeyboardEvent, useId, useRef, useState } from 'react'
-import type { CircleMember, Mother, Nurse, NurseAction, NurseNudgeWording, Report } from '@/domain'
+import type { CircleMember, CircleMessage, Mother, Nurse, NurseAction, NurseNudgeWording, Report } from '@/domain'
 import { NURSE_NUDGE_WORDINGS } from '@/domain'
 import { nurseNudgeLine, useNow, useStore } from '@/data'
 import { formatTimeOfDay } from '@/lib/format'
 import { Button, cx } from '@/ui'
-import { type NextStep as Step, type StepKind, visitSlots } from './nurseView'
+import { CircleStatus } from './CirclePanel'
+import { type NextStep as Step, type StepKind, actionWords, nudgeStatus, visitSlots } from './nurseView'
 import { recordNurseAction } from './recordAction'
 import { type CallOutcome, type SendInPlace, type VisitPlace, nurseStrings as t } from './strings'
 
@@ -27,7 +28,9 @@ export interface NextStepProps {
   openReports: readonly Report[]
   /** Her circle: only people she allowed her nurse to text get a nudge. */
   members: readonly CircleMember[]
-  /** Her latest nurse action today, shown as the done line. */
+  /** Texts to her circle, for "Sam checked on her" after her nurse asks him. */
+  messages: readonly CircleMessage[]
+  /** Her latest nurse action today, shown as the done line under the buttons. */
   latest?: NurseAction
   /** "Message her": open the Messages card and its reply box (the only one on this screen). */
   onMessage: () => void
@@ -37,18 +40,23 @@ export interface NextStepProps {
 type FormKind = Exclude<StepKind, 'message'>
 
 /**
- * "Next step": one recommended button, visibly the biggest, and at most two more.
+ * "Next step": one recommended button, visibly the biggest, and at most two more, quiet.
+ * Asking her circle is named with the people she lets her nurse text ("Ask Sam to check on her").
  * Each opens a short inline step ending in one "Done" (or "Send"), saved through the
  * store with the nurse's name and the demo-clock time; "Message her" opens the reply box
- * in Messages. A report leaves the top of the list only when the nurse's action answers it.
+ * in Messages. What is done shows plainly under the buttons ("Texted Sam, 9:39 a.m.",
+ * then "Sam checked on her"). A report leaves the top of the list only when the nurse's action answers it.
  */
-export function NextStep({ mother, nurse, step, openReports, members, latest, onMessage }: NextStepProps) {
+export function NextStep({ mother, nurse, step, openReports, members, messages, latest, onMessage }: NextStepProps) {
   const [open, setOpen] = useState<FormKind | null>(null)
   const pick = (kind: StepKind) => (kind === 'message' ? onMessage() : setOpen(kind))
   const primary = step.primary
   const baseId = useId()
   const doneRef = useRef<HTMLParagraphElement>(null)
   const buttonId = (kind: StepKind) => `${baseId}-${kind}`
+  const askNames = new Intl.ListFormat('en-CA', { type: 'conjunction' }).format(members.filter((m) => m.consent.canBeAskedToHelp).map((m) => m.name))
+  const label = (kind: StepKind) => (kind === 'nudge' && askNames ? s.ask(askNames) : s.button[kind])
+  const circle = latest ? nudgeStatus(latest, messages, members) : undefined
   const close = (kind: StepKind, saved = false) => {
     setOpen(null)
     // After saving, land on the done line; after cancelling, back on the button.
@@ -57,23 +65,14 @@ export function NextStep({ mother, nurse, step, openReports, members, latest, on
 
   return (
     <section aria-labelledby="nurse-step-heading" className="flex flex-col gap-3 rounded-card bg-card p-4 shadow-soft">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <h3 id="nurse-step-heading" className="font-heading text-lead">
-          {s.heading}
-        </h3>
-        <p ref={doneRef} tabIndex={-1} role="status" className="flex items-center gap-1.5 text-small font-semibold">
-          {latest && (
-            <>
-              <CheckCircle2 aria-hidden="true" size={16} className="shrink-0" />
-              {s.doneLine(latest.note ? `${t.done[latest.kind]}: ${latest.note}` : t.done[latest.kind], t.nurseName(nurse.name), formatTimeOfDay(latest.at))}
-            </>
-          )}
-        </p>
-      </div>
+      <h3 id="nurse-step-heading" className="font-heading text-lead">
+        {s.heading}
+      </h3>
 
       {open ? (
         <StepForm
           kind={open}
+          label={label(open)}
           mother={mother}
           nurse={nurse}
           openReports={openReports}
@@ -84,20 +83,32 @@ export function NextStep({ mother, nurse, step, openReports, members, latest, on
       ) : (
         <div className="flex flex-wrap items-center gap-3">
           {primary ? (
-            <StepButton id={buttonId(primary)} kind={primary} primary onClick={() => pick(primary)} />
+            <StepButton id={buttonId(primary)} kind={primary} label={label(primary)} primary onClick={() => pick(primary)} />
           ) : (
             !latest && <p className="mr-2 text-body text-muted">{s.nothing}</p>
           )}
           {step.secondary.map((kind) => (
-            <StepButton key={kind} id={buttonId(kind)} kind={kind} onClick={() => pick(kind)} />
+            <StepButton key={kind} id={buttonId(kind)} kind={kind} label={label(kind)} onClick={() => pick(kind)} />
           ))}
         </div>
       )}
+
+      <p ref={doneRef} tabIndex={-1} role="status" className="flex flex-wrap items-center gap-x-5 gap-y-1 text-body font-semibold empty:hidden">
+        {latest &&
+          (circle ? (
+            <CircleStatus texted={circle.texted} at={latest.at} checked={circle.checked} />
+          ) : (
+            <span className="inline-flex items-center gap-1.5">
+              <CheckCircle2 aria-hidden="true" size={18} className="shrink-0" />
+              {s.doneAt(actionWords(latest), formatTimeOfDay(latest.at))}
+            </span>
+          ))}
+      </p>
     </section>
   )
 }
 
-function StepButton({ id, kind, primary = false, onClick }: { id: string; kind: StepKind; primary?: boolean; onClick: () => void }) {
+function StepButton({ id, kind, label, primary = false, onClick }: { id: string; kind: StepKind; label: string; primary?: boolean; onClick: () => void }) {
   const Icon = ICONS[kind]
   return (
     <button
@@ -110,13 +121,15 @@ function StepButton({ id, kind, primary = false, onClick }: { id: string; kind: 
       )}
     >
       <Icon aria-hidden="true" size={primary ? 22 : 18} className="shrink-0" />
-      {s.button[kind]}
+      {label}
     </button>
   )
 }
 
 interface StepFormProps {
   kind: FormKind
+  /** The button's own words, as the form's name. */
+  label: string
   mother: Mother
   nurse: Nurse
   openReports: readonly Report[]
@@ -125,7 +138,7 @@ interface StepFormProps {
   onSaved: () => void
 }
 
-function StepForm({ kind, mother, nurse, openReports, members, onCancel, onSaved }: StepFormProps) {
+function StepForm({ kind, label, mother, nurse, openReports, members, onCancel, onSaved }: StepFormProps) {
   const store = useStore()
   const now = useNow()
   const [slots] = useState(() => visitSlots(now))
@@ -197,7 +210,7 @@ function StepForm({ kind, mother, nurse, openReports, members, onCancel, onSaved
   const disabled = busy || (kind === 'nudge' && recipients.length === 0)
 
   return (
-    <form aria-label={s.button[kind]} onSubmit={submit} onKeyDown={onKeyDown} className="flex flex-col gap-4">
+    <form aria-label={label} onSubmit={submit} onKeyDown={onKeyDown} className="flex flex-col gap-4">
       {kind === 'call' && (
         <Choices legend={s.callWho(mother.name)} value={callOutcome} onChange={setCallOutcome} options={s.callOutcomes} autoFocus />
       )}

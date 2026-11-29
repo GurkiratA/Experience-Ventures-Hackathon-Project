@@ -4,7 +4,6 @@ import type { IsoDate, Mother, Nurse } from '@/domain'
 import { firstName, nurseThreadFor, useSnapshot, useStore } from '@/data'
 import { MessageThread } from '@/messages'
 import { Button } from '@/ui'
-import { FoldCard } from './FoldCard'
 import { recordNurseAction } from './recordAction'
 import { nurseStrings as t } from './strings'
 
@@ -16,8 +15,6 @@ export interface NurseMessagesProps {
   today: IsoDate
   /** Open reports a reply answers: sending records "Messaged her" against them. */
   reportIds: readonly string[]
-  open: boolean
-  onToggle: () => void
   /** Changes when "Message her" asks for the reply box: it gets focus once open. */
   focusRequest: number
 }
@@ -26,9 +23,9 @@ export interface NurseMessagesProps {
  * "Ask your nurse", the nurse's end: the thread with her and the only reply box on the
  * nurse screen ("Message her" opens this one). A person writes every reply; the quick
  * replies only fill the box, the nurse still presses Send. A reply records "Messaged her".
- * Folded to one line with the message count; MotherPanel opens it while her question waits.
+ * Always open, so a question waiting for her nurse is never folded away.
  */
-export function NurseMessages({ mother, nurse, today, reportIds, open, onToggle, focusRequest }: NurseMessagesProps) {
+export function NurseMessages({ mother, nurse, today, reportIds, focusRequest }: NurseMessagesProps) {
   const store = useStore()
   const snapshot = useSnapshot()
   const thread = nurseThreadFor(snapshot, mother.id)
@@ -36,11 +33,12 @@ export function NurseMessages({ mother, nurse, today, reportIds, open, onToggle,
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const fieldId = useId()
+  const headingId = useId()
   const name = firstName(mother)
   const threadRef = useRef<HTMLDivElement>(null)
   const fieldRef = useRef<HTMLTextAreaElement>(null)
 
-  // "Message her" opened the card: land in the reply box (after the card is shown).
+  // "Message her": land in the reply box.
   useEffect(() => {
     if (focusRequest > 0) fieldRef.current?.focus()
   }, [focusRequest])
@@ -48,8 +46,8 @@ export function NurseMessages({ mother, nurse, today, reportIds, open, onToggle,
   // Keep the newest message in view inside the thread box only (never moves the page or a /demo parent).
   useLayoutEffect(() => {
     const box = threadRef.current
-    if (box && open) box.scrollTop = box.scrollHeight
-  }, [thread.length, open])
+    if (box) box.scrollTop = box.scrollHeight
+  }, [thread.length])
 
   const send = async (e: FormEvent) => {
     e.preventDefault()
@@ -76,21 +74,12 @@ export function NurseMessages({ mother, nurse, today, reportIds, open, onToggle,
   }
 
   return (
-    <FoldCard
-      title={m.heading}
-      summary={
-        thread.length > 0 && (
-          <>
-            <span aria-hidden="true">{thread.length}</span>
-            <span className="sr-only">{m.count(thread.length)}</span>
-          </>
-        )
-      }
-      open={open}
-      onToggle={onToggle}
-    >
-      {thread.length > 0 && (
-        <div ref={threadRef} className="max-h-44 overflow-y-auto border-b border-line pb-3">
+    <section aria-labelledby={headingId} className="flex flex-col gap-3 rounded-card bg-card p-4 shadow-soft">
+      <h3 id={headingId} className="font-heading text-lead">
+        {m.heading}
+      </h3>
+      {thread.length > 0 ? (
+        <div ref={threadRef} className="max-h-56 overflow-y-auto border-b border-line pb-3">
           <MessageThread
             messages={thread}
             viewer="nurse"
@@ -101,6 +90,8 @@ export function NurseMessages({ mother, nurse, today, reportIds, open, onToggle,
             label={m.label(name)}
           />
         </div>
+      ) : (
+        <p className="text-body text-muted">{m.empty}</p>
       )}
       <form onSubmit={send} className="flex flex-col gap-2">
         <div role="group" aria-label={m.quick} className="flex flex-wrap gap-2">
@@ -138,6 +129,6 @@ export function NurseMessages({ mother, nurse, today, reportIds, open, onToggle,
           </p>
         )}
       </form>
-    </FoldCard>
+    </section>
   )
 }
